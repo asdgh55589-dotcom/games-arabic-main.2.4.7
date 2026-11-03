@@ -124,7 +124,7 @@ export const schema = z.object({
   slug: z.string(),
 })
 
-type TableRow = z.infer<typeof schema>
+type DataTableRow = z.infer<typeof schema>
 
 // Create a separate component for the drag handle
 function DragHandle({ id }: { id: number }) {
@@ -180,7 +180,7 @@ function columnLabel(columnId: string, dict: StudioDict): string {
 function useColumns(
   dict: StudioDict,
   opts: { onArchive: (modId: string, name: string) => void; onDelete: (modId: string, name: string) => void },
-): ColumnDef<TableRow>[] {
+): ColumnDef<DataTableRow>[] {
   return [
     {
       id: "drag",
@@ -332,7 +332,7 @@ function useColumns(
   ]
 }
 
-function DraggableRow({ row }: { row: Row<TableRow> }) {
+function DraggableRow({ row }: { row: Row<DataTableRow> }) {
   const { transform, transition, setNodeRef, isDragging } = useSortable({
     id: row.original.id,
   })
@@ -361,7 +361,7 @@ export function DataTable({
   data: initialData,
   onChanged,
 }: {
-  data: TableRow[]
+  data: DataTableRow[]
   onChanged?: () => void
 }) {
   const { dict, dir } = useStudioLanguage()
@@ -863,7 +863,7 @@ export function DataTable({
   )
 }
 
-function TableCellViewer({ item }: { item: TableRow }) {
+function TableCellViewer({ item }: { item: DataTableRow }) {
   const isMobile = useIsMobile()
   const { dict, dir, formatNumber } = useStudioLanguage()
   const isPublished = item.status === dict.status.publishedKey
