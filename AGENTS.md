@@ -1,98 +1,156 @@
-# AGENTS.md
+# AGENTS.md - Games Arabic (Arabic game-localization platform)
 
-## Tech Stack
-- Next.js 16 (App Router, standalone output)
-- React 19, TypeScript 5
-- Tailwind CSS 4 with shadcn/ui components (40+ primitives)
-- Prisma 6 + PostgreSQL (Neon, 81 models)
-- Supabase Auth (OAuth: Google, Telegram Deep Link)
-- Zustand + `useFetch` + React Query for data fetching
-- Upstash Redis (IP ban cache + tokenVersion cache + rate limiting)
+Arabic-first platform for Arabic game translations/mods: public catalog (mods, games, series,
+teams, news), creator studio, admin dashboard, notifications, social publishing. Monolithic
+Next.js 16 App Router app + Neon PostgreSQL (Prisma) + Upstash Redis. This file is a ROUTER -
+detailed knowledge lives in `docs/`. Verify claims against the code; docs may lag.
 
-## Commands
-- `bun run dev` — dev server on :3000 (webpack)
-- `bun run build` — `prisma generate → prisma migrate deploy → next build → copy to .next/standalone`
-- `bun run lint` — eslint (very permissive config)
-- `bun run db:push` — push schema changes (dev)
-- `bun run db:generate` — `prisma generate`
-- `bun run db:migrate` — create migration (`prisma migrate dev --name <change>`)
-- `bun run db:reset` — `prisma migrate reset`
-- `npx tsx scripts/seed.ts` — seed database
-- `npx tsx prisma/seed-notification-templates.ts` — seed notification templates
-- `npx jest` — run tests (Jest with ts-jest, tests in `src/__tests__/`)
+## Tech stack (verified from code, 2026-11)
 
-## Architecture
+- **Runtime & package manager:** Bun is the ONLY package manager (`bun.lock`). Never run
+  `npm install` / `pnpm install` / `yarn install`, and never create or update
+  `pnpm-lock.yaml` / `package-lock.json` / `yarn.lock`. Verified 2026-11: `git ls-files`
+  shows only `bun.lock` (+ unrelated `migration_lock.toml`), no other lockfile exists in the
+  worktree, and `git log -- pnpm-lock.yaml` is empty - it was NEVER in history. Any
+  non-Bun lockfile would have to be created by a forbidden install.
+- **Framework:** Next.js ^16.2 (App Router, Turbopack dev, `output: 'standalone'`,
+  React Compiler ON, `src/proxy.ts` = Next-16 middleware), React 19, TypeScript 5
+  (`strict`, `noImplicitAny: false`, alias `@/* -> src/*`)
+- **Styling:** Tailwind CSS 4 + shadcn/ui (new-york, neutral base, lucide icons)
+- **DB:** Prisma 6 + PostgreSQL - Neon (pooled `DATABASE_URL` + direct `DIRECT_URL`; 97 models)
+- **Cache:** Upstash Redis REST (`ga:` prefix, in-memory fallback when unset)
+- **Auth:** Supabase Auth (Google OAuth) with a signed role cookie
+- **Tests:** Jest + ts-jest + Testing Library (`src/__tests__/`, 260 test files)
+- **Lint/format:** Biome (single quotes, no semicolons, 2 spaces, 100 cols)
+- **Client data:** NO zustand / NO react-query - use `useFetch` (src/hooks/use-fetch.ts),
+  React contexts, SSE (`/api/realtime/stream`) and polling hooks
+- **Email:** Brevo (primary) / Emitlo (fallback) / console-in-dev - one contract
+  (`src/lib/email/index.ts`); **search:** Meilisearch with Prisma fallback
 
-### Routing Pattern
-File-based routing via Next.js App Router. Each route has `src/app/<route>/page.tsx` that imports a view from `src/views/` and exports `generateMetadata` for SEO. Dynamic routes use `useParams()` (e.g. `/mod/[slug]`, `/games/[slug]`, `/profile/[user]`, `/platform/[key]`). Legacy `?view=` URLs are 301-redirected via `next.config.ts` (static pages) and middleware (parametric pages).
+## Essential commands
 
-### API Routes
-All under `src/app/api/` — standard Next.js Route Handlers (292 handlers, 117 pages). Admin routes require moderator+ role (moderator | manager | admin | owner).
+```bash
+bun install                # package manager (verbatim lockfile)
+bun run dev                # next dev -p 3000 (Turbopack), loads .env.local + .env
+bun run build              # prisma generate -> next build   (migrations NOT run here)
+bun run typecheck          # tsc --noEmit
+bun run check / bun run check:fix   # biome check (lint + format)
+bun run lint / bun run lint:fix     # biome lint
+npx jest src/__tests__/someFile  # always scope - full suite is huge
+bun run db:push            # sync schema (dev)
+bun run db:generate        # prisma generate (also runs on postinstall)
+bun run db:migrate / db:reset
+bun run seed:templates     # npx tsx prisma/seed-notification-templates.ts
+bun run meili:setup / bun run meili:seed   # optional search indexing
+bun run analyze            # bundle analyzer (ANALYZE=true build)
+bun run knip               # unused exports/deps
+bun run build:standalone   # + copy .next/static & public into .next/standalone
+bun .next/standalone/server.js     # production start (Vercel is the prod target; Dockerfile/Caddy NOT used in prod)
+```
 
-### Authentication
-- **Supabase Auth** for OAuth login flows (+ Telegram Deep Link)
-- **JWT role cookie** (`ga_admin_role`) for admin route protection in middleware (Edge runtime)
-- **Roles**: owner > manager > admin > moderator > publisher > member (hierarchy; `requireAdmin()` accepts manager/admin/owner)
-- Middleware cannot use Prisma — uses `jose` for JWT + Redis (`ip-ban-cache`, `token-version-cache`) for Edge-safe checks. `tokenVersion` is validated against Redis with 1s timeout (fail-open).
+Running `.ts` scripts (verified from package.json + vercel.json): use the DEFINED scripts via
+`bun run <name>`. Their definitions use `tsx scripts/*.ts` (meili:setup/meili:seed),
+`npx tsx ...` (seed:templates, seed:email-templates), and Vercel runs
+`npx tsx scripts/vercel-build.ts` (vercel.json buildCommand). CAVEAT: `tsx` is NOT a
+devDependency and is absent from node_modules/.bin - those entries resolve tsx only when the
+runner can fetch it (npx/bunx). For a one-off `scripts/*.ts` not covered by a package.json
+script, `bunx tsx scripts/foo.ts` matches the repo's Bun-first convention.
 
-### Database
-- Prisma schema at `prisma/schema.prisma` (81 models)
-- Key models: User, Game, Mod, ModFile, Series, Team, Notification, Report, Ticket, Section, Achievement
-- Connection pool configured for serverless (5 connections, 30s timeout)
-- Models include OAuthAccount, WorkflowEntry, ModVersion, DownloadClick, ScheduledJob, NotificationJob, IpBan, UserTrustScore, TierRule, SpecialRole, News, HomepageAd, AuditLog
+## General rules (NON-NEGOTIABLE)
 
-### Middleware
-- `src/lib/supabase/middleware.ts` runs in Edge runtime (wraps Supabase session refresh)
-- Admin protection via `ga_admin_role` JWT cookie (no Supabase DB call)
-- Refreshes Supabase session for all routes (8s timeout, fail-open)
-- IP ban checking ONLY for write/sensitive paths: `POST /api/auth`, `POST /api/comments`, `POST /api/mods`, `POST /api/admin/users` (GET excluded)
-- SPA `?view=` → file-route 301 redirects for `platform/profile/series-detail/team-detail/search`
-- Adds security headers: HSTS, CSP, X-Frame-Options DENY, X-Content-Type-Options, etc.
+1. **Read the routed doc FIRST** (table below) before touching an area - and verify it against code.
+2. **Change ONLY what was asked.** No drive-by refactors, renames, beautification, or "fixes".
+3. **Never commit secrets, real env values, or `.env*` files.** New config goes in
+   `.env.example` (names/description) and is read via `process.env` only - nothing hardcoded,
+   nothing invented. Server-only secrets must never use the `NEXT_PUBLIC_` prefix. Never log
+   keys/tokens (mask recipients/errors instead).
+4. **CI/CD:** **Production target: Vercel (`scripts/vercel-build.ts`).** Docker and Caddy are
+   NOT used in production (Docker known issue: image lacks `.next/static` - fix only if the
+   owner decides to use Docker; docs/DEPLOYMENT-CURRENT.md has details). Migrations are never
+   part of app runtime; the standalone production step is `db:migrate:prod`. Vercel exception:
+   production Vercel builds run `prisma migrate deploy` inside `scripts/vercel-build.ts`
+   (guarded; `SKIP_PRISMA_MIGRATE=1` skips) - see `docs/DEPLOYMENT-CURRENT.md`.
+5. **Follow file conventions:** Biome style, `@/` imports, `'use client'` only where needed; user-facing
+   text in Arabic; match the language of existing comments (many are Arabic).
+6. **API routes** (src/app/api/**/route.ts): return `ok(data)` / `fail('CODE', ..., status)` from
+   `src/lib/api-response.ts` (`{ data }` / `{ error: {code,message,...}, problem }` envelope); validate
+   input with zod; on 500s log server-side (`reportError`), return generic client-safe messages.
+   Use `requireAuth/requireModerator/requireAdmin/requireCreatorStudio` guards from `src/lib/auth.ts`.
+7. **Edge constraint:** `src/proxy.ts` runs in Edge - NO Prisma/Node-only imports there. It must stay
+   fail-open with timeouts (Redis caches, auth, 8s Supabase refresh).
+8. **Finish line:** run `bun run check` + `bun run typecheck` + scoped `npx jest` for touched areas
+   before claiming done. Frontend touching? verify RTL layout is not broken.
+9. **Ask when requirements are unclear** - never guess the user's intent.
+10. **One Prisma client:** import `db` from `@/lib/db`. Never construct `new PrismaClient()`
+    anywhere else; the singleton exists to avoid connection leaks (Postgres connection limits).
+11. **Never merge to `main` directly.** Changes land on feature branches and go through
+    review/CI; `main` stays deployable.
 
-### Notification System (Clean Architecture)
-- Domain layer: `src/domain/` (entities, value objects, ports, policies, events)
-- Application layer: `src/application/use-cases/` (20+ use cases)
-- Infrastructure layer: `src/infrastructure/` (Prisma repos, Emitlo email, circuit breaker, retry policy, dead letter handler)
-- Templates: Handlebars-based, seeded via `prisma/seed-notification-templates.ts`
-- Admin UI: `/admin/templates` (CRUD + preview), `/admin/notifications-health` (observability)
+## Read before you work (routing table)
 
-## Gotchas
+| If the task touches... | You MUST read first |
+|---|---|
+| Any backend / server code / API route | `docs/backend/README.md` |
+| API response shape, validation, rate limits, OpenAPI | `docs/backend/api-conventions.md` |
+| Prisma schema, queries, migrations, counters | `docs/backend/database.md` |
+| Login, sessions, roles, cookies, admin/MFA/API-keys | `docs/backend/auth.md` |
+| Notifications/templates/email channels/use-cases | `docs/backend/notifications.md` |
+| Cron endpoints / scheduled jobs | `docs/backend/cron-jobs.md` |
+| Uploads, images, files, storage quota | `docs/backend/uploads-media.md` |
+| Media hub / admin publish / multi-destination flows | `docs/media-management/README.md` |
+| Any page, route, redirect, SEO metadata | `docs/frontend/README.md` |
+| Client fetching / state / SSE / polling | `docs/frontend/data-fetching.md` |
+| Components, hooks, providers, UI primitives | `docs/frontend/components.md` |
+| Styling, Tailwind, RTL, fonts, themes | `docs/frontend/styling.md` |
+| Integrating or calling an external service | `docs/services/<service>.md` (index below) |
+| Deploy: Vercel / Docker / Caddy / observability | `docs/DEPLOYMENT-CURRENT.md` |
+| Testing (Jest layout, how to run, seams to mock) | `docs/TESTING.md` |
+| Environment variables (names, grouped by area) | `docs/ENV-VARS.md` |
 
-### Edge Runtime Constraint
-Middleware runs in Edge — cannot import Prisma, Node-only modules, or anything that uses `fs`. Use `jose` for JWT, `@/lib/ip-ban-cache` + `@/lib/token-version-cache` for Redis-based IP/token checks (both fail-open with timeouts).
+Full index of every doc (incl. legacy runbooks): **`docs/README.md`**.
 
-### Build Process
-The `build` script runs: `prisma generate → prisma migrate deploy → next build → copy .next/static + public to standalone`. The standalone output is at `.next/standalone/`. Standalone mode is set via `output: 'standalone'` in `next.config.ts`.
+## External services (one doc each in docs/services/)
 
-### ESLint Config
-Very permissive — `no-explicit-any: off`, `no-unused-vars: off`, `react-hooks/exhaustive-deps: off`. Don't rely on lint to catch issues.
+neon-postgres | supabase-auth | upstash-redis | telegram-bot | brevo | emitlo | meilisearch |
+gemini | cloudinary | freeimage | internet-archive | s3-backups | posthog | clarity |
+sentry | openobserve-otlp | yt-dlp | cloudflare-image-proxy
+(`docs/services/neon-postgres.md`, `docs/services/supabase-auth.md`, ...)
 
-### TypeScript Config
-- Path alias: `@/*` → `./src/*`
-- `noImplicitAny: false` — explicit any is allowed
-- `strict: true` but with `noImplicitAny: false`
-- Excludes `gentelella-master` (separate project)
+Env var names + where each is used are documented in `.env.example` (keep it in sync).
 
-### RTL Layout
-The app is Arabic-first with `dir="rtl"` on `<html>`. All UI should be designed for right-to-left flow.
+## Discord - auth: planned, NOT implemented. Contact-link type: intentional.
 
-### View Switching
-The app uses **Next.js App Router file-based routing** (migrated from legacy SPA `?view=`). Each page has a route file in `src/app/<route>/page.tsx` that imports a view component from `src/views/`. Dynamic routes use `useParams()` for path segments. Each route page exports `generateMetadata` for SEO. Shared layout (Navbar + Footer) wraps all pages via `AppShell` in `src/app/layout.tsx`. Legacy `?view=` URLs are 301-redirected via `next.config.ts` (static pages) and middleware (parametric pages).
+Owner decision (2026-11, final):
 
-### genshin Subfolder
-`gentelella-master/` is a separate dashboard template project (not part of the main app). Ignore it for this project.
+- Discord login: planned, not implemented. Never add Discord OAuth code, env vars,
+  Supabase provider config, or auth UI unless the owner explicitly asks in the task.
+- Discord as a team-contact link type: exists and is intentional
+  (`src/app/api/creator/team/contacts/[id]/route.ts` - `CONTACT_LINK_TYPES` + `URL_TYPES`;
+  Prisma fields `User.discordUrl` line 106, `CreatorRequest.discordHandle` line 217,
+  `Team.discordUrl` line 762 of `prisma/schema.prisma`). Do not remove it.
+- no-discord.test.ts currently fails on HEAD because it does not allowlist that route.
+  Owner decision: allowlist that one file in the test. Pending as a separate task. Agents
+  must not edit the test on their own.
+- Facts (verified): the guard test `src/__tests__/no-discord.test.ts` was created
+  2026-09-12 (commit b994bb6, "vaporize Discord", audit D.2) and greps all of `src/`,
+  excluding only itself and `__tests__/`. The route's literal `discord` was added later,
+  2026-10-24 (commit 174bc51) as a creator-team contact link type. The route `PATCH/DELETE`
+  manages TeamContactLink entries (github-copilot: not auth); `discord` is only a URL
+  category there, validated as `https?://` and sanitized.
 
-## Database Operations
-- Schema changes: `npx prisma db push` (dev) or `npx prisma migrate dev --name <change>` (create migration)
-- After schema changes: `npx prisma generate`
-- Seed: `npx tsx scripts/seed.ts` (main) + `npx tsx prisma/seed-notification-templates.ts` (templates)
+## Legacy docs - precedence rule
 
-## Performance Phases (1/2/3 — merged to main)
-- Phase 1 (critical): Telegram fail-closed webhook + setWebhook boot registration, no scroll hijack (CSS-only), bookmark/report auth gates, ledger + auth/me Redis caches, Prisma singleton in all envs, auth SWR cache, Brevo sender verification, IA presign 501.
-- Phase 2 (important): single notification channel (polling only, SSE 501), bundle diet (externals + code-split charts/uppy/exceljs), ISR fetch dedupe, single CSP source (proxy), Telegram per-route rate limits, admin-only `/api/health/detailed`.
-- Phase 3 (polish): per-card ErrorBoundary + memo ModCard, lazy SearchBox, deferred PostHog/Clarity, image quality 75 + blur placeholders, neighbors endpoint, delayed skeletons.
-- Constraints learned the hard way: proxy.ts is Edge runtime (no Prisma imports); Turbopack panics when a package is in BOTH serverExternalPackages and optimizePackageImports; `.env` DATABASE_URL must be a single clean URL (Prisma P1013 rejects appended junk).
+Legacy files exist (`AGENT.md`, `README.md`, `ARCHITECTURE.md`, `TECHNICAL.md`, and any
+`docs/*.md` carrying the banner "> LEGACY / MAY BE OUTDATED ..."). They are NOT instructions:
 
-## Critical Rule — Do NOT Touch What You Weren't Asked To
+- **`AGENT.md` (singular) is a legacy pointer file - it is NOT the agent instruction file.
+  The only instruction file is this `AGENTS.md`.**
+- If a legacy doc conflicts with `docs/` or with the code, **the code wins, then `docs/`** -
+  never the legacy file. Update `docs/` (and ask the owner about deleting the legacy file),
+  do not argue from it.
 
-**NEVER change anything the user didn't explicitly ask you to change.** If the user says "change X", you change ONLY X — nothing more, nothing less. Don't assume, don't "improve" adjacent things, don't "fix" related things. Only do exactly what was requested. If you're unsure, ask before acting.
+## Keep docs alive
+
+If you change **behavior, architecture, DB schema, env vars, or any integration**, you MUST update
+the matching `docs/**` file in the SAME task (counts, file paths, patterns). Stale docs are a bug.
+The docs described as legacy above must not be updated to become truth - fix `docs/` instead.

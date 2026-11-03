@@ -1,0 +1,46 @@
+# Testing (Jest)
+
+Facts verified from `jest.config.ts` and the test tree (2026-11).
+
+## Layout
+
+| Item | Value |
+|---|---|
+| Runner | Jest 30, `preset: 'ts-jest'` |
+| Default environment | `node` (per-file switch: `@jest-environment jsdom` docblock for DOM/component tests - 22 files use it) |
+| Module mapping | `^@/(.*)$` -> `<rootDir>/src/$1` |
+| Main directory | `src/__tests__/` - 260 test files (342 including nested `__tests__` folders across `src/*`, `__mocks__`) |
+| Ignored paths | `.next/`, `.worktrees/`, `node_modules/` |
+| Component tests | `@testing-library/react` (+ `jest-dom`); global mocks under `__mocks__/` |
+
+## How to run
+
+```bash
+npx jest src/__tests__/someFile.test.ts    # ALWAYS scope - the full suite is huge
+npx jest src/__tests__/dir                 # a folder
+npx jest src/__tests__/notifications       # group by prefix (CI does this)
+```
+
+There is no `bun run test` script - jest runs via npx. Never point jest at prisma
+migrations or the live DB.
+
+## Conventions
+
+1. Mock server seams, not internals: `@/lib/db` (Prisma), `@/lib/redis`, provider modules
+   (`brevoProvider` etc.). `resetBrevoCircuit()` / `clearFetchCache()` / `resetCloudinaryCircuitBreaker()`
+   are documented test seams (see `docs/services/*.md`).
+2. `useFetch` tests: use the in-memory path (no env vars set) and `clearFetchCache()` between cases.
+3. Fixtures over network: FreeImage parser fixtures (`src/lib/freeimage.ts`) are the example to copy.
+4. Notification code has a dedicated CI gate: `.github/workflows/notifications.yml` runs scoped
+   jest paths + `bun run typecheck` + `biome check` on changed files only.
+5. A repo policy test exists: `src/__tests__/no-discord.test.ts` - do not "fix" it; it is a
+   deliberate guard (see `docs/backend/auth.md`). Current state (owner decision 2026-11,
+   final): the test FAILS on HEAD because it does not allowlist the intentional team-contacts
+   route `src/app/api/creator/team/contacts/[id]/route.ts` (Discord there is a contact-link
+   URL type, not auth). Owner decision: allowlist that one file in the test. Pending as a
+   separate task. Agents must not edit the test on their own.
+
+## Non-UT quality tools
+
+- `bun run typecheck` (tsc), `bun run check` (biome), `bun run knip` (unused exports).
+- Lighthouse CI: `lighthouserc.js` via `bun run lhci`. Load testing: `scripts/load-test.ts` (autocannon).

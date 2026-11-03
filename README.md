@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # Games Arabic
 
 ![Status](https://img.shields.io/badge/Status-Production%20Ready%20✅-brightgreen) ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748)

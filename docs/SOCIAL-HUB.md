@@ -1,3 +1,13 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+>
+> SUPERSEDED IN PART (verified 2026-11): the consolidated hub is LIVE at `/admin/media/*`
+> (pages exist; old `/admin/social/*` + `/admin/publish/*` paths are permanent 301 redirects,
+> next.config.ts). Current feature docs: `docs/media-management/`. KNOWN STALE here: the
+> Rollout section claims migrations run inside `bun run build` (package.json `build` =
+> `prisma generate && next build`, no `migrate deploy`). Everything else (API list,
+> publish-errors catalog, health, digest cron, notifications) is still real and described
+> above/topically in the superseding docs.
+
 # مركز السوشيال ميديا (Social Hub)
 
 مركز موحّد لإدارة قنوات السوشيال ميديا من لوحة التحكم، بدءاً بمنصة **تيليجرام**

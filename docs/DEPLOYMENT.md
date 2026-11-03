@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # Deployment Guide
 
 > **Last Updated:** 2026-10-23 — Neon is the live database.
