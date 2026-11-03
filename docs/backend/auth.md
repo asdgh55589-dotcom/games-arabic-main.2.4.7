@@ -26,9 +26,9 @@ Owner decision (2026-11, final):
   Prisma fields `User.discordUrl` line 106, `CreatorRequest.discordHandle` line 217,
   `Team.discordUrl` line 762 of `prisma/schema.prisma`). `discord` there is only a URL
   category for TeamContactLink entries, validated as `https?://` and sanitized - not auth.
-- no-discord.test.ts currently fails on HEAD because it does not allowlist that route.
-  Owner decision: allowlist that one file in the test. Pending as a separate task. Agents
-  must not edit the test on their own.
+- no-discord.test.ts: fixed per owner decision - the route is allowlisted with an exact
+  path match (`ALLOWED_PATHS` set) and the test passes. Agents must still not edit or
+  weaken the test on their own unless the owner asks.
 
 Chronology (verified from git blame): guard test created 2026-09-12 (b994bb6); route's
 `discord` contact-link type added later, 2026-10-24 (174bc51, team role permissions).

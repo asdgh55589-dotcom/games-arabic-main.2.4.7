@@ -37,8 +37,9 @@ migrations or the live DB.
    deliberate guard (see `docs/backend/auth.md`). Current state (owner decision 2026-11,
    final): the test FAILS on HEAD because it does not allowlist the intentional team-contacts
    route `src/app/api/creator/team/contacts/[id]/route.ts` (Discord there is a contact-link
-   URL type, not auth). Owner decision: allowlist that one file in the test. Pending as a
-   separate task. Agents must not edit the test on their own.
+   URL type, not auth). Owner decision 2026-11 (final): the route is allowlisted with an
+   exact path match (`ALLOWED_PATHS` set in the test) and the test passes. Agents must
+   still not edit or weaken the test on their own unless the owner asks.
 
 ## Non-UT quality tools
 

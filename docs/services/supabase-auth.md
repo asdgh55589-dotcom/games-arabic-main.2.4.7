@@ -12,9 +12,9 @@ Neon (`User` + `OAuthAccount`) at the callback; app data is NOT in Supabase.
   (`src/app/api/creator/team/contacts/[id]/route.ts`; Prisma fields `User.discordUrl`
   line 106, `CreatorRequest.discordHandle` line 217, `Team.discordUrl` line 762 of
   `prisma/schema.prisma`) - it is a URL category for TeamContactLink entries, not auth.
-- no-discord.test.ts currently fails on HEAD because it does not allowlist that route.
-  Owner decision: allowlist that one file in the test. Pending as a separate task. Agents
-  must not edit the test on their own.
+- no-discord.test.ts: fixed per owner decision - the route is allowlisted with an exact
+  path match (`ALLOWED_PATHS` set) and the test passes. Agents must still not edit or
+  weaken the test on their own unless the owner asks.
 
 Older docs (`README.md`, `docs/AUTH_SETUP.md`, `docs/AUTHENTICATION.md`, root
 `ARCHITECTURE.md`) mentioning Discord OAuth are stale - bannered legacy, do not use them.
@@ -44,9 +44,9 @@ grep; storage hosts only linger in next.config.ts `remotePatterns`).
 ## Pitfalls / limits / error handling
 - The service-role key full-privileges: treat as a server-only secret; masked in logs only.
 - `updateSession` runs for ALL routes - keep it cheap (admin needs only the signed role cookie).
-- Do not re-add Discord OAuth. `src/__tests__/no-discord.test.ts` currently fails on HEAD
-  because it does not allowlist the intentional team-contacts route (see above);
-  allowlisting is a pending owner task - agents must not edit that test on their own.
+- Do not re-add Discord OAuth. `src/__tests__/no-discord.test.ts` passes on HEAD with the
+  intentional team-contacts route allowlisted (exact path match, see above); agents must
+  not edit or weaken that test on their own.
 
 ## Testing / mocking locally
 - Needs a real Supabase project for callback flows. For unit tests, mock
