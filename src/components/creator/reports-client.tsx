@@ -53,9 +53,9 @@ function appealStatusLabel(status: string): string {
   return 'pending'
 }
 
+export function ReportsClient() {
   const { user } = useAuth()
   useRealtimeSync({ userId: user?.id ?? null })
-export function ReportsClient() {
   const { dict, locale } = useStudioLanguage()
   const t = dict.reports
   const [status, setStatus] = useState<string>('all')

@@ -61,9 +61,9 @@ const SORTS = [
   { value: 'name', label: 'الاسم' },
 ] as const
 
+export default function AdminModsPage() {
   const { user } = useAuth()
   useRealtimeSync({ userId: user?.id ?? null })
-export default function AdminModsPage() {
   const router = useRouter()
   const { toast } = useToast()
   const [mods, setMods] = useState<ModListItem[]>([])
