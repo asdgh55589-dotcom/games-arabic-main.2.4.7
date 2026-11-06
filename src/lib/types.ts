@@ -85,6 +85,12 @@ export interface ModSummary {
   comments: number
   rating: number
   ratingCount: number
+  /**
+   * Percentage of raters recommending the mod (0-100). Optional because the
+   * detail endpoint does not return it yet; when absent the UI must not
+   * render the recommend pill.
+   */
+  recommendPct?: number
   tags: string
   series: string // اسم السلسلة (مثل God of War)
   translationTeam: string // فريق التعريب أو المترجم المستقل
