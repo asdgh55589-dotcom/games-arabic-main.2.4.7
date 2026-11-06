@@ -31,6 +31,11 @@
   --color-destructive: var(--destructive);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
+  --color-hero-scrim: var(--hero-scrim);
+  --color-hero-scrim-strong: var(--hero-scrim-strong);
+  --color-hero-scrim-soft: var(--hero-scrim-soft);
+  --color-hero-chip: var(--hero-chip);
+  --color-hero-chip-hover: var(--hero-chip-hover);
   --color-status-new: var(--status-new);
   --color-status-new-foreground: var(--status-new-foreground);
   --color-status-updated: var(--status-updated);
@@ -103,6 +108,15 @@
   /* Gold — featured */
   --gold: oklch(0.82 0.17 85);
   --gold-foreground: oklch(0.2 0.02 85);
+
+  /* Mod page hero — image scrims and breadcrumb chip surfaces (Swiss phase 2).
+     Dark image-backdrop values only; :root is the site's dark palette, so the
+     same tokens serve every OS mode (the site has no light :root set). */
+  --hero-scrim: rgb(11 42 74 / 0.6);
+  --hero-scrim-strong: rgb(0 0 0 / 0.62);
+  --hero-scrim-soft: rgb(4 18 34 / 0.1);
+  --hero-chip: rgb(11 42 74 / 0.9);
+  --hero-chip-hover: rgb(11 42 74);
 
   /* Status */
   --status-new: oklch(0.65 0.19 155);

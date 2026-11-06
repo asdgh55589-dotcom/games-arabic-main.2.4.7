@@ -2,10 +2,10 @@
 
 import { Flame, RefreshCw, Sparkles, Star, TrendingUp } from 'lucide-react'
 import {
-  calculateBadges,
-  resolveBadgeSettings,
   type BadgeResult,
+  calculateBadges,
   type ModBadgeState,
+  resolveBadgeSettings,
 } from '@/lib/badges'
 
 /**
@@ -23,17 +23,17 @@ export function getModBadges(mod: ModBadgeState): BadgeResult {
 const PERFORMANCE_CONFIG = {
   featured: {
     text: 'مميز',
-    className: 'bg-green-600 text-white border-green-800',
+    className: 'bg-primary text-primary-foreground border-primary',
     Icon: Star,
   },
   trending: {
     text: 'رائج',
-    className: 'bg-blue-600 text-white border-blue-800',
+    className: 'bg-secondary text-foreground border-border',
     Icon: Flame,
   },
   popular: {
     text: 'شائع',
-    className: 'bg-amber-400 text-amber-950 border-amber-600',
+    className: 'bg-secondary text-foreground border-border',
     Icon: TrendingUp,
   },
 } as const
@@ -41,12 +41,12 @@ const PERFORMANCE_CONFIG = {
 const TIME_CONFIG = {
   new: {
     text: 'جديد',
-    className: 'bg-white text-gray-900 border-gray-300',
+    className: 'bg-secondary text-foreground border-border',
     Icon: Sparkles,
   },
   updated: {
     text: 'محدّث',
-    className: 'bg-orange-500 text-white border-orange-700',
+    className: 'bg-secondary text-foreground border-border',
     Icon: RefreshCw,
   },
 } as const
@@ -62,7 +62,7 @@ function BadgePill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold leading-none shadow-md ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold leading-none shadow-sm ${className}`}
     >
       <Icon className="h-3 w-3" />
       {text}

@@ -22,14 +22,15 @@ import {
   Hash,
   Heart,
   Image as ImageIcon,
-  Layers,
   Languages,
+  Layers,
   MessageSquare,
   Play,
   Rocket,
   Shield,
   Smartphone,
   Tag,
+  ThumbsDown,
   ThumbsUp,
   User,
   Users,
@@ -39,22 +40,22 @@ import {
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { ChangelogDisplay } from '@/components/changelog-display'
+import { CommentSectionBeacon } from '@/components/comment-section-beacon'
+import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { ModComments } from '@/components/mod-comments'
-import { CommentSectionBeacon } from '@/components/comment-section-beacon'
 import { ModDownloadSection } from '@/components/mod-download-section'
 import { ModGallery } from '@/components/mod-gallery'
 import { ModTranslationTeam } from '@/components/mod-translation-team'
 import { ModVideos } from '@/components/mod-videos'
-import { ReportDialog } from '@/components/report-dialog'
 import { RateReviewBar } from '@/components/rate-review-bar'
-import { useAuth } from '@/contexts/auth-context'
-import { useBookmarks } from '@/contexts/bookmarks-context'
+import { ReportDialog } from '@/components/report-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { useAuth } from '@/contexts/auth-context'
+import { useBookmarks } from '@/contexts/bookmarks-context'
 import { useFetch } from '@/hooks/use-fetch'
 import { useToast } from '@/hooks/use-toast'
 import { ApiError, apiFetch } from '@/lib/api-client'
@@ -75,29 +76,29 @@ interface PaginatedModsResponse {
   pagination: { page: number; limit: number; total: number; totalPages: number }
 }
 
-/** Icons per platform-title key — original colors. */
+/** Icons per platform-title key — muted icon language (Swiss neutrals). */
 const MOBILE_TITLE_ICONS: Record<string, { Icon: typeof Gamepad2; color: string }> = {
-  title: { Icon: Gamepad2, color: 'text-blue-500' },
-  titleAr: { Icon: Languages, color: 'text-emerald-500' },
-  method: { Icon: User, color: 'text-violet-500' },
-  type: { Icon: Shield, color: 'text-purple-500' },
-  content: { Icon: Globe, color: 'text-sky-500' },
-  releaseDate: { Icon: Calendar, color: 'text-cyan-500' },
-  size: { Icon: FileArchive, color: 'text-rose-500' },
-  gameId: { Icon: Hash, color: 'text-amber-500' },
-  cusa: { Icon: Hash, color: 'text-amber-500' },
-  ppsa: { Icon: Hash, color: 'text-amber-500' },
-  titleId: { Icon: Hash, color: 'text-amber-500' },
-  mediaId: { Icon: HardDrive, color: 'text-slate-500' },
-  format: { Icon: FolderOpen, color: 'text-orange-500' },
-  firmware: { Icon: Cpu, color: 'text-indigo-500' },
-  gameUpdate: { Icon: Tag, color: 'text-amber-500' },
-  device: { Icon: Smartphone, color: 'text-teal-500' },
-  compat: { Icon: CheckCircle, color: 'text-teal-500' },
-  installType: { Icon: FileText, color: 'text-sky-500' },
-  cpu: { Icon: Cpu, color: 'text-indigo-500' },
-  gameVersion: { Icon: Tag, color: 'text-amber-500' },
-  minAndroid: { Icon: Smartphone, color: 'text-green-500' },
+  title: { Icon: Gamepad2, color: 'text-muted-foreground' },
+  titleAr: { Icon: Languages, color: 'text-muted-foreground' },
+  method: { Icon: User, color: 'text-muted-foreground' },
+  type: { Icon: Shield, color: 'text-muted-foreground' },
+  content: { Icon: Globe, color: 'text-muted-foreground' },
+  releaseDate: { Icon: Calendar, color: 'text-muted-foreground' },
+  size: { Icon: FileArchive, color: 'text-muted-foreground' },
+  gameId: { Icon: Hash, color: 'text-muted-foreground' },
+  cusa: { Icon: Hash, color: 'text-muted-foreground' },
+  ppsa: { Icon: Hash, color: 'text-muted-foreground' },
+  titleId: { Icon: Hash, color: 'text-muted-foreground' },
+  mediaId: { Icon: HardDrive, color: 'text-muted-foreground' },
+  format: { Icon: FolderOpen, color: 'text-muted-foreground' },
+  firmware: { Icon: Cpu, color: 'text-muted-foreground' },
+  gameUpdate: { Icon: Tag, color: 'text-muted-foreground' },
+  device: { Icon: Smartphone, color: 'text-muted-foreground' },
+  compat: { Icon: CheckCircle, color: 'text-muted-foreground' },
+  installType: { Icon: FileText, color: 'text-muted-foreground' },
+  cpu: { Icon: Cpu, color: 'text-muted-foreground' },
+  gameVersion: { Icon: Tag, color: 'text-muted-foreground' },
+  minAndroid: { Icon: Smartphone, color: 'text-muted-foreground' },
 }
 
 interface NeighborLink {
@@ -130,7 +131,12 @@ export function ModDetailMobile({
   const platformKey = mod?.game?.platform ? PLATFORM_KEY_MAP[mod.game.platform.toUpperCase()] : null
   const platformColor = platformKey ? PLATFORM_COLORS[platformKey] : undefined
   const [userReaction, setUserReaction] = useState<string | null>(null)
-  const [reactions, setReactions] = useState<{ fire: number; sparkle: number; thumbsup: number; thumbsdown: number }>({ fire: 0, sparkle: 0, thumbsup: 0, thumbsdown: 0 })
+  const [reactions, setReactions] = useState<{
+    fire: number
+    sparkle: number
+    thumbsup: number
+    thumbsdown: number
+  }>({ fire: 0, sparkle: 0, thumbsup: 0, thumbsdown: 0 })
   const [hasReported, setHasReported] = useState(false)
   const { isBookmarked, toggleBookmark, registerModIds } = useBookmarks()
   const { user } = useAuth()
@@ -291,7 +297,11 @@ export function ModDetailMobile({
 
   useEffect(() => {
     if (mod?.reactions) {
-      const allZero = reactions.fire === 0 && reactions.sparkle === 0 && reactions.thumbsup === 0 && reactions.thumbsdown === 0
+      const allZero =
+        reactions.fire === 0 &&
+        reactions.sparkle === 0 &&
+        reactions.thumbsup === 0 &&
+        reactions.thumbsdown === 0
       if (allZero) setReactions(mod.reactions)
     }
   }, [mod?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -362,63 +372,58 @@ export function ModDetailMobile({
                   }}
                 />
                 {/* ضباب أزرق 60% فوق البنر */}
-                <div
-                  className="absolute inset-0 bg-[#0B2A4A]/60 backdrop-blur-[1.5px]"
-                  aria-hidden
-                />
+                <div className="absolute inset-0 bg-hero-scrim backdrop-blur-[1.5px]" aria-hidden />
                 {/* تدرج سفلي للقراءة */}
                 <div
                   className="absolute inset-0"
                   style={{
                     background:
-                      'linear-gradient(to bottom, rgba(4,18,34,0.10) 0%, rgba(4,18,34,0.05) 35%, transparent 55%, rgba(0,0,0,0.55) 100%)',
+                      'linear-gradient(to bottom, var(--hero-scrim-soft) 0%, var(--hero-scrim-soft) 35%, transparent 55%, var(--hero-scrim-strong) 100%)',
                   }}
                   aria-hidden
                 />
               </>
             ) : (
               <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
-                <ImageIcon className="h-8 w-8 min-h-[44px] min-w-[44px]" />
+                <ImageIcon className="h-8 w-8" />
               </div>
             )}
           </div>
         </div>
         {/* Breadcrumb over image — single line, truncated, never wraps */}
         <nav
-          className="absolute inset-x-2 top-2 z-20 flex flex-nowrap items-center gap-1 overflow-hidden text-[11px] sm:text-xs text-white/85"
+          className="absolute inset-x-2 top-2 z-20 flex flex-nowrap items-center gap-1 overflow-hidden text-xs text-white/85"
           aria-label="مسار التنقل"
         >
           <button
             onClick={() => router.back()}
-            className="inline-flex shrink-0 items-center justify-center h-7 w-7 min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:text-foreground hover:border-white/20 cursor-pointer"
+            className="inline-flex shrink-0 items-center justify-center h-7 w-7 min-h-[44px] min-w-[44px] sm:h-8 sm:w-8 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20 cursor-pointer"
             aria-label="العودة للصفحة السابقة"
           >
             <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:text-foreground hover:border-white/20"
+            className="inline-flex shrink-0 items-center px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
           >
-            <span className="text-[8px] sm:text-[10px] opacity-60">«</span>
             الرئيسية
           </Link>
-          <span className="shrink-0 text-primary/60 text-[10px]">‹</span>
+          <span className="shrink-0 h-3 w-px bg-white/25" aria-hidden />
           <Link
             href={`/platform/${mod.game.platform}`}
-            className="inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:border-white/20 whitespace-nowrap"
-            style={{ color: platformColor }}
+            className="inline-flex shrink-0 whitespace-nowrap items-center px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
           >
-            ARABIC {mod.game.platform}
+            {mod.game.platform}
           </Link>
-          <span className="shrink-0 text-primary/60 text-[10px]">‹</span>
-          <span className="min-w-0 flex-1 truncate inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary border border-primary text-xs font-bold text-primary-foreground">
+          <span className="shrink-0 h-3 w-px bg-white/25" aria-hidden />
+          <span className="min-w-0 flex-1 truncate inline-flex items-center px-2 py-1 rounded-md bg-hero-chip border border-white/10 text-xs font-semibold text-white/85">
             {(mod as { headline?: string }).headline || mod.name}
           </span>
         </nav>
         {/* البوستر — تحت المسار مباشرة، أقصى اليمين (start في RTL) */}
         <div className="absolute start-3 top-[58px] z-10 w-[92px] sm:w-[108px]">
-          <div className="relative aspect-[2/3] overflow-hidden border-[2px] border-border bg-secondary shadow-[2px_2px_0_0_var(--border)]">
-            {(mod.thumbnailUrl || mod.imageUrl) ? (
+          <div className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-secondary">
+            {mod.thumbnailUrl || mod.imageUrl ? (
               <img
                 src={mod.thumbnailUrl || mod.imageUrl}
                 alt={mod.name}
@@ -443,7 +448,7 @@ export function ModDetailMobile({
             )}
             {mod.game?.platform && (
               <span
-                className="absolute top-1 start-1 inline-flex items-center rounded-none border border-black/50 px-1 py-px text-[8px] font-black uppercase leading-none text-white"
+                className="absolute top-1 start-1 inline-flex items-center rounded-md border border-black/50 px-1 py-px text-xs font-semibold uppercase leading-none text-white"
                 style={{ background: platformColor || 'var(--primary)' }}
               >
                 {mod.game.platform}
@@ -458,7 +463,7 @@ export function ModDetailMobile({
         <div className="mx-2 mt-2">
           <button
             onClick={scrollToVideos}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-none border-[2px] border-border bg-card py-2.5 text-xs font-black text-foreground shadow-[1px_1px_0_0_var(--border)] transition-all hover:bg-accent"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-card py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
             aria-label="التريلر لـ التعريب"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
@@ -468,11 +473,11 @@ export function ModDetailMobile({
       )}
 
       {/* ===== العنوان + الملخص + الشارات (3a/3d/3i/3j/3k) ===== */}
-      <div className="mx-2 mt-2 rounded-none border-[2px] border-border bg-card px-3 py-3 shadow-[1px_1px_0_0_var(--border)]">
-        <p className="text-[10px] font-black tracking-wide text-primary">
-          {mod.game.platform} • {mod.name} • v{mod.version}
+      <div className="mx-2 mt-2 rounded-md border border-border bg-card px-3 py-3">
+        <p className="text-xs font-normal tracking-wide text-muted-foreground">
+          {mod.name} • v{mod.version}
         </p>
-        <h1 className="mt-0.5 text-lg font-black leading-snug text-foreground">
+        <h1 className="mt-0.5 text-lg font-bold leading-snug text-foreground">
           {(mod as { headline?: string }).headline || mod.name}
         </h1>
         {/* شريط التقييم والمراجعات — نجوم تفاعلية */}
@@ -492,16 +497,16 @@ export function ModDetailMobile({
           }
         />
         {displaySummary !== '' && (
-          <p className="mt-1.5 text-[13px] font-medium leading-[1.8] text-foreground/90">
+          <p className="mt-1.5 text-[13px] font-normal leading-[1.8] text-foreground/90">
             {displaySummary}
           </p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className="text-[11px] font-black tabular-nums">
+          <Badge variant="outline" className="text-xs font-semibold tabular-nums">
             v{mod.version}
           </Badge>
           {mod.category?.name && (
-            <Badge variant="secondary" className="text-[11px] font-bold">
+            <Badge variant="secondary" className="text-xs font-semibold">
               {mod.category.name}
             </Badge>
           )}
@@ -512,7 +517,7 @@ export function ModDetailMobile({
             >
               <Badge
                 variant="outline"
-                className="border-emerald-500/30 bg-emerald-500/10 text-[11px] font-black hover:underline cursor-pointer"
+                className="border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold hover:underline cursor-pointer"
               >
                 تعريب رسمي
               </Badge>
@@ -524,7 +529,7 @@ export function ModDetailMobile({
             >
               <Badge
                 variant="outline"
-                className="border-muted-foreground/30 bg-muted/40 text-[11px] font-black hover:underline cursor-pointer"
+                className="border-muted-foreground/30 bg-muted/40 text-xs font-semibold hover:underline cursor-pointer"
               >
                 تعريب غير رسمي
               </Badge>
@@ -532,7 +537,7 @@ export function ModDetailMobile({
           )}
           {(mod as any).sectionRelation?.name && (
             <Link href={`/platform/${(mod as any).sectionRelation.key}`} className="shrink-0">
-              <Badge variant="secondary" className="text-[11px] font-bold hover:underline">
+              <Badge variant="secondary" className="text-xs font-semibold hover:underline">
                 {(mod as any).sectionRelation.name}
               </Badge>
             </Link>
@@ -541,39 +546,35 @@ export function ModDetailMobile({
         {tags.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {tags.map((t) => (
-              <Badge key={t} variant="outline" className="text-[11px] font-bold">
+              <Badge key={t} variant="outline" className="text-xs font-semibold">
                 #{t}
               </Badge>
             ))}
           </div>
         )}
         {compatLabel && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
             <span className="inline-flex h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+            <span className="text-xs font-semibold text-amber-400">
               يتطلب نسخة اللعبة: {compatLabel}
             </span>
           </div>
         )}
         {showScheduled && (
-          <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-700 dark:text-amber-400">
-            <span aria-hidden>⏰</span>
+          <div className="mt-2 inline-flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400">
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>مجدول للنشر في: {formatArabicDate((mod as any).scheduledAt)}</span>
           </div>
         )}
         {(mod as any).isOriginalWork === false && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2">
             <span className="inline-flex h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
-              منشور من مصدر خارجي
-            </span>
+            <span className="text-xs font-semibold text-amber-400">منشور من مصدر خارجي</span>
             {(mod as any).originalAuthor && (
-              <span className="text-[11px] text-muted-foreground">
-                • {(mod as any).originalAuthor}
-              </span>
+              <span className="text-xs text-muted-foreground">• {(mod as any).originalAuthor}</span>
             )}
             {(mod as any).originalSource && (
-              <span className="max-w-full truncate text-[11px] text-muted-foreground">
+              <span className="max-w-full truncate text-xs text-muted-foreground">
                 — {(mod as any).originalSource}
               </span>
             )}
@@ -582,7 +583,7 @@ export function ModDetailMobile({
       </div>
 
       {/* ===== صندوق المعلومات — عناوين حسب المنصة بنفس تصميم حقول المرجع ===== */}
-      <div className="mx-2 mt-6 rounded-none border-[2px] border-border bg-card p-2 shadow-[1px_1px_0_0_var(--border)]">
+      <div className="mx-2 mt-6 rounded-md border border-border bg-card p-2">
         <div className="flex flex-wrap gap-x-1.5 gap-y-4">
           {getModTitles(mod, formatArabicDate).map((item) => {
             const meta = MOBILE_TITLE_ICONS[item.key] || MOBILE_TITLE_ICONS.title
@@ -590,13 +591,15 @@ export function ModDetailMobile({
             return (
               <div
                 key={item.key}
-                className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-2.5 py-1.5 text-[11px] dark:bg-gray-800"
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-secondary px-2.5 py-1.5 text-xs"
                 title={`${item.label}: ${item.value}`}
               >
                 <Icon className={`h-3 w-3 shrink-0 ${meta.color}`} />
                 <span className="shrink-0 font-normal text-muted-foreground">{item.label}</span>
-                <span className="shrink-0 text-muted-foreground/50">/</span>
-                <span className="min-w-0 truncate font-bold text-foreground">{item.value}</span>
+                <span className="h-3 w-px shrink-0 bg-border" aria-hidden />
+                <span className="min-w-0 truncate text-xs font-semibold tabular-nums text-foreground">
+                  {item.value}
+                </span>
               </div>
             )
           })}
@@ -605,62 +608,59 @@ export function ModDetailMobile({
 
       {/* ===== Stats grid 3×2 — النشر / مشاهدات / تحميلات / لايكات / الفريق / سلسلة ===== */}
       <div className="mx-4 mt-1 grid grid-cols-2 gap-1.5 sm:gap-1.5">
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-cyan-500/10 text-cyan-500 shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <Calendar className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black tracking-widest text-foreground/60">النشر</div>
-            <div className="truncate text-[11px] font-black leading-none text-foreground">
+            <div className="text-xs font-normal text-muted-foreground">النشر</div>
+            <div className="truncate text-sm font-semibold leading-none text-foreground">
               {formatArabicDate(mod.releaseDate)}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-emerald-500/10 text-emerald-500 shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <Eye className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black tracking-widest text-foreground/60">مشاهدات</div>
-            <div className="text-[11px] font-black tabular-nums leading-none text-foreground">
+            <div className="text-xs font-normal text-muted-foreground">مشاهدات</div>
+            <div className="text-sm font-semibold tabular-nums leading-none text-foreground">
               {formatNumber(mod.views ?? 0)}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-sky-500/10 text-sky-500 shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <Download className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div
-              className="truncate text-[9px] font-black tracking-widest text-foreground/60"
-              title="كل الملفات"
-            >
+            <div className="truncate text-xs font-normal text-muted-foreground" title="كل الملفات">
               إجمالي التحميلات
             </div>
-            <div className="text-[11px] font-black tabular-nums leading-none text-foreground">
+            <div className="text-sm font-semibold tabular-nums leading-none text-foreground">
               {formatNumber(mod.downloads ?? 0)}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-primary/10 text-primary shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <ThumbsUp className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black tracking-widest text-foreground/60">لايكات</div>
-            <div className="text-[11px] font-black tabular-nums leading-none text-foreground">
+            <div className="text-xs font-normal text-muted-foreground">لايكات</div>
+            <div className="text-sm font-semibold tabular-nums leading-none text-foreground">
               {formatNumber(mod.endorsements ?? 0)}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-indigo-500/10 text-indigo-500 shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <Users className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black tracking-widest text-foreground/60">الفريق</div>
-            <div className="truncate text-[11px] font-black leading-none text-foreground">
+            <div className="text-xs font-normal text-muted-foreground">الفريق</div>
+            <div className="truncate text-sm font-semibold leading-none text-foreground">
               {teamDisplay ? (
                 <Link href={teamDisplay.href} className="hover:underline">
                   {teamDisplay.name}
@@ -671,13 +671,13 @@ export function ModDetailMobile({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 overflow-hidden rounded-none border-[2px] border-border bg-card px-2 py-1.5 shadow-[2px_2px_0_0_var(--border)]">
-          <span className="grid h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-none border border-border bg-orange-500/10 text-orange-500 shadow-[1px_1px_0_0_var(--border)]">
+        <div className="flex items-center gap-1.5 overflow-hidden rounded-md border border-border bg-card px-2 py-1.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
             <Layers className="h-3 w-3" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black tracking-widest text-foreground/60">سلسلة</div>
-            <div className="truncate text-[11px] font-black leading-none text-foreground">
+            <div className="text-xs font-normal text-muted-foreground">سلسلة</div>
+            <div className="truncate text-sm font-semibold leading-none text-foreground">
               {seriesDisplay ? (
                 <Link href={seriesDisplay.href} className="hover:underline">
                   {seriesDisplay.name}
@@ -691,32 +691,39 @@ export function ModDetailMobile({
       </div>
 
       {/* ===== أزرار قصاد بعض: لايكات / حفظ / إبلاغ — مصغر ===== */}
-      <div className="mx-4 mt-3 flex flex-wrap gap-0 sm:gap-0">
-        {(['fire', 'sparkle', 'thumbsup', 'thumbsdown'] as const).map((r) => {
-          const emoji = r === 'fire' ? '🔥' : r === 'sparkle' ? '✨' : r === 'thumbsup' ? '👍' : '👎'
-          const label = r === 'fire' ? 'ممتاز' : r === 'sparkle' ? 'جيد جداً' : r === 'thumbsup' ? 'يصلح' : 'لا يُنصح'
-          const count = reactions[r]
-          const active = userReaction === r
-          return (
-            <Button
-              key={r}
-              onClick={() => onReact(r)}
-              className={`flex items-center justify-center gap-1.5 rounded-none border-[2px] py-2.5 text-xs font-black shadow-[2px_2px_0_0_var(--border)] transition-all ${
-                active
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-card text-foreground border-border hover:bg-accent'
-              }`}
-            >
-              <span className="text-base leading-none">{emoji}</span>
-              <span className="tabular-nums">{formatNumber(count)}</span>
-              <span className="sr-only">{label}</span>
-            </Button>
-          )
-        })}
+      <div className="mx-4 mt-3 flex flex-wrap gap-2">
+        <Button
+          onClick={() => onReact('thumbsup')}
+          aria-label="إعجاب"
+          aria-pressed={userReaction === 'thumbsup'}
+          title="أعجبني هذا التعريب"
+          className={`flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors ${
+            userReaction === 'thumbsup'
+              ? 'bg-primary text-primary-foreground border-primary'
+              : 'bg-card text-foreground border-border hover:bg-muted'
+          }`}
+        >
+          <ThumbsUp className="h-3.5 w-3.5" />
+          <span className="tabular-nums">{formatNumber(reactions.thumbsup)}</span>
+        </Button>
+        <Button
+          onClick={() => onReact('thumbsdown')}
+          aria-label="عدم إعجاب"
+          aria-pressed={userReaction === 'thumbsdown'}
+          title="لم يعجبني هذا التعريب"
+          className={`flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors ${
+            userReaction === 'thumbsdown'
+              ? 'bg-foreground text-background border-foreground'
+              : 'bg-card text-foreground border-border hover:bg-muted'
+          }`}
+        >
+          <ThumbsDown className="h-3.5 w-3.5" />
+          <span className="tabular-nums">{formatNumber(reactions.thumbsdown)}</span>
+        </Button>
         {mod?.trailerUrl && (
           <Button
             onClick={() => window.open(mod.trailerUrl!, '_blank', 'noopener,noreferrer')}
-            className="flex items-center justify-center gap-1.5 rounded-none border-[2px] py-2.5 text-xs font-black shadow-[2px_2px_0_0_var(--border)] transition-all bg-card text-foreground border-border hover:bg-accent"
+            className="flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors bg-card text-foreground border-border hover:bg-muted"
           >
             <Play className="h-3.5 w-3.5" />
             تريلر
@@ -725,7 +732,7 @@ export function ModDetailMobile({
         {mod?.supportUrl && (
           <Button
             onClick={() => window.open(mod.supportUrl!, '_blank', 'noopener,noreferrer')}
-            className="flex items-center justify-center gap-1.5 rounded-none border-[2px] py-2.5 text-xs font-black shadow-[2px_2px_0_0_var(--border)] transition-all bg-rose-600 text-white border-rose-600"
+            className="flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors bg-primary text-primary-foreground border-primary hover:bg-primary/90"
           >
             <Heart className="h-3.5 w-3.5 fill-current" />
             دعم الفريق
@@ -734,10 +741,10 @@ export function ModDetailMobile({
         <Button
           onClick={handleBookmark}
           disabled={bookmarkPending}
-          className={`flex items-center justify-center gap-1.5 rounded-none border-[2px] py-2.5 text-xs font-black shadow-[2px_2px_0_0_var(--border)] transition-all disabled:opacity-60 ${
+          className={`flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
             bookmarked
-              ? 'bg-amber-500 text-white border-amber-500'
-              : 'bg-card text-foreground border-border hover:bg-accent'
+              ? 'bg-primary text-primary-foreground border-primary'
+              : 'bg-card text-foreground border-border hover:bg-muted'
           }`}
           aria-label={bookmarked ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
         >
@@ -747,7 +754,7 @@ export function ModDetailMobile({
         {hasReported ? (
           <Button
             disabled
-            className="flex items-center justify-center gap-1.5 rounded-none border-[2px] border-green-600/30 bg-green-600/10 py-2.5 text-xs font-black text-green-600 shadow-[2px_2px_0_0_var(--border)] opacity-100 touch-manipulation"
+            className="flex items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-400 opacity-100 touch-manipulation"
           >
             <Flag className="h-3.5 w-3.5" />
             تم البلاغ
@@ -767,7 +774,7 @@ export function ModDetailMobile({
           >
             <Button
               variant="outline"
-              className="flex w-full items-center justify-center gap-1.5 rounded-none border-[2px] border-border bg-card py-2.5 text-xs font-black shadow-[2px_2px_0_0_var(--border)] hover:bg-accent touch-manipulation"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-card py-2.5 text-xs font-semibold hover:bg-muted touch-manipulation"
             >
               <Flag className="h-3.5 w-3.5" />
               إبلاغ
@@ -783,7 +790,7 @@ export function ModDetailMobile({
           id="desc"
           title="الوصف"
           icon={<FileText className="h-3.5 w-3.5" />}
-          iconBg="bg-emerald-500/10 text-emerald-500"
+          iconBg="bg-secondary text-muted-foreground"
           defaultOpen
         >
           {mod.description ? (
@@ -798,14 +805,14 @@ export function ModDetailMobile({
           id="changelog"
           title="سجل التغييرات"
           icon={<Clock className="h-3.5 w-3.5" />}
-          iconBg="bg-amber-500/10 text-amber-500"
+          iconBg="bg-secondary text-muted-foreground"
         >
-          <div className="mb-3 flex items-center gap-2 rounded-lg border border-border/60 bg-card/40 px-3 py-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+          <div className="mb-3 flex items-center gap-2 rounded-md border border-border/60 bg-card/40 px-3 py-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
               <Tag className="h-3.5 w-3.5" />
             </span>
-            <span className="text-[11px] font-bold text-foreground/80">الإصدار الحالي</span>
-            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-black tabular-nums text-primary">
+            <span className="text-xs font-semibold text-foreground/80">الإصدار الحالي</span>
+            <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-foreground">
               v{mod.version}
             </span>
           </div>
@@ -815,35 +822,35 @@ export function ModDetailMobile({
             <MarkdownRenderer content={mod.changelog} />
           ) : (
             <div className="grid grid-cols-2 gap-1.5">
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/40 px-2 py-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-emerald-500/10 text-emerald-500">
+              <div className="flex items-center gap-2 rounded-md border border-border/60 bg-card/40 px-2 py-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                   <Rocket className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-bold leading-snug text-foreground">
+                <span className="text-xs font-semibold leading-snug text-foreground">
                   الإصدار الأول العام
                 </span>
               </div>
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/40 px-2 py-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-sky-500/10 text-sky-500">
+              <div className="flex items-center gap-2 rounded-md border border-border/60 bg-card/40 px-2 py-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                   <Shield className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-bold leading-snug text-foreground">
+                <span className="text-xs font-semibold leading-snug text-foreground">
                   إصلاحات توافق مع التعديلات الشائعة
                 </span>
               </div>
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/40 px-2 py-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-amber-500/10 text-amber-500">
+              <div className="flex items-center gap-2 rounded-md border border-border/60 bg-card/40 px-2 py-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                   <Zap className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-bold leading-snug text-foreground">
+                <span className="text-xs font-semibold leading-snug text-foreground">
                   تحسينات في الأداء للأجهزة الضعيفة
                 </span>
               </div>
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/40 px-2 py-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-rose-500/10 text-rose-500">
+              <div className="flex items-center gap-2 rounded-md border border-border/60 bg-card/40 px-2 py-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                   <Bug className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-bold leading-snug text-foreground">
+                <span className="text-xs font-semibold leading-snug text-foreground">
                   إصلاح أخطاء أبلغ عنها المجتمع
                 </span>
               </div>
@@ -856,7 +863,7 @@ export function ModDetailMobile({
           id="install"
           title="طريقة التركيب"
           icon={<Shield className="h-3.5 w-3.5" />}
-          iconBg="bg-purple-500/10 text-purple-500"
+          iconBg="bg-secondary text-muted-foreground"
         >
           {(mod as any).installGuide && (mod as any).installGuide.trim() !== '' ? (
             <MarkdownRenderer content={(mod as any).installGuide} />
@@ -877,7 +884,7 @@ export function ModDetailMobile({
           id="team"
           title="فريق التعريب"
           icon={<Users className="h-3.5 w-3.5" />}
-          iconBg="bg-indigo-500/10 text-indigo-500"
+          iconBg="bg-secondary text-muted-foreground"
         >
           <ModTranslationTeam
             teamMembers={mod.teamMembers || []}
@@ -892,7 +899,7 @@ export function ModDetailMobile({
                   description: 'زر الدعم سيُفعّل بعد الاتفاق على التصميم',
                 })
               }
-              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-none border-[2px] border-amber-500 bg-amber-500/10 py-2.5 text-xs font-black text-amber-700 shadow-[2px_2px_0_0_var(--border)] transition-all hover:bg-amber-500/20 dark:text-amber-400 cursor-pointer"
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-primary bg-primary py-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
               aria-label="ادعم فريق التعريب (معاينة تصميم)"
             >
               <Heart className="h-3.5 w-3.5 fill-current" />
@@ -906,7 +913,7 @@ export function ModDetailMobile({
           id="images"
           title={`معرض الصور (${gallery.length})`}
           icon={<ImageIcon className="h-3.5 w-3.5" />}
-          iconBg="bg-primary/10 text-primary"
+          iconBg="bg-secondary text-muted-foreground"
           defaultOpen
         >
           <ModGallery images={gallery.length > 0 ? gallery : [mod.imageUrl]} modName={mod.name} />
@@ -917,7 +924,7 @@ export function ModDetailMobile({
           id="videos"
           title="فيديوهات"
           icon={<Youtube className="h-3.5 w-3.5" />}
-          iconBg="bg-red-500/10 text-red-500"
+          iconBg="bg-secondary text-muted-foreground"
         >
           <ModVideos videoGroups={mod.videoGroups || []} />
         </CollapsibleCard>
@@ -927,7 +934,7 @@ export function ModDetailMobile({
           id="files"
           title="التحميل"
           icon={<Download className="h-3.5 w-3.5" />}
-          iconBg="bg-sky-500/10 text-sky-500"
+          iconBg="bg-secondary text-muted-foreground"
           defaultOpen
         >
           <ModDownloadSection
@@ -945,7 +952,7 @@ export function ModDetailMobile({
             id={`custom-${ct.slug}`}
             title={ct.name}
             icon={<Layers className="h-3.5 w-3.5" />}
-            iconBg="bg-teal-500/10 text-teal-500"
+            iconBg="bg-secondary text-muted-foreground"
           >
             <MarkdownRenderer content={ct.content} />
           </CollapsibleCard>
@@ -956,7 +963,7 @@ export function ModDetailMobile({
           id="comments"
           title={`التعليقات (${formatNumber(mod.comments ?? 0)})`}
           icon={<MessageSquare className="h-3.5 w-3.5" />}
-          iconBg="bg-orange-500/10 text-orange-500"
+          iconBg="bg-secondary text-muted-foreground"
           defaultOpen
         >
           <ModComments modSlug={mod.slug} modOwnerName={mod.author?.username} />
@@ -969,14 +976,14 @@ export function ModDetailMobile({
             {prevMod ? (
               <Link
                 href={`/mod/${prevMod.slug}`}
-                className="flex items-center gap-1.5 rounded-none border border-border bg-card px-2 py-1.5 shadow-[1.5px_1.5px_0_0_var(--border)] transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--border)]"
+                className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5 transition-colors hover:bg-accent"
               >
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 text-right">
-                  <div className="text-[8px] font-black tracking-widest text-muted-foreground leading-none">
+                  <div className="text-xs font-normal text-muted-foreground leading-none">
                     السابق
                   </div>
-                  <div className="truncate text-[11px] font-black leading-tight text-foreground">
+                  <div className="truncate text-xs font-semibold leading-tight text-foreground">
                     {prevMod.headline || prevMod.name}
                   </div>
                 </div>
@@ -987,13 +994,13 @@ export function ModDetailMobile({
             {nextMod ? (
               <Link
                 href={`/mod/${nextMod.slug}`}
-                className="flex items-center justify-end gap-1.5 rounded-none border border-border bg-card px-2 py-1.5 shadow-[1.5px_1.5px_0_0_var(--border)] transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--border)]"
+                className="flex items-center justify-end gap-1.5 rounded-md border border-border bg-card px-2 py-1.5 transition-colors hover:bg-accent"
               >
                 <div className="min-w-0 text-left">
-                  <div className="text-[8px] font-black tracking-widest text-muted-foreground leading-none">
+                  <div className="text-xs font-normal text-muted-foreground leading-none">
                     التالي
                   </div>
-                  <div className="truncate text-[11px] font-black leading-tight text-foreground">
+                  <div className="truncate text-xs font-semibold leading-tight text-foreground">
                     {nextMod.headline || nextMod.name}
                   </div>
                 </div>
@@ -1051,14 +1058,12 @@ function CollapsibleCard({
         onClick={() => setOpen(!open)}
         className="flex w-full items-center gap-2 px-3 py-2.5 text-right transition-colors hover:bg-muted/20 cursor-pointer"
       >
-        <span
-          className={`grid h-7 w-7 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-md ${iconBg}`}
-        >
+        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${iconBg}`}>
           {icon}
         </span>
         <span className="flex-1 text-sm font-bold text-foreground text-right">{title}</span>
         <span
-          className={`grid h-7 w-7 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-md border border-border bg-card transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-card transition-transform ${open ? 'rotate-180' : ''}`}
         >
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </span>

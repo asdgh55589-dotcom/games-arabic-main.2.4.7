@@ -10,8 +10,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Crown,
   Cpu,
+  Crown,
   Download,
   ExternalLink,
   Eye,
@@ -24,8 +24,8 @@ import {
   HardDrive,
   Hash,
   Heart,
-  Layers,
   Languages,
+  Layers,
   Maximize2,
   MessageSquare,
   Play,
@@ -34,6 +34,7 @@ import {
   Shield,
   Smartphone,
   Tag,
+  ThumbsDown,
   ThumbsUp,
   Twitter,
   User,
@@ -41,36 +42,35 @@ import {
   Youtube,
   Zap,
 } from 'lucide-react'
-import Link from 'next/link'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ChangelogDisplay } from '@/components/changelog-display'
+import { CommentSectionBeacon } from '@/components/comment-section-beacon'
 import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { getModBadges, ModPerformanceBadge, ModTimeBadge } from '@/components/mod-badges'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { ModComments } from '@/components/mod-comments'
-import { CommentSectionBeacon } from '@/components/comment-section-beacon'
 import { ModDownloadSection } from '@/components/mod-download-section'
 import { ModGallery } from '@/components/mod-gallery'
 import { ModTranslationTeam } from '@/components/mod-translation-team'
 import { ModVideos } from '@/components/mod-videos'
 import { RateReviewBar } from '@/components/rate-review-bar'
 import { ReportButton } from '@/components/report-button'
-import { useAuth } from '@/contexts/auth-context'
-import { useBookmarks } from '@/contexts/bookmarks-context'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useAuth } from '@/contexts/auth-context'
+import { useBookmarks } from '@/contexts/bookmarks-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
 import { useToast } from '@/hooks/use-toast'
-import { apiFetch, ApiError } from '@/lib/api-client'
+import { ApiError, apiFetch } from '@/lib/api-client'
 import { FALLBACK_GAME_IMAGE } from '@/lib/constants'
-import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
 import { PLATFORM_COLORS, PLATFORM_KEY_MAP } from '@/lib/constants/platforms'
 import {
   formatArabicDate,
@@ -80,13 +80,14 @@ import {
   parseTags,
   timeAgo,
 } from '@/lib/format'
-import { getModTitles } from '@/lib/platform-titles'
+import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
 import {
   getDisplaySummary,
   getSeriesDisplay,
   getTeamDisplay,
   shouldShowScheduledBanner,
 } from '@/lib/mod-detail-helpers'
+import { getModTitles } from '@/lib/platform-titles'
 import type { EndorseResponse, ModDetail, ModSummary } from '@/lib/types'
 import { ModDetailMobile } from './mod-detail-mobile'
 
@@ -114,7 +115,12 @@ export function ModDetailPage() {
   const slug = (params.slug as string) || ''
   const [tab, setTab] = useState('description')
   const [userReaction, setUserReaction] = useState<string | null>(null)
-  const [reactions, setReactions] = useState<{ fire: number; sparkle: number; thumbsup: number; thumbsdown: number }>({ fire: 0, sparkle: 0, thumbsup: 0, thumbsdown: 0 })
+  const [reactions, setReactions] = useState<{
+    fire: number
+    sparkle: number
+    thumbsup: number
+    thumbsdown: number
+  }>({ fire: 0, sparkle: 0, thumbsup: 0, thumbsdown: 0 })
   const [activeImage, setActiveImage] = useState(0)
   const { toast } = useToast()
   const galleryScrollRef = useRef<HTMLDivElement>(null)
@@ -161,7 +167,11 @@ export function ModDetailPage() {
   // Initialize reactions from mod when available
   useEffect(() => {
     if (mod?.reactions) {
-      const allZero = reactions.fire === 0 && reactions.sparkle === 0 && reactions.thumbsup === 0 && reactions.thumbsdown === 0
+      const allZero =
+        reactions.fire === 0 &&
+        reactions.sparkle === 0 &&
+        reactions.thumbsup === 0 &&
+        reactions.thumbsdown === 0
       if (allZero) setReactions(mod.reactions)
     }
   }, [mod?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -432,12 +442,12 @@ export function ModDetailPage() {
                           }
                         }}
                       />
-                      <div className="absolute inset-0 bg-[#0B2A4A]/60" aria-hidden />
+                      <div className="absolute inset-0 bg-hero-scrim" aria-hidden />
                       <div
                         className="absolute inset-0"
                         style={{
                           background:
-                            'linear-gradient(to bottom, rgba(4,18,34,0.10) 0%, rgba(4,18,34,0.05) 30%, transparent 55%, rgba(0,0,0,0.62) 100%)',
+                            'linear-gradient(to bottom, var(--hero-scrim-soft) 0%, var(--hero-scrim-soft) 30%, transparent 55%, var(--hero-scrim-strong) 100%)',
                         }}
                       />
                     </>
@@ -455,33 +465,31 @@ export function ModDetailPage() {
 
                 {/* Breadcrumb — top-start with spacing from edge */}
                 <nav
-                  className="absolute top-3 sm:top-4 start-3 sm:start-6 z-20 flex flex-wrap items-center gap-1.5 sm:gap-2 text-start text-[11px] sm:text-sm text-white/85"
+                  className="absolute top-3 sm:top-4 start-3 sm:start-6 z-20 flex flex-wrap items-center gap-1.5 sm:gap-2 text-start text-xs sm:text-sm text-white/85"
                   aria-label="مسار التنقل"
                 >
                   <button
                     onClick={() => router.back()}
-                    className="inline-flex items-center justify-center h-7 w-7 sm:h-8 sm:w-8 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:text-foreground hover:border-white/20 cursor-pointer"
+                    className="inline-flex items-center justify-center h-7 w-7 sm:h-8 sm:w-8 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20 cursor-pointer"
                     aria-label="العودة للصفحة السابقة"
                   >
                     <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </button>
                   <Link
                     href="/"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:text-foreground hover:border-white/20"
+                    className="inline-flex items-center px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
                   >
-                    <span className="text-[8px] sm:text-[10px] opacity-60">«</span>
                     الرئيسية
                   </Link>
-                  <span className="text-primary/60 text-[10px]">‹</span>
+                  <span className="h-3.5 w-px bg-white/25" aria-hidden />
                   <Link
                     href={`/platform/${mod.game.platform}`}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#0B2A4A]/90 backdrop-blur-sm border border-white/10 transition-all hover:bg-[#0B2A4A] hover:border-white/20 whitespace-nowrap"
-                    style={{ color: platformColor }}
+                    className="inline-flex whitespace-nowrap items-center px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
                   >
-                    ARABIC {mod.game.platform}
+                    {mod.game.platform}
                   </Link>
-                  <span className="text-primary/60 text-[10px]">‹</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary border border-primary text-xs sm:text-sm font-bold text-primary-foreground">
+                  <span className="h-3.5 w-px bg-white/25" aria-hidden />
+                  <span className="inline-flex items-center px-2 py-1 rounded-md bg-hero-chip border border-white/10 text-xs sm:text-sm font-semibold text-white/85">
                     {(mod as { headline?: string }).headline || mod.name}
                   </span>
                 </nav>
@@ -496,8 +504,8 @@ export function ModDetailPage() {
                   {/* POSTER COLUMN — RIGHT side in RTL (مرفوعة تحت المسار مباشرة) */}
                   <div className="w-[160px] sm:w-[200px] md:w-[240px] lg:w-full mx-auto lg:mx-0 lg:sticky lg:top-24 lg:self-start -translate-y-[128px] md:-translate-y-[160px] translate-x-14 lg:translate-x-20">
                     {/* Poster image */}
-                    <div className="relative aspect-[2/3] overflow-hidden border-[3px] border-border bg-secondary shadow-[4px_4px_0_0_var(--border)]">
-                      {(mod.thumbnailUrl || mod.imageUrl) ? (
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-secondary">
+                      {mod.thumbnailUrl || mod.imageUrl ? (
                         <Image
                           src={mod.thumbnailUrl || mod.imageUrl}
                           alt={mod.name}
@@ -523,14 +531,12 @@ export function ModDetailPage() {
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-2">
                           <Gamepad2 className="h-8 w-8 sm:h-12 sm:w-12 text-muted-foreground/40" />
-                          <span className="text-[10px] sm:text-xs text-muted-foreground/40">
-                            {mod.game.name}
-                          </span>
+                          <span className="text-xs text-muted-foreground">{mod.game.name}</span>
                         </div>
                       )}
                       {mod.game?.platform && (
                         <span
-                          className="absolute top-1.5 sm:top-2 start-1.5 sm:start-2 inline-flex items-center gap-1 rounded-none border-2 border-black/50 px-1 sm:px-1.5 py-0.5 text-[8px] sm:text-[10px] font-black uppercase leading-none text-white"
+                          className="absolute top-1.5 sm:top-2 start-1.5 sm:start-2 inline-flex items-center gap-1 rounded-md border-2 border-black/50 px-1 sm:px-1.5 py-0.5 text-xs font-semibold uppercase leading-none text-white"
                           style={{ background: platformColor || 'var(--primary)' }}
                         >
                           {mod.game.platform}
@@ -548,7 +554,7 @@ export function ModDetailPage() {
                     {hasVideos && (
                       <button
                         onClick={scrollToVideos}
-                        className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 border-[2px] border-border bg-card py-2.5 text-xs font-black text-foreground shadow-[2px_2px_0_0_var(--border)] transition-all hover:bg-accent"
+                        className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-card py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
                         aria-label="التريلر لـ التعريب"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
@@ -568,13 +574,13 @@ export function ModDetailPage() {
                     {/* Title + stats + data — shared blurred backdrop, faded edges */}
                     <div className="-mt-2 sm:-mt-3 ps-2 sm:ps-4 lg:ps-6 pe-5 sm:pe-8 lg:pe-10 pt-6 sm:pt-8 md:pt-10 pb-6 sm:pb-8">
                       <div className="translate-x-24">
-                        {/* سطر تعريفي صغير فوق العنوان: المنصة + حقل العنوان + الإصدار */}
-                        <p className="mb-1 text-[11px] sm:text-xs font-black tracking-wide text-primary">
-                          {mod.game.platform} • {mod.name} • v{mod.version}
+                        {/* سطر تعريفي صغير فوق العنوان: حقل العنوان + الإصدار */}
+                        <p className="mb-1 text-xs font-normal tracking-wide text-muted-foreground">
+                          {mod.name} • v{mod.version}
                         </p>
                         {/* Title */}
                         <h1
-                          className={`text-2xl sm:text-3xl font-black text-foreground drop-shadow-2xl ${titleSizeClass(
+                          className={`text-2xl sm:text-3xl font-bold text-foreground drop-shadow-2xl ${titleSizeClass(
                             (mod as { headline?: string }).headline || mod.name,
                           )} leading-tight`}
                         >
@@ -594,7 +600,7 @@ export function ModDetailPage() {
                         />
                         {/* 3a — summary below title with description fallback */}
                         {displaySummary !== '' && (
-                          <p className="mt-2 max-w-[85%] text-sm sm:text-base font-medium leading-[1.8] text-foreground/90">
+                          <p className="mt-2 max-w-[85%] text-sm sm:text-base font-normal leading-[1.8] text-foreground/90">
                             {displaySummary}
                           </p>
                         )}
@@ -602,14 +608,14 @@ export function ModDetailPage() {
                         <div className="mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
                           <Badge
                             variant="outline"
-                            className="border-primary/30 bg-primary/10 text-xs font-black tabular-nums shrink-0 whitespace-nowrap"
+                            className="border-border bg-secondary text-xs font-semibold tabular-nums shrink-0 whitespace-nowrap"
                           >
                             v{mod.version}
                           </Badge>
                           {(mod as { isOriginalWork?: boolean }).isOriginalWork === false && (
                             <Badge
                               variant="outline"
-                              className="border-amber-500/30 bg-amber-500/10 text-xs font-black shrink-0 whitespace-nowrap text-amber-700 dark:text-amber-400"
+                              className="border-amber-500/30 bg-amber-500/10 text-xs font-semibold shrink-0 whitespace-nowrap text-amber-400"
                             >
                               منشور من مصدر خارجي
                             </Badge>
@@ -629,7 +635,7 @@ export function ModDetailPage() {
                             >
                               <Badge
                                 variant="outline"
-                                className="border-emerald-500/30 bg-emerald-500/10 text-xs font-black shrink-0 whitespace-nowrap hover:underline cursor-pointer"
+                                className="border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold shrink-0 whitespace-nowrap hover:underline cursor-pointer"
                               >
                                 تعريب رسمي
                               </Badge>
@@ -641,7 +647,7 @@ export function ModDetailPage() {
                             >
                               <Badge
                                 variant="outline"
-                                className="border-muted-foreground/30 bg-muted/40 text-xs font-black shrink-0 whitespace-nowrap hover:underline cursor-pointer"
+                                className="border-muted-foreground/30 bg-muted/40 text-xs font-semibold shrink-0 whitespace-nowrap hover:underline cursor-pointer"
                               >
                                 تعريب غير رسمي
                               </Badge>
@@ -665,7 +671,7 @@ export function ModDetailPage() {
                               <Badge
                                 key={t}
                                 variant="outline"
-                                className="text-[11px] font-bold shrink-0 whitespace-nowrap"
+                                className="text-xs font-semibold shrink-0 whitespace-nowrap"
                               >
                                 #{t}
                               </Badge>
@@ -673,8 +679,8 @@ export function ModDetailPage() {
                         </div>
                         {/* 3g — scheduled publishing indicator (owner/admin only) */}
                         {showScheduled && (
-                          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-400">
-                            <span aria-hidden>⏰</span>
+                          <div className="mt-3 inline-flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400">
+                            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             <span>
                               مجدول للنشر في: {formatArabicDate((mod as any).scheduledAt)}
                             </span>
@@ -682,9 +688,9 @@ export function ModDetailPage() {
                         )}
                         {/* تحذير توافق نسخة اللعبة */}
                         {compatLabel && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
                             <span className="inline-flex h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                            <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                            <span className="text-xs font-semibold text-amber-400">
                               يتطلب نسخة اللعبة: {compatLabel}
                             </span>
                           </div>
@@ -697,7 +703,7 @@ export function ModDetailPage() {
                             originalAuthor?: string | null
                           }
                         ).isOriginalWork === false && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2">
+                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2">
                             {(mod as unknown as { originalAuthor?: string | null })
                               .originalAuthor && (
                               <span className="text-xs text-muted-foreground">
@@ -752,26 +758,23 @@ export function ModDetailPage() {
                 dir="rtl"
                 className="relative z-20 me-auto ms-8 sm:ms-16 lg:ms-32 ps-4 sm:ps-6 lg:ps-[328px] pe-12 sm:pe-20 lg:pe-36 -mt-24 sm:-mt-32 lg:-mt-48"
               >
-                <div className="flex w-full flex-wrap lg:flex-nowrap items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-none border-[3px] border-border bg-card px-4 py-2.5 sm:px-6 shadow-[4px_4px_0_0_var(--border)] -skew-x-[0.4deg]">
+                <div className="flex w-full flex-wrap lg:flex-nowrap items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-md border border-border bg-card px-4 py-2.5 sm:px-6">
                   {/* السلسلة — يفضّل seriesRelation ثم الاسم القديم */}
                   {seriesDisplay && (
                     <>
                       <span className="flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-orange-500">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                           <Layers className="h-3.5 w-3.5" />
                         </span>
-                        <span className="text-[10px] font-black uppercase tracking-wider text-foreground/60">
-                          السلسلة
-                        </span>
-                        <span className="text-border font-black">|</span>
+                        <span className="text-xs font-normal text-muted-foreground">السلسلة</span>
                         <Link
                           href={seriesDisplay.href}
-                          className="text-xs font-black text-gold hover:underline"
+                          className="text-sm font-semibold text-foreground hover:underline"
                         >
                           {seriesDisplay.name}
                         </Link>
                       </span>
-                      <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                      <span className="h-4 w-px bg-border" aria-hidden />
                     </>
                   )}
 
@@ -779,113 +782,106 @@ export function ModDetailPage() {
                   {teamDisplay && (
                     <>
                       <span className="flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-indigo-500">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                           <Users className="h-3.5 w-3.5" />
                         </span>
-                        <span className="text-[10px] font-black uppercase tracking-wider text-foreground/60">
-                          الفريق
-                        </span>
-                        <span className="text-border font-black">|</span>
+                        <span className="text-xs font-normal text-muted-foreground">الفريق</span>
                         <Link
                           href={teamDisplay.href}
-                          className="text-xs font-black text-gold hover:underline"
+                          className="text-sm font-semibold text-foreground hover:underline"
                         >
                           {teamDisplay.name}
                         </Link>
                       </span>
-                      <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                      <span className="h-4 w-px bg-border" aria-hidden />
                     </>
                   )}
 
                   {/* اللايكات */}
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-primary">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                       <ThumbsUp className="h-3.5 w-3.5" />
                     </span>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-foreground/60">
-                      اللايكات
-                    </span>
-                    <span className="text-border font-black">|</span>
-                    <span className="text-xs font-black tabular-nums text-gold">
+                    <span className="text-xs font-normal text-muted-foreground">اللايكات</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
                       {formatNumber(shownEndorsements)}
                     </span>
                   </span>
-                  <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                  <span className="h-4 w-px bg-border" aria-hidden />
 
                   {/* التحميلات — إجمالي كل الملفات (شيبات الملفات تحت تخصّ ملفاً واحداً) */}
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-sky-500">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                       <BarChart3 className="h-3.5 w-3.5" />
                     </span>
-                    <span
-                      className="text-[10px] font-black uppercase tracking-wider text-foreground/60"
-                      title="كل الملفات"
-                    >
+                    <span className="text-xs font-normal text-muted-foreground" title="كل الملفات">
                       إجمالي التحميلات
                     </span>
-                    <span className="text-border font-black">|</span>
-                    <span className="text-xs font-black tabular-nums text-gold">
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
                       {formatNumber(shownDownloads)}
                     </span>
                   </span>
-                  <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                  <span className="h-4 w-px bg-border" aria-hidden />
 
                   {/* المشاهدات */}
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-emerald-500">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                       <Eye className="h-3.5 w-3.5" />
                     </span>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-foreground/60">
-                      المشاهدات
-                    </span>
-                    <span className="text-border font-black">|</span>
-                    <span className="text-xs font-black tabular-nums text-gold">
+                    <span className="text-xs font-normal text-muted-foreground">المشاهدات</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
                       {formatNumber(shownViews)}
                     </span>
                   </span>
-                  <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                  <span className="h-4 w-px bg-border" aria-hidden />
 
                   {/* تم النشر في */}
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-none border-2 border-border bg-card shadow-[2px_2px_0_0_var(--border)] text-cyan-500">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-secondary text-muted-foreground">
                       <Calendar className="h-3.5 w-3.5" />
                     </span>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-foreground/60">
-                      النشر
-                    </span>
-                    <span className="text-border font-black">|</span>
-                    <span className="text-xs font-black tabular-nums text-foreground">
+                    <span className="text-xs font-normal text-muted-foreground">النشر</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
                       {formatArabicDate(mod.releaseDate)}
                     </span>
                   </span>
 
                   {/* الأزرار — مجمّعة في جهة واحدة */}
-                  <div className="ms-auto flex items-center gap-0 skew-x-[0.4deg]">
-                    {(['fire', 'sparkle', 'thumbsup', 'thumbsdown'] as const).map((r) => {
-                      const emoji = r === 'fire' ? '🔥' : r === 'sparkle' ? '✨' : r === 'thumbsup' ? '👍' : '👎'
-                      const label = r === 'fire' ? 'ممتاز' : r === 'sparkle' ? 'جيد جداً' : r === 'thumbsup' ? 'يصلح' : 'لا يُنصح'
-                      const count = reactions[r]
-                      const active = userReaction === r
-                      return (
-                        <Button
-                          key={r}
-                          onClick={() => onReact(r)}
-                          className={`gap-1 py-1 px-2.5 font-black border-[3px] transition-all text-[11px] rounded-none shadow-[3px_3px_0_0_var(--border)] whitespace-nowrap ${
-                            active
-                              ? 'bg-primary text-white border-primary cursor-pointer'
-                              : 'bg-card text-foreground border-border hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)]'
-                          }`}
-                        >
-                          <span className="text-base leading-none">{emoji}</span>
-                          <span className="tabular-nums">{formatNumber(count)}</span>
-                          <span className="sr-only">{label}</span>
-                        </Button>
-                      )
-                    })}
+                  <div className="ms-auto flex items-center gap-2">
+                    <Button
+                      onClick={() => onReact('thumbsup')}
+                      aria-label="إعجاب"
+                      aria-pressed={userReaction === 'thumbsup'}
+                      title="أعجبني هذا التعريب"
+                      className={`gap-1.5 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs cursor-pointer ${
+                        userReaction === 'thumbsup'
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-card text-foreground border-border hover:bg-muted'
+                      }`}
+                    >
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                      <span className="tabular-nums">{formatNumber(reactions.thumbsup)}</span>
+                    </Button>
+                    <Button
+                      onClick={() => onReact('thumbsdown')}
+                      aria-label="عدم إعجاب"
+                      aria-pressed={userReaction === 'thumbsdown'}
+                      title="لم يعجبني هذا التعريب"
+                      className={`gap-1.5 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs cursor-pointer ${
+                        userReaction === 'thumbsdown'
+                          ? 'bg-foreground text-background border-foreground'
+                          : 'bg-card text-foreground border-border hover:bg-muted'
+                      }`}
+                    >
+                      <ThumbsDown className="h-3.5 w-3.5" />
+                      <span className="tabular-nums">{formatNumber(reactions.thumbsdown)}</span>
+                    </Button>
                     {mod?.trailerUrl && (
                       <Button
-                        onClick={() => window.open(mod.trailerUrl!, '_blank', 'noopener,noreferrer')}
-                        className="gap-1 py-1 px-2.5 font-black border-[3px] transition-all text-[11px] rounded-none shadow-[3px_3px_0_0_var(--border)] whitespace-nowrap bg-card text-foreground border-border hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)]"
+                        onClick={() =>
+                          window.open(mod.trailerUrl!, '_blank', 'noopener,noreferrer')
+                        }
+                        className="gap-1 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs whitespace-nowrap bg-card text-foreground border-border hover:bg-muted"
                       >
                         <ExternalLink className="h-3 w-3" />
                         تريلر
@@ -893,8 +889,10 @@ export function ModDetailPage() {
                     )}
                     {mod?.supportUrl && (
                       <Button
-                        onClick={() => window.open(mod.supportUrl!, '_blank', 'noopener,noreferrer')}
-                        className="gap-1 py-1 px-2.5 font-black border-[3px] transition-all text-[11px] rounded-none shadow-[3px_3px_0_0_var(--border)] whitespace-nowrap bg-rose-600 text-white border-rose-600 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)]"
+                        onClick={() =>
+                          window.open(mod.supportUrl!, '_blank', 'noopener,noreferrer')
+                        }
+                        className="gap-1 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs whitespace-nowrap bg-primary text-primary-foreground border-primary hover:bg-primary/90"
                       >
                         <Heart className="h-3 w-3 fill-current" />
                         دعم الفريق
@@ -903,10 +901,10 @@ export function ModDetailPage() {
                     <Button
                       onClick={handleBookmark}
                       disabled={bookmarkPending}
-                      className={`gap-1 py-1 px-2.5 font-black border-[3px] transition-all text-[11px] rounded-none shadow-[3px_3px_0_0_var(--border)] whitespace-nowrap disabled:opacity-60 ${
+                      className={`gap-1 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs whitespace-nowrap disabled:opacity-60 ${
                         bookmarked
-                          ? 'bg-amber-500 text-white border-amber-500 cursor-pointer'
-                          : 'bg-card text-foreground border-border hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)]'
+                          ? 'bg-primary text-primary-foreground border-primary cursor-pointer'
+                          : 'bg-card text-foreground border-border hover:bg-muted'
                       }`}
                       aria-label={bookmarked ? 'إزالة من المفضلة' : 'حفظ في المفضلة'}
                     >
@@ -917,7 +915,7 @@ export function ModDetailPage() {
                       <Button
                         variant="outline"
                         disabled
-                        className="gap-1.5 py-1.5 px-3 font-black border-[3px] rounded-none text-xs bg-green-600/10 text-green-600 border-green-600/30 cursor-not-allowed opacity-100"
+                        className="gap-1.5 py-1.5 px-3 font-semibold border rounded-md text-xs border-emerald-500/30 bg-emerald-500/10 text-emerald-400 cursor-not-allowed opacity-100"
                       >
                         <Flag className="h-3.5 w-3.5" />
                         لقد تم استلام بلاغك
@@ -949,12 +947,12 @@ export function ModDetailPage() {
               >
                 <Tabs value={tab} onValueChange={setTab} className="gap-0">
                   <TabsList
-                    className="w-full justify-start gap-0 overflow-x-auto rounded-t-xl rounded-b-none border border-b-0 border-border border-t-2 border-t-primary bg-card p-1.5 no-scrollbar"
+                    className="w-full justify-start gap-0 overflow-x-auto rounded-t-md rounded-b-none border border-b-0 border-border border-t border-t-primary bg-card p-1.5 no-scrollbar"
                     dir="rtl"
                   >
                     <TabsTrigger
                       value="description"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       الوصف
                     </TabsTrigger>
@@ -964,7 +962,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="changelog"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       سجل التغييرات
                     </TabsTrigger>
@@ -974,7 +972,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="install"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       طريقة التركيب
                     </TabsTrigger>
@@ -984,7 +982,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="translationTeam"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       فريق التعريب
                     </TabsTrigger>
@@ -994,7 +992,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="images"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       معرض الصور <span className="mr-1 text-xs opacity-60">({gallery.length})</span>
                     </TabsTrigger>
@@ -1004,7 +1002,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="videos"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       فيديوهات
                     </TabsTrigger>
@@ -1014,7 +1012,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="files"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       التحميل
                     </TabsTrigger>
@@ -1026,7 +1024,7 @@ export function ModDetailPage() {
                         />
                         <TabsTrigger
                           value={`custom-${ct.slug}`}
-                          className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                          className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                         >
                           {ct.name}
                         </TabsTrigger>
@@ -1038,7 +1036,7 @@ export function ModDetailPage() {
                     />
                     <TabsTrigger
                       value="comments"
-                      className="flex-none whitespace-nowrap rounded-lg px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer hover:bg-white/5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                      className="flex-none whitespace-nowrap rounded-md px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                       التعليقات{' '}
                       <span className="mr-1 text-xs opacity-60">
@@ -1048,7 +1046,7 @@ export function ModDetailPage() {
                   </TabsList>
 
                   <TabsContent value="description" className="mt-0" dir="rtl">
-                    <Card className="gap-0 rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7">
+                    <Card className="gap-0 rounded-t-none border border-border bg-card p-5 sm:p-7">
                       <SectionHeading
                         icon={<FileText className="h-5 w-5" />}
                         title="عن هذا التعريب"
@@ -1060,17 +1058,17 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="changelog" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <SectionHeading icon={<Clock className="h-5 w-5" />} title="سجل التغييرات" />
-                      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-border/60 bg-card/40 px-4 py-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                           <Tag className="h-4 w-4" />
                         </span>
                         <span className="text-xs font-bold text-foreground/80">الإصدار الحالي</span>
-                        <span className="rounded-md bg-primary/10 px-2.5 py-1 text-base font-black tabular-nums text-primary">
+                        <span className="rounded-md bg-secondary px-2.5 py-1 text-sm font-semibold tabular-nums text-foreground">
                           v{mod.version}
                         </span>
-                        <span className="ms-auto text-[11px] font-bold text-muted-foreground">
+                        <span className="ms-auto text-xs font-semibold text-muted-foreground">
                           تاريخ النشر: {formatArabicDate(mod.releaseDate)}
                         </span>
                       </div>
@@ -1082,32 +1080,32 @@ export function ModDetailPage() {
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-500">
+                          <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card/40 px-3.5 py-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                               <Rocket className="h-4 w-4" />
                             </span>
                             <span className="text-sm font-bold leading-relaxed text-foreground">
                               الإصدار الأول العام
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-sky-500">
+                          <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card/40 px-3.5 py-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                               <Shield className="h-4 w-4" />
                             </span>
                             <span className="text-sm font-bold leading-relaxed text-foreground">
                               إصلاحات توافق مع التعديلات الشائعة
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-500/10 text-amber-500">
+                          <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card/40 px-3.5 py-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                               <Zap className="h-4 w-4" />
                             </span>
                             <span className="text-sm font-bold leading-relaxed text-foreground">
                               تحسينات في الأداء للأجهزة الضعيفة
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-rose-500">
+                          <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card/40 px-3.5 py-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
                               <Bug className="h-4 w-4" />
                             </span>
                             <span className="text-sm font-bold leading-relaxed text-foreground">
@@ -1120,7 +1118,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="install" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <SectionHeading icon={<Shield className="h-5 w-5" />} title="طريقة التركيب" />
                       {(mod as any).installGuide && (mod as any).installGuide.trim() !== '' ? (
                         <MarkdownRenderer content={(mod as any).installGuide} />
@@ -1152,7 +1150,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="translationTeam" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <ModTranslationTeam
                         teamMembers={mod.teamMembers || []}
                         contactLinks={mod.contactLinks || []}
@@ -1166,7 +1164,7 @@ export function ModDetailPage() {
                               description: 'زر الدعم سيُفعّل بعد الاتفاق على التصميم',
                             })
                           }
-                          className="mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-none border-[3px] border-amber-500 bg-amber-500/10 py-2.5 text-sm font-black text-amber-700 shadow-[3px_3px_0_0_var(--border)] transition-all hover:bg-amber-500/20 dark:text-amber-400 cursor-pointer"
+                          className="mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-primary bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
                           aria-label="ادعم فريق التعريب (معاينة تصميم)"
                         >
                           <Heart className="h-4 w-4 fill-current" />
@@ -1177,7 +1175,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="images" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <ModGallery
                         images={gallery.length > 0 ? gallery : [mod.imageUrl]}
                         modName={mod.name}
@@ -1186,13 +1184,13 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="videos" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <ModVideos videoGroups={mod.videoGroups || []} />
                     </Card>
                   </TabsContent>
 
                   <TabsContent value="files" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <ModDownloadSection
                         files={mod.files || []}
                         modSlug={mod.slug}
@@ -1203,7 +1201,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="comments" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                    <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                       <CommentSectionBeacon slug={mod.slug} />
                       <ModComments modSlug={mod.slug} modOwnerName={mod.author?.username} />
                     </Card>
@@ -1216,7 +1214,7 @@ export function ModDetailPage() {
                       className="mt-0"
                       dir="rtl"
                     >
-                      <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
+                      <Card className="rounded-t-none border border-border bg-card gap-0 p-5 sm:p-7">
                         <SectionHeading icon={<Layers className="h-5 w-5" />} title={tab.name} />
                         <MarkdownRenderer content={tab.content} />
                       </Card>
@@ -1234,11 +1232,11 @@ export function ModDetailPage() {
                   {prevMod ? (
                     <Link
                       href={`/mod/${prevMod.slug}`}
-                      className="group flex items-center gap-3 rounded-none border-[3px] border-border bg-card px-4 py-3 shadow-[4px_4px_0_0_var(--border)] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)] cursor-pointer max-w-[320px]"
+                      className="group flex items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors hover:bg-accent cursor-pointer max-w-[320px]"
                     >
                       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                       <div className="min-w-0 text-right">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                        <div className="text-xs font-normal text-muted-foreground">
                           التعريب السابق
                         </div>
                         <div className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
@@ -1252,10 +1250,10 @@ export function ModDetailPage() {
                   {nextMod ? (
                     <Link
                       href={`/mod/${nextMod.slug}`}
-                      className="group flex items-center gap-3 rounded-none border-[3px] border-border bg-card px-4 py-3 shadow-[4px_4px_0_0_var(--border)] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--border)] cursor-pointer max-w-[320px]"
+                      className="group flex items-center gap-3 rounded-md border border-border bg-card px-4 py-3 transition-colors hover:bg-accent cursor-pointer max-w-[320px]"
                     >
                       <div className="min-w-0 text-left">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                        <div className="text-xs font-normal text-muted-foreground">
                           التعريب التالي
                         </div>
                         <div className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
@@ -1318,39 +1316,41 @@ export function ModDetailPage() {
 
 /** Icons per platform-title key (owner-approved title lists). */
 const TITLE_ICONS: Record<string, React.ReactNode> = {
-  title: <Gamepad2 className="h-4 w-4 text-blue-500 shrink-0" />,
-  titleAr: <Languages className="h-4 w-4 text-emerald-500 shrink-0" />,
-  method: <User className="h-4 w-4 text-violet-500 shrink-0" />,
-  type: <Shield className="h-4 w-4 text-purple-500 shrink-0" />,
-  content: <Globe className="h-4 w-4 text-sky-500 shrink-0" />,
-  releaseDate: <Calendar className="h-4 w-4 text-cyan-500 shrink-0" />,
-  size: <FileArchive className="h-4 w-4 text-rose-500 shrink-0" />,
-  gameId: <Hash className="h-4 w-4 text-amber-500 shrink-0" />,
-  cusa: <Hash className="h-4 w-4 text-amber-500 shrink-0" />,
-  ppsa: <Hash className="h-4 w-4 text-amber-500 shrink-0" />,
-  titleId: <Hash className="h-4 w-4 text-amber-500 shrink-0" />,
-  mediaId: <HardDrive className="h-4 w-4 text-slate-500 shrink-0" />,
-  format: <FolderOpen className="h-4 w-4 text-orange-500 shrink-0" />,
-  firmware: <Cpu className="h-4 w-4 text-indigo-500 shrink-0" />,
-  gameUpdate: <Tag className="h-4 w-4 text-amber-500 shrink-0" />,
-  device: <Smartphone className="h-4 w-4 text-teal-500 shrink-0" />,
-  compat: <CheckCircle className="h-4 w-4 text-teal-500 shrink-0" />,
-  installType: <FileText className="h-4 w-4 text-sky-500 shrink-0" />,
-  cpu: <Cpu className="h-4 w-4 text-indigo-500 shrink-0" />,
-  gameVersion: <Tag className="h-4 w-4 text-amber-500 shrink-0" />,
-  minAndroid: <Smartphone className="h-4 w-4 text-green-500 shrink-0" />,
+  title: <Gamepad2 className="h-4 w-4 text-muted-foreground shrink-0" />,
+  titleAr: <Languages className="h-4 w-4 text-muted-foreground shrink-0" />,
+  method: <User className="h-4 w-4 text-muted-foreground shrink-0" />,
+  type: <Shield className="h-4 w-4 text-muted-foreground shrink-0" />,
+  content: <Globe className="h-4 w-4 text-muted-foreground shrink-0" />,
+  releaseDate: <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />,
+  size: <FileArchive className="h-4 w-4 text-muted-foreground shrink-0" />,
+  gameId: <Hash className="h-4 w-4 text-muted-foreground shrink-0" />,
+  cusa: <Hash className="h-4 w-4 text-muted-foreground shrink-0" />,
+  ppsa: <Hash className="h-4 w-4 text-muted-foreground shrink-0" />,
+  titleId: <Hash className="h-4 w-4 text-muted-foreground shrink-0" />,
+  mediaId: <HardDrive className="h-4 w-4 text-muted-foreground shrink-0" />,
+  format: <FolderOpen className="h-4 w-4 text-muted-foreground shrink-0" />,
+  firmware: <Cpu className="h-4 w-4 text-muted-foreground shrink-0" />,
+  gameUpdate: <Tag className="h-4 w-4 text-muted-foreground shrink-0" />,
+  device: <Smartphone className="h-4 w-4 text-muted-foreground shrink-0" />,
+  compat: <CheckCircle className="h-4 w-4 text-muted-foreground shrink-0" />,
+  installType: <FileText className="h-4 w-4 text-muted-foreground shrink-0" />,
+  cpu: <Cpu className="h-4 w-4 text-muted-foreground shrink-0" />,
+  gameVersion: <Tag className="h-4 w-4 text-muted-foreground shrink-0" />,
+  minAndroid: <Smartphone className="h-4 w-4 text-muted-foreground shrink-0" />,
 }
 
 function DataItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div
-      className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-3 py-1.5 text-xs dark:bg-gray-800 sm:text-sm"
+      className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-secondary px-3 py-1.5 text-xs sm:text-sm"
       title={`${label}: ${value}`}
     >
       {icon}
       <span className="shrink-0 font-normal text-muted-foreground">{label}</span>
-      <span className="shrink-0 text-muted-foreground/50">/</span>
-      <span className="min-w-0 truncate font-bold text-foreground">{value}</span>
+      <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden />
+      <span className="min-w-0 truncate text-sm font-semibold tabular-nums text-foreground">
+        {value}
+      </span>
     </div>
   )
 }
@@ -1359,7 +1359,7 @@ function DataItem({ icon, label, value }: { icon: React.ReactNode; label: string
 function SectionHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
     <div className="mb-5 flex items-center gap-3">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
         {icon}
       </div>
       <h2 className="text-lg font-bold tracking-tight text-foreground">{title}</h2>
@@ -1367,16 +1367,16 @@ function SectionHeading({ icon, title }: { icon: React.ReactNode; title: string 
   )
 }
 
-/** خطوة تركيب — رقم دائري + عنوان + وصف */
+/** خطوة تركيب — رقم + عنوان + وصف */
 function InstallStep({ n, title, desc }: { n: number; title: string; desc: string }) {
   return (
     <div className="flex gap-4">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-primary/30 bg-primary/10 text-sm font-bold tabular-nums text-primary">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-secondary text-sm font-semibold tabular-nums text-foreground">
         {n}
       </div>
       <div className="pt-1">
         <div className="text-sm font-bold text-foreground sm:text-base">{title}</div>
-        <p className="mt-1.5 text-xs font-medium leading-relaxed text-foreground/80 sm:text-sm">
+        <p className="mt-1.5 text-xs font-normal leading-relaxed text-foreground/80 sm:text-sm">
           {desc}
         </p>
       </div>
