@@ -177,7 +177,7 @@ function columnLabel(columnId: string, dict: StudioDict): string {
       return columnId
   }
 }
-function useColumns(
+function createColumns(
   dict: StudioDict,
   opts: { onArchive: (modId: string, name: string) => void; onDelete: (modId: string, name: string) => void },
 ): ColumnDef<DataTableRow>[] {
@@ -425,7 +425,7 @@ export function DataTable({
     setPendingDelete({ modId, name })
   }, [])
 
-  const columns = React.useMemo(() => useColumns(dict, { onArchive: handleArchive, onDelete: handleDelete }), [dict, handleArchive, handleDelete])
+  const columns = React.useMemo(() => createColumns(dict, { onArchive: handleArchive, onDelete: handleDelete }), [dict, handleArchive, handleDelete])
 
   const [data, setData] = React.useState(() => initialData)
 
