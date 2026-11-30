@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { logAction } from '@/lib/audit'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { updateModQualityScore } from '@/lib/quality-score'
 import { logger } from '@/lib/logger'
+import { recomputeModRatings } from '@/lib/ratings'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -81,29 +81,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       })
     }
 
-    // Recalculate mod aggregates
-    const allRatings = await db.modRating.findMany({
-      where: { modId: id },
-      select: { rating: true },
-    })
-
-    const total = allRatings.reduce((sum, r) => sum + r.rating, 0)
-    const count = allRatings.length
-    const average = count > 0 ? total / count : 0
-
-    await db.mod.update({
-      where: { id },
-      data: {
-        qualityRatingsCount: count,
-        qualityRatingsTotal: total,
-        qualityRating: Math.round(average * 10) / 10,
-        rating: Math.round(average * 10) / 10,
-        ratingCount: count,
-      },
-    })
-
-    // Update quality score
-    await updateModQualityScore(id)
+    // Recalculate mod aggregates (shared helper, identical arithmetic)
+    await recomputeModRatings(id)
 
     await logAction({
       action: existingRating ? 'update_rating' : 'create_rating',
@@ -141,28 +120,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     await db.modRating.delete({ where: { id: existing.id } })
 
-    // Recalculate mod aggregates
-    const allRatings = await db.modRating.findMany({
-      where: { modId: id },
-      select: { rating: true },
-    })
-
-    const total = allRatings.reduce((sum, r) => sum + r.rating, 0)
-    const count = allRatings.length
-    const average = count > 0 ? total / count : 0
-
-    await db.mod.update({
-      where: { id },
-      data: {
-        qualityRatingsCount: count,
-        qualityRatingsTotal: total,
-        qualityRating: Math.round(average * 10) / 10,
-        rating: Math.round(average * 10) / 10,
-        ratingCount: count,
-      },
-    })
-
-    await updateModQualityScore(id)
+    // Recalculate mod aggregates (shared helper, identical arithmetic)
+    await recomputeModRatings(id)
 
     return NextResponse.json({ success: true })
   } catch (error) {
