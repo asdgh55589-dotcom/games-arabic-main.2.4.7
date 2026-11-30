@@ -753,9 +753,9 @@ export function ModDetailPage() {
               {/* ===== صندوق البيانات — مائل بدون حواف ناعمة وبارز بخطوط عريضة ===== */}
               <div
                 dir="rtl"
-                className="relative z-20 me-auto ms-8 sm:ms-16 lg:ms-32 ps-4 sm:ps-6 lg:ps-[328px] pe-12 sm:pe-20 lg:pe-36 -mt-24 sm:-mt-32 lg:-mt-48"
+                className="relative z-20 me-auto ms-8 sm:ms-16 lg:ms-32 ps-4 sm:ps-6 lg:ps-[328px] pe-12 sm:pe-20 lg:pe-36 mt-3 sm:mt-4"
               >
-                <div className="flex w-full flex-wrap lg:flex-nowrap items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-md border border-border bg-card px-4 py-2.5 sm:px-6">
+                <div className="flex w-full flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-md border border-border bg-card px-4 py-2.5 sm:px-6">
                   {/* السلسلة — يفضّل seriesRelation ثم الاسم القديم */}
                   {seriesDisplay && (
                     <>
@@ -844,7 +844,7 @@ export function ModDetailPage() {
                   </span>
 
                   {/* الأزرار — مجمّعة في جهة واحدة */}
-                  <div className="ms-auto flex items-center gap-2">
+                  <div className="ms-auto flex flex-wrap items-center gap-2">
                     <Button
                       onClick={() => onReact('thumbsup')}
                       aria-label="إعجاب"
