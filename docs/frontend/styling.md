@@ -68,9 +68,11 @@ Both views of `/mod/[slug]` share a visual language (branch `design/swiss-mod-pa
   site-wide (mod-card, home-sidebar), so this restyle is global, not mod-page-only.
 - **Rate & review bar** (`src/components/rate-review-bar.tsx`): Arabic labels
   (`التقييم والمراجعات`, `اقرأ المراجعات`), neutral chip for the rating value (`bg-secondary`,
-  no `★`), emerald recommend pill with single `text-emerald-400`, stars styled
-  `fill-primary text-primary` (no amber/drop-shadow/transform hover), dividers
-  `h-3 w-px bg-border`.
+  no `★`), emerald recommend pill with single `text-emerald-400`, dividers
+  `h-3 w-px bg-border`. Stars are always rendered as a radiogroup with 44px targets;
+  the public average uses neutral filled stars, while the viewer rating and hover/focus
+  preview use `fill-primary text-primary`. The optional review form uses `rounded-md`,
+  1px borders, logical RTL spacing, and text at `text-xs` or larger.
 
 ## Images (next.config.ts)
 

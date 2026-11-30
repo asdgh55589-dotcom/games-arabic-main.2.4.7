@@ -47,3 +47,9 @@ for data grids (tables != state manager); `ofetch` if used by lower-level api he
 Component/data tests live in `src/__tests__/` (Jest + Testing Library, jsdom). Mock `useFetch`
 or put fixtures behind it instead of mocking global fetch when possible -
 `clearFetchCache()` resets the cache between tests.
+
+## Mod ratings
+
+- Per-user rating state is fetched separately from the cached mod payload through `GET /api/mods/[slug]/rating`.
+- `useModRating` uses `useFetch` for that GET, seeds the first paint from the mod payload average to avoid layout shift, then reconciles with the rating response.
+- Rating writes use `apiFetch` POST to the same route. The hook updates optimistically, clears the rating fetch cache after success, and rolls back to the previous state on failure.
