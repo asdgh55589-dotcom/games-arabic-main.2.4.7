@@ -140,6 +140,25 @@ describe('RateReviewBar', () => {
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'تعذر حفظ التقييم' }))
   })
 
+  it('clears hover preview on leave and after a failed save', async () => {
+    mockUser = { id: 'u1', role: 'member' }
+    mockFetchData = { rating: 2, ratingCount: 1, viewerRating: null, viewerReviewId: null }
+    mockApiFetch.mockRejectedValueOnce(new Error('boom'))
+    const { container } = renderBar()
+    const star5 = screen.getByLabelText('قيّم 5 نجوم')
+    const group = screen.getByRole('radiogroup')
+
+    fireEvent.mouseEnter(star5)
+    expect(container.querySelectorAll('.fill-primary')).toHaveLength(5)
+    fireEvent.mouseLeave(group)
+    expect(container.querySelectorAll('.fill-primary')).toHaveLength(0)
+
+    fireEvent.mouseEnter(star5)
+    fireEvent.click(star5)
+    await waitFor(() => expect(star5.getAttribute('aria-checked')).toBe('false'))
+    expect(container.querySelectorAll('.fill-primary')).toHaveLength(0)
+  })
+
   it('submits an optional review with the existing stars', async () => {
     mockUser = { id: 'user-a', role: 'member' }
     mockFetchData = ratingData({ rating: 4, ratingCount: 1, viewerRating: 4 })
@@ -148,6 +167,7 @@ describe('RateReviewBar', () => {
     })
     renderBar()
     fireEvent.click(screen.getByText('أضف مراجعة'))
+    expect(screen.getByText('0 / 2000')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('اكتب مراجعتك عن التعريب...'), {
       target: { value: 'مراجعة جيدة' },
     })

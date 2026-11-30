@@ -91,6 +91,8 @@ export function RateReviewBar({
   }
 
   const handleRate = async (stars: number) => {
+    setHovered(0)
+    setFocused(0)
     if (!user) {
       showLoginPrompt()
       return
@@ -104,6 +106,8 @@ export function RateReviewBar({
         duration: 2500,
       })
     } catch (err) {
+      setHovered(0)
+      setFocused(0)
       showSaveError(err)
     }
   }
@@ -177,7 +181,9 @@ export function RateReviewBar({
               aria-label={starLabel(i)}
               disabled={ratingState.saving}
               onMouseEnter={() => setHovered(i)}
-              onFocus={() => setFocused(i)}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) setFocused(i)
+              }}
               onBlur={() => setFocused(0)}
               onClick={() => void handleRate(i)}
               className="grid h-11 w-11 min-h-[44px] min-w-[44px] cursor-pointer place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait"
@@ -195,53 +201,55 @@ export function RateReviewBar({
           ))}
         </div>
         <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
-        <span className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums">
-          {ratingState.ratingCount > 0
-            ? `${formatAverage(ratingState.rating)}/5 (${formatNumber(ratingState.ratingCount)})`
-            : 'لا توجد تقييمات بعد'}
-        </span>
-        {ratingState.viewerRating !== null && (
-          <span className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums">
-            تقييمك {ratingState.viewerRating} من 5
+        <span className="inline-flex flex-nowrap items-center gap-0.5">
+          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums">
+            {ratingState.ratingCount > 0
+              ? `${formatAverage(ratingState.rating)}/5 (${formatNumber(ratingState.ratingCount)})`
+              : 'لا توجد تقييمات بعد'}
           </span>
-        )}
-        {showRecommend && (
-          <>
-            <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-400">
-              <ThumbsUp className="h-3.5 w-3.5" />
-              {recommendPct}% يوصي به
+          {ratingState.viewerRating !== null && (
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums">
+              تقييمك {ratingState.viewerRating} من 5
             </span>
-            <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onReadReviews}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
-        >
-          اقرأ المراجعات
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </button>
-        {user && ratingState.viewerRating !== null && !ratingState.viewerReviewId && (
-          <button
-            type="button"
-            onClick={() => setReviewOpen((open) => !open)}
-            aria-expanded={reviewOpen}
-            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            أضف مراجعة
-          </button>
-        )}
-        {user && ratingState.viewerReviewId && (
+          )}
+          {showRecommend && (
+            <>
+              <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-400">
+                <ThumbsUp className="h-3.5 w-3.5" />
+                {recommendPct}% يوصي به
+              </span>
+              <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
+            </>
+          )}
           <button
             type="button"
             onClick={onReadReviews}
-            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-0.5 whitespace-nowrap px-1 text-xs font-semibold text-foreground underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            عدّل مراجعتك
+            اقرأ المراجعات
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-        )}
+          {user && ratingState.viewerRating !== null && !ratingState.viewerReviewId && (
+            <button
+              type="button"
+              onClick={() => setReviewOpen((open) => !open)}
+              aria-expanded={reviewOpen}
+              className="inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap px-1 text-xs font-semibold text-foreground underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              أضف مراجعة
+            </button>
+          )}
+          {user && ratingState.viewerReviewId && (
+            <button
+              type="button"
+              onClick={onReadReviews}
+              className="inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap px-1 text-xs font-semibold text-foreground underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              عدّل مراجعتك
+            </button>
+          )}
+        </span>
       </div>
 
       {reviewOpen && user && ratingState.viewerRating !== null && !ratingState.viewerReviewId && (
@@ -281,8 +289,11 @@ export function RateReviewBar({
             >
               إلغاء
             </button>
-            <span className="ms-auto text-xs font-normal tabular-nums text-muted-foreground">
-              {formatNumber(reviewText.length)} من {formatNumber(REVIEW_MAX_LENGTH)} حرف
+            <span
+              dir="ltr"
+              className="ms-auto text-xs font-normal tabular-nums text-muted-foreground"
+            >
+              {reviewText.length} / {REVIEW_MAX_LENGTH}
             </span>
           </div>
         </div>
