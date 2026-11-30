@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { ChevronLeft, Star, ThumbsUp } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { useToast } from '@/hooks/use-toast'
 import { formatNumber } from '@/lib/format'
@@ -85,9 +85,7 @@ export function RateReviewBar({
       aria-label="التقييم والمراجعات"
     >
       {/* العنوان — نص عادي بلون بارد */}
-      <span className="me-2 font-black uppercase tracking-widest text-foreground/60">
-        Rate & Review
-      </span>
+      <span className="me-2 text-xs font-semibold text-muted-foreground">التقييم والمراجعات</span>
       {/* Star strip - rendered only when real data exists (see call sites). */}
       {showStars && (
         <>
@@ -110,54 +108,42 @@ export function RateReviewBar({
                 onBlur={() => setHovered(0)}
                 onClick={() => handleRate(i)}
                 className="grid h-7 w-7 min-h-[44px] min-w-[44px] cursor-pointer place-items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                style={{
-                  marginInlineStart: i === 0 ? undefined : '-12px',
-                  transform: hovered === i ? 'translateY(-6px) scale(1.25)' : undefined,
-                  transition: 'transform 150ms ease-out',
-                }}
+                style={{ marginInlineStart: '-12px' }}
               >
                 <Star
                   className={`h-5 w-5 transition-colors duration-150 ${
-                    i <= shown
-                      ? 'fill-amber-400 text-amber-400 drop-shadow-[0_2px_6px_rgba(251,191,36,0.5)]'
-                      : 'text-muted-foreground/40'
+                    i <= shown ? 'fill-primary text-primary' : 'text-muted-foreground'
                   }`}
                 />
               </button>
             ))}
           </div>
-          <span className="hidden text-white sm:block" aria-hidden>
-            •
-          </span>
+          <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
         </>
       )}
       {/* قالب: الرقم — نفس تصميم الشارة القديمة */}
-      <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-xs font-black tabular-nums">
-        {ratingCount > 0 ? `★ ${rating}/5 (${formatNumber(ratingCount)})` : 'لا تقييم بعد'}
+      <span className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums">
+        {ratingCount > 0 ? `${rating}/5 (${formatNumber(ratingCount)})` : 'لا تقييم بعد'}
       </span>
       {/* Recommend pill - rendered only when real data exists (see call sites). */}
       {showRecommend && (
         <>
-          <span className="hidden text-white sm:block" aria-hidden>
-            •
-          </span>
+          <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
           {/* قالب: التوصية — نفس ستايل الشارات */}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-black text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-400">
             <ThumbsUp className="h-3.5 w-3.5" />
             {recommendPct}% يوصي به
           </span>
-          <span className="hidden text-white sm:block" aria-hidden>
-            •
-          </span>
+          <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
         </>
       )}
       {/* قالب: المراجعات */}
       <button
         type="button"
         onClick={onReadReviews}
-        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-black text-primary transition-colors hover:bg-primary/20"
+        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
       >
-        Read reviews
+        اقرأ المراجعات
         <ChevronLeft className="h-3.5 w-3.5" />
       </button>
     </div>
