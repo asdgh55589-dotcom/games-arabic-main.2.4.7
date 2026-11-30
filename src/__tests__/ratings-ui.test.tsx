@@ -165,8 +165,8 @@ describe('RateReviewBar', () => {
       data: { rating: 2, ratingCount: 1, viewerRating: 2, viewerReviewId: null },
     })
     renderBar()
-    const star1 = screen.getByLabelText('قيّم 1 نجمة')
-    const star2 = screen.getByLabelText('قيّم 2 نجوم')
+    const star1 = screen.getByLabelText('قيّم نجمة واحدة')
+    const star2 = screen.getByLabelText('قيّم نجمتين')
     star1.focus()
     fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowLeft' })
     expect(document.activeElement).toBe(star2)

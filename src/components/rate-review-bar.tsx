@@ -27,8 +27,14 @@ function formatAverage(rating: number): string {
   return Number.isInteger(rating) ? String(rating) : rating.toFixed(1)
 }
 
+function starCountLabel(stars: number): string {
+  if (stars === 1) return 'نجمة واحدة'
+  if (stars === 2) return 'نجمتين'
+  return `${stars} نجوم`
+}
+
 function starLabel(stars: number): string {
-  return `قيّم ${stars} ${stars === 1 ? 'نجمة' : 'نجوم'}`
+  return `قيّم ${starCountLabel(stars)}`
 }
 
 /**
