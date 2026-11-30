@@ -337,8 +337,6 @@ export function ModDetailPage() {
   // Shown only when real data exists.
   const recommendPct = mod?.recommendPct
   const showRecommendPill = typeof recommendPct === 'number' && Number.isFinite(recommendPct)
-  // Shown only when real data exists.
-  const showRatingStars = (mod?.ratingCount ?? 0) > 0 && (mod?.rating ?? 0) > 0
 
   const onReact = async (reaction: string) => {
     if (!mod) return
@@ -593,7 +591,6 @@ export function ModDetailPage() {
                           rating={mod.rating ?? 0}
                           ratingCount={mod.ratingCount ?? 0}
                           recommendPct={recommendPct}
-                          showStars={showRatingStars}
                           showRecommend={showRecommendPill}
                           viewerRole={viewer?.role}
                           onReadReviews={scrollToComments}
