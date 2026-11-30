@@ -1,3 +1,13 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+>
+> KNOWN STALE (verified 2026-11): the Build verification line ("prisma generate -> migrate
+> deploy -> next build -> copy static" inside `bun run build` - actual build is
+> `prisma generate && next build`, no migrate, no copy; standalone copy is `build:standalone`),
+> "Resend verified sender" (no Resend service - email is Brevo/Emitlo), and "IA multipart
+> uploads" (IA has no multipart; upload-file is fail-closed 503). Current checklist homes:
+> `docs/staging-checklist.md` (+ `docs/DEPLOYMENT-CURRENT.md`, `docs/NEON-SETUP.md`,
+> `docs/BACKUP-STRATEGY.md`).
+
 # Production Launch Checklist
 
 > Master checklist for production launch. Merges staging-checklist and

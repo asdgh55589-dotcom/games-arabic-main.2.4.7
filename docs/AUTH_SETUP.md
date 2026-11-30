@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # إعداد المصادقة — Google OAuth + Better Auth
 
 هذا الدليل يوضح خطوات إعداد دخول Google عبر Better Auth في بيئة `games-arabic`.

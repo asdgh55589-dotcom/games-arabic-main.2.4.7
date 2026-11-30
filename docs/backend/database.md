@@ -1,0 +1,89 @@
+# Database - Prisma 6 + Neon PostgreSQL
+
+## Facts (verified from code)
+
+- Schema: `prisma/schema.prisma` - `provider = "postgresql"`, `generator prisma-client-js`.
+- **97 models** (counted 2026-11; older docs say 53/81 - stale). Core entities: `User`,
+  `Game`, `Mod` (+ ModVersion/ModFile/ModFileLink/ModComment/ModRating/ModView/...),
+  `Series`, `Team` (+ memberships/invites/points), `Section` (dynamic homepage), `News`,
+  `Ticket`, `Report`, `Notification*` family, `SocialPost*` publishing family, `ScheduledJob`,
+  `IpBan`, `OAuthAccount`, `Session`, `AuditLog`, `ApiKey`, `UploadAsset`, quota family
+  (`QuotaPolicy`, `QuotaOverride`, `UploadUsageDaily`, `CreatorStorage`).
+- Singleton client: `src/lib/db.ts` (globalThis-cached `PrismaClient`) - import `db` from
+  `@/lib/db`; never instantiate Prisma yourself.
+
+## Environment split (Neon)
+
+| Var | Use |
+|---|---|
+| `DATABASE_URL` | **Pooled** Neon endpoint (host contains `-pooler`) - the ONLY one used at runtime |
+| `DIRECT_URL` | **Direct** (non-pooled) endpoint - used by the schema's `directUrl` for migrations, backups, pg_dump |
+
+Connection URL rules (enforced in `src/lib/db.ts` `ensureSslmode`):
+- `sslmode=require` mandatory. Prisma 6 rejects `verify-full`/`verify-ca`;
+  `disable`/`allow`/`prefer` are not accepted.
+- Injected defaults if missing: `connection_limit=5`, `pool_timeout=15`,
+  `connect_timeout=15`, `socket_timeout=30` (fail fast instead of hanging; P2024 instead of deadlock).
+- `statement_timeout` is intentionally NOT set in the URL - enforce it at the DB role level.
+- Never use Neon port 6543, never add `pgbouncer=true`, never add `channel_binding=require`
+  (Prisma throws P1001 with it).
+
+## Migrations
+
+- History: `prisma/migrations/` (27 migrations as of 2026-11).
+- Commands: `bun run db:push` (dev sync), `db:migrate` (`migrate dev`), `db:reset`,
+  `db:migrate:prod` (`migrate deploy` - the standalone-production step, never run at app runtime;
+  the local `bun run build` script only runs `prisma generate`).
+- Vercel exception (verified in `scripts/vercel-build.ts`): on production Vercel builds the
+  build script itself runs `npx prisma migrate deploy` (with `DIRECT_URL` guards: refuses
+  pooled hosts and mismatched DATABASE/DIRECT targets; `SKIP_PRISMA_MIGRATE=1` skips it),
+  then `prisma generate` + `next build`.
+- Helper binaries: `bun run verify:pg` (scripts/verify-pg-version.sh - backups need the
+  PostgreSQL 17 client). Historical runbooks: `docs/migrations-alignment-runbook.md`,
+  `docs/prod-migration-sync.md`; ops: `docs/NEON-SETUP.md`.
+
+## Counter baselines invariant (important - do not drift)
+
+Verified in code (`src/lib/stats-reconcile.ts`, `POSITIVE_ENDORSEMENT_VALUES` and the C-SEMANTICS
+header; SQL implementation: `prisma/migrations/20261021000000_stats_baseline_and_dedup/migration.sql`) -
+displayed counters are `BASELINE (seeded) + REAL (COUNT of detail rows)`:
+
+- `Mod.views = viewsBaseline + COUNT(ModView WHERE modId)`
+- `Mod.downloads = downloadsBaseline + COUNT(DownloadClick WHERE modId)`
+- `Mod.endorsements = endorsementsBaseline + COUNT(Endorsement WHERE modId AND value IN ('fire','sparkle','thumbsup'))`
+- Game/Series aggregates sum the baselines of their PUBLISHED mods.
+
+`thumbsdown` handling (verified in code, four reactions live in the DB vocab:
+`fire` | `sparkle` | `thumbsup` | `thumbsdown`):
+- NOT an endorsement anywhere: `POSITIVE_ENDORSEMENT_VALUES = ['fire','sparkle','thumbsup']`
+  (`src/lib/stats-reconcile.ts:26`); `POSITIVE_REACTIONS` set in the endorse route
+  (`src/app/api/mods/[slug]/endorse/route.ts:37`).
+- Stored/updated as `Mod.reactionThumbsDown` only (`REACTION_FIELDS` map in the endorse
+  route, same file, line 24).
+- Excluded from likes figures: `src/app/api/admin/endorsements/route.ts` (`likes` excludes it,
+  line 37) and `src/app/api/creator/analytics/route.ts` (`value: { not: 'thumbsdown' }`, line 102).
+- Shown as a separate negative counter: `src/app/api/creator/likes/route.ts`
+  (`NEGATIVE_REACTION`, line 12).
+- Legacy vocab: the migration renames old `down` rows to `thumbsdown` (migration line 54) so
+  the negative count survives, but it never counted toward endorsements.
+- The invariant is repaired by `src/lib/stats-reconcile.ts` (cron `/api/cron/reconcile-stats`)
+  and `src/lib/game-helpers.ts` (`syncGameCounts`), plus the admin endpoint
+  `/api/admin/reconcile-endorsements` and the endorse route. When touching counter logic,
+  preserve baseline semantics or displayed numbers will move.
+
+## Backups & seeds
+
+- Weekly backup: `src/lib/backup.ts` + `src/app/api/cron/weekly-backup/route.ts`
+  (`BACKUP_DIR`, optional S3 upload - see `docs/services/s3-backups.md`).
+- Seeds: `prisma/seed-content.ts`, `seed-expanded.ts`, `seed-special-roles.ts`,
+  `seed-tier-rules.ts`, `seed-email-templates.ts`, `seed-notification-templates.ts`
+  (`bun run seed:templates`), plus `scripts/seed.ts`, `scripts/seed-full.ts`,
+  `scripts/seed-teams-series.ts`, `scripts/seed-meilisearch.ts`.
+
+## Edge/other constraints
+
+- No Prisma in `src/proxy.ts` or any Edge bundle (build breaks).
+- `@prisma/client` is in `serverExternalPackages` (next.config.ts) - do not move it into
+  `optimizePackageImports` (Turbopack FATAL).
+- Older DB doc `docs/DATABASE.md` predates the current schema - verify against
+  `prisma/schema.prisma` first.

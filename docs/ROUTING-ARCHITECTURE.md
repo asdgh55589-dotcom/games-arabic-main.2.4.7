@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # Routing Architecture
 
 > **Last Updated:** 2026-08-20 — File-based routing migrated from `?view=` in v0.3.0

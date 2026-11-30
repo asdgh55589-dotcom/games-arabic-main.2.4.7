@@ -324,8 +324,11 @@ export function ModDetailPage() {
     enabled: false,
     recommendPct: 94,
   } as const
-  const recommendPct =
-    (mod as any)?.recommendPct ?? (DESIGN_PREVIEW.enabled ? DESIGN_PREVIEW.recommendPct : 0)
+  // Shown only when real data exists.
+  const recommendPct = mod?.recommendPct
+  const showRecommendPill = typeof recommendPct === 'number' && Number.isFinite(recommendPct)
+  // Shown only when real data exists.
+  const showRatingStars = (mod?.ratingCount ?? 0) > 0 && (mod?.rating ?? 0) > 0
 
   const onReact = async (reaction: string) => {
     if (!mod) return
@@ -584,6 +587,8 @@ export function ModDetailPage() {
                           rating={mod.rating ?? 0}
                           ratingCount={mod.ratingCount ?? 0}
                           recommendPct={recommendPct}
+                          showStars={showRatingStars}
+                          showRecommend={showRecommendPill}
                           viewerRole={viewer?.role}
                           onReadReviews={scrollToComments}
                         />
@@ -1043,23 +1048,19 @@ export function ModDetailPage() {
                   </TabsList>
 
                   <TabsContent value="description" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="gap-0 rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7">
                       <SectionHeading
                         icon={<FileText className="h-5 w-5" />}
                         title="عن هذا التعريب"
                       />
-                      {displaySummary !== '' && (
-                        <p className="mb-5 leading-[1.8] font-bold text-foreground">
-                          {displaySummary}
-                        </p>
-                      )}
+                      {/* Summary lives in the hero above; not repeated in this tab. */}
                       <Separator className="my-5 bg-border/50" />
                       <MarkdownRenderer content={mod.description} />
                     </Card>
                   </TabsContent>
 
                   <TabsContent value="changelog" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <SectionHeading icon={<Clock className="h-5 w-5" />} title="سجل التغييرات" />
                       <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-card/40 px-4 py-3">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -1119,7 +1120,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="install" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <SectionHeading icon={<Shield className="h-5 w-5" />} title="طريقة التركيب" />
                       {(mod as any).installGuide && (mod as any).installGuide.trim() !== '' ? (
                         <MarkdownRenderer content={(mod as any).installGuide} />
@@ -1151,7 +1152,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="translationTeam" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <ModTranslationTeam
                         teamMembers={mod.teamMembers || []}
                         contactLinks={mod.contactLinks || []}
@@ -1176,7 +1177,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="images" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <ModGallery
                         images={gallery.length > 0 ? gallery : [mod.imageUrl]}
                         modName={mod.name}
@@ -1185,13 +1186,13 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="videos" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <ModVideos videoGroups={mod.videoGroups || []} />
                     </Card>
                   </TabsContent>
 
                   <TabsContent value="files" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <ModDownloadSection
                         files={mod.files || []}
                         modSlug={mod.slug}
@@ -1202,7 +1203,7 @@ export function ModDetailPage() {
                   </TabsContent>
 
                   <TabsContent value="comments" className="mt-0" dir="rtl">
-                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                    <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                       <CommentSectionBeacon slug={mod.slug} />
                       <ModComments modSlug={mod.slug} modOwnerName={mod.author?.username} />
                     </Card>
@@ -1215,7 +1216,7 @@ export function ModDetailPage() {
                       className="mt-0"
                       dir="rtl"
                     >
-                      <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card p-5 sm:p-7 min-h-[300px]">
+                      <Card className="rounded-t-none border border-t-2 border-border border-t-orange-500 bg-card gap-0 p-5 sm:p-7">
                         <SectionHeading icon={<Layers className="h-5 w-5" />} title={tab.name} />
                         <MarkdownRenderer content={tab.content} />
                       </Card>
@@ -1310,20 +1311,6 @@ export function ModDetailPage() {
         />
       )}
     </>
-  )
-}
-
-/** عنصر إحصائية في صف الإحصائيات — أيقونة + تسمية + قيمة، بدون صندوق */
-function StatItem({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) {
-  return (
-    <div className="flex items-center gap-1 sm:gap-1.5">
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="w-14 sm:w-20 shrink-0 text-[11px] sm:text-xs text-muted-foreground">
-        {label}
-      </span>
-      <span className="text-border">|</span>
-      <span className="text-xs sm:text-sm font-bold text-foreground">{value}</span>
-    </div>
   )
 }
 

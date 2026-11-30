@@ -96,7 +96,7 @@ describe('POST /api/storage/upload-image', () => {
 
     // Server key sent, never in response:
     const [, init] = fetchMock.mock.calls[0]
-    const sent = (init?.body as FormData).get('key')
+    const sent = (init?.body as FormData | undefined)?.get('key')
     expect(sent).toBe('test-key')
     expect(JSON.stringify(body)).not.toMatch(/test-key/)
 

@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # API Standardization
 
 > **Last Updated:** 2026-08-20 — 147 handlers under `src/app/api/**`

@@ -1,3 +1,5 @@
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+
 # توثيق نظام المصادقة (Authentication)
 
 ## نظرة عامة

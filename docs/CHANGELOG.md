@@ -1,3 +1,5 @@
+> HISTORICAL RECORD. Not a source of truth for current behavior. Start from /AGENTS.md.
+
 # Changelog
 
 > **Last Updated:** 2026-08-20

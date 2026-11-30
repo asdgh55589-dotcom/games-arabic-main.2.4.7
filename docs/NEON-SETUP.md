@@ -2,7 +2,7 @@
 
 > Single source of truth for day-2 Neon operations. Neon is the live production database;
 > the legacy migration is complete. For deployment steps see
-> `docs/DEPLOYMENT.md`, for backup policy see `docs/BACKUP-STRATEGY.md`, and for
+> `docs/DEPLOYMENT-CURRENT.md`, for backup policy see `docs/BACKUP-STRATEGY.md`, and for
 > schema history see `docs/DATABASE.md`.
 
 > Never commit real connection strings or credentials. Examples below use

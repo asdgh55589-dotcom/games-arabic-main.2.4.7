@@ -1,4 +1,10 @@
-# Rollback Procedure — Games Arabic
+> LEGACY / MAY BE OUTDATED. Do not rely on this file. Start from /AGENTS.md and /docs/README.md.
+> KNOWN STALE (verified 2026-11): "Migrations run during `bun run build` (`prisma migrate
+> deploy`)" - actual `build` = `prisma generate && next build`; migrations are a separate
+> deploy step (`db:migrate:prod`) or the guarded Vercel build hook (see
+> `docs/DEPLOYMENT-CURRENT.md`).
+
+# Rollback Procedure - Games Arabic
 
 ## Quick Rollback (container)
 

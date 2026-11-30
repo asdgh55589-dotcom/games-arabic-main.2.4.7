@@ -4,9 +4,9 @@
 
 The legacy scattered social/publishing screens were consolidated under a single
 `/admin/media/*` hub. Old routes now 301-redirect to the new hub (see
-`next.config.ts` → `redirects()`).
+`next.config.ts` -> `redirects()`).
 
-## Old → New mapping
+## Old -> New mapping
 
 | Old route | New route |
 |---|---|
@@ -27,12 +27,12 @@ The legacy scattered social/publishing screens were consolidated under a single
 
 ## New pages
 
-- `/admin/media` — Overview (`MediaOverviewClient`)
-- `/admin/media/publish` — Publishing Hub (`PublishHubClient`)
-- `/admin/media/publish/[id]` — Edit Post (`EditPostClient`)
-- `/admin/media/reports` — Reports (`ReportsClient`)
-- `/admin/media/assets` — Assets (`AssetsClient`)
-- `/admin/media/channels` — Channels (`ChannelsClient`)
+- `/admin/media` - Overview (`MediaOverviewClient`)
+- `/admin/media/publish` - Publishing Hub (`PublishHubClient`)
+- `/admin/media/publish/[id]` - Edit Post (`EditPostClient`)
+- `/admin/media/reports` - Reports (`ReportsClient`)
+- `/admin/media/assets` - Assets (`AssetsClient`)
+- `/admin/media/channels` - Channels (`ChannelsClient`)
 
 ## Component structure
 
@@ -52,13 +52,13 @@ Lazy loading is done with `next/dynamic` (`ssr: false`) for heavy tabs/modals.
 
 ## Role gating
 
-Registered in `src/lib/admin-pages.ts` under "إدارة الميديا":
+Registered in `src/lib/admin-pages.ts` under the Arabic UI label meaning "Media management":
 
-- `/admin/media` — admin
-- `/admin/media/assets` — manager
-- `/admin/media/channels` — admin
-- `/admin/media/publish` — manager
-- `/admin/media/reports` — admin
+- `/admin/media` - admin
+- `/admin/media/assets` - manager
+- `/admin/media/channels` - admin
+- `/admin/media/publish` - manager
+- `/admin/media/reports` - admin
 
 ## Query params
 
