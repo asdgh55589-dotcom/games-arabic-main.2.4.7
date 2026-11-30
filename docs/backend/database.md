@@ -11,6 +11,12 @@
   (`QuotaPolicy`, `QuotaOverride`, `UploadUsageDaily`, `CreatorStorage`).
 - Singleton client: `src/lib/db.ts` (globalThis-cached `PrismaClient`) - import `db` from
   `@/lib/db`; never instantiate Prisma yourself.
+- Written reviews are root `ModComment` rows linked by the nullable unique FK
+  `ModComment.ratingId -> ModRating.id` (`ON DELETE SET NULL`, migration
+  `prisma/migrations/20261128000000_rating_review_link/migration.sql`). `ModRating.comment` is
+  legacy and is not written by public routes. The public comments list exposes an optional
+  `rating` field; ordinary comments keep it null. Rating aggregates are recomputed by
+  `src/lib/ratings.ts` (`recomputeModRatings`) shared with the admin ratings route.
 
 ## Environment split (Neon)
 
@@ -30,7 +36,7 @@ Connection URL rules (enforced in `src/lib/db.ts` `ensureSslmode`):
 
 ## Migrations
 
-- History: `prisma/migrations/` (27 migrations as of 2026-11).
+- History: `prisma/migrations/` (28 migrations as of 2026-11).
 - Commands: `bun run db:push` (dev sync), `db:migrate` (`migrate dev`), `db:reset`,
   `db:migrate:prod` (`migrate deploy` - the standalone-production step, never run at app runtime;
   the local `bun run build` script only runs `prisma generate`).
