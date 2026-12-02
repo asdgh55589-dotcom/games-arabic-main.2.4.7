@@ -500,7 +500,7 @@ export function ModDetailPage() {
               >
                 <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 sm:gap-8 items-start">
                   {/* POSTER COLUMN — RIGHT side in RTL (مرفوعة تحت المسار مباشرة) */}
-                  <div className="w-[160px] sm:w-[200px] md:w-[240px] lg:w-full mx-auto lg:mx-0 lg:sticky lg:top-24 lg:self-start -translate-y-[128px] md:-translate-y-[160px] translate-x-14 lg:translate-x-20">
+                  <div className="w-[160px] sm:w-[200px] md:w-[240px] lg:w-full mx-auto lg:mx-0 lg:sticky lg:top-24 lg:self-start -translate-y-[128px] md:-translate-y-[160px] lg:-mb-[160px] translate-x-14 lg:translate-x-20">
                     {/* Poster image */}
                     <div className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-secondary">
                       {mod.thumbnailUrl || mod.imageUrl ? (
@@ -753,7 +753,7 @@ export function ModDetailPage() {
               {/* ===== صندوق البيانات — مائل بدون حواف ناعمة وبارز بخطوط عريضة ===== */}
               <div
                 dir="rtl"
-                className="relative z-20 me-auto ms-8 sm:ms-16 lg:ms-32 ps-4 sm:ps-6 lg:ps-[328px] pe-12 sm:pe-20 lg:pe-36 mt-3 sm:mt-4"
+                className="relative z-20 me-auto ms-8 sm:ms-16 lg:ms-32 ps-4 sm:ps-6 lg:ps-8 pe-12 sm:pe-20 lg:pe-36 mt-6 sm:mt-8"
               >
                 <div className="flex w-full flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-md border border-border bg-card px-4 py-2.5 sm:px-6">
                   {/* السلسلة — يفضّل seriesRelation ثم الاسم القديم */}
