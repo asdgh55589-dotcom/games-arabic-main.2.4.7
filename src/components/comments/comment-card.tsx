@@ -1,6 +1,6 @@
 'use client'
 
-import { Edit2, Flag, MoreVertical, Reply, ThumbsUp } from 'lucide-react'
+import { Edit2, Flag, MoreVertical, Reply, Star, ThumbsUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { CommentEditBox } from '@/components/comments/comment-edit-box'
 import { CommentHeader } from '@/components/comments/comment-header'
@@ -112,13 +112,24 @@ export function CommentCard({
             <AvatarFallback>{displayName[0]}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <CommentHeader
-              comment={comment}
-              displayName={displayName}
-              isNested={isNested}
-              modOwnerName={modOwnerName}
-              replyToName={replyToName}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <CommentHeader
+                comment={comment}
+                displayName={displayName}
+                isNested={isNested}
+                modOwnerName={modOwnerName}
+                replyToName={replyToName}
+              />
+              {comment.rating != null && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums text-foreground"
+                  aria-label={`تقييم المراجعة ${comment.rating} من 5`}
+                >
+                  <Star className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden />
+                  {comment.rating}/5
+                </span>
+              )}
+            </div>
             {/* نص التعليق */}
             {isEditing ? (
               <CommentEditBox
@@ -215,8 +226,6 @@ export function CommentCard({
           </div>
         </div>
       </div>
-
-
 
       {/* تأكيد الحذف — حوار RTL بدل confirm() الأصلي */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

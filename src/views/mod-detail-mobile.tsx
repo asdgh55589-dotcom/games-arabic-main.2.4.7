@@ -238,8 +238,6 @@ export function ModDetailMobile({
   // Shown only when real data exists.
   const recommendPct = mod.recommendPct
   const showRecommendPill = typeof recommendPct === 'number' && Number.isFinite(recommendPct)
-  // Shown only when real data exists.
-  const showRatingStars = (mod.ratingCount ?? 0) > 0 && (mod.rating ?? 0) > 0
   // Unified on useAuth() (SWR-cached, deduped) — no extra /api/auth/me request.
   const viewer = user ? { id: user.id, role: user.role } : null
   const showScheduled =
@@ -487,7 +485,6 @@ export function ModDetailMobile({
           rating={mod.rating ?? 0}
           ratingCount={mod.ratingCount ?? 0}
           recommendPct={recommendPct}
-          showStars={showRatingStars}
           showRecommend={showRecommendPill}
           viewerRole={viewer?.role}
           onReadReviews={() =>

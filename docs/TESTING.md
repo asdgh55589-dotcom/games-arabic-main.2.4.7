@@ -33,6 +33,12 @@ migrations or the live DB.
 3. Fixtures over network: FreeImage parser fixtures (`src/lib/freeimage.ts`) are the example to copy.
 4. Notification code has a dedicated CI gate: `.github/workflows/notifications.yml` runs scoped
    jest paths + `bun run typecheck` + `biome check` on changed files only.
+5. Rating suites (2026-11): `src/__tests__/ratings-helper.test.ts`,
+   `src/__tests__/rating-schema.test.ts`, `src/__tests__/ratings-ui.test.tsx`, plus route suites under
+   `src/app/api/mods/[slug]/rating/__tests__/`, `src/app/api/mods/[slug]/rating/review/__tests__/`
+   and `src/app/api/admin/mods/[id]/ratings/__tests__/`. For the bracketed Next.js directories,
+   use `npx jest --runTestsByPath <exact paths> --runInBand` (as positional regexes, `[slug]` and
+   `[id]` are character classes and will not match).
 5. A repo policy test exists: `src/__tests__/no-discord.test.ts` - do not "fix" it; it is a
    deliberate guard (see `docs/backend/auth.md`). Owner decision 2026-11 (final): the route is
    allowlisted with an exact path match (`ALLOWED_PATHS` set in the test) and the test passes.

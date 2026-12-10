@@ -93,7 +93,11 @@ export async function listVisibleComments(
       ? []
       : await db.modComment.findMany({
           where: { id: { in: pageIds } },
-          select: { ...commentSelect, user: { select: commentUserSelect } },
+          select: {
+            ...commentSelect,
+            rating: { select: { rating: true } },
+            user: { select: commentUserSelect },
+          },
         })
 
   // direct reply counts for each root (no nested population)
@@ -112,6 +116,7 @@ export async function listVisibleComments(
   const comments = rows
     .map((c) => ({
       ...c,
+      rating: c.rating?.rating ?? null,
       depth: c.depth ?? 0,
       canReply: (c.depth ?? 0) < COMMENTS_CONFIG.maxDepth,
       replyCount: replyCountMap.get(c.id) ?? 0,
@@ -155,6 +160,25 @@ export async function createComment(input: {
       data: { comments: { increment: 1 } },
     }),
   ])
+  return comment
+}
+
+/** Create a review comment linked to a rating inside an existing transaction. */
+export async function createRatingComment(
+  tx: Prisma.TransactionClient,
+  input: { modId: string; userId: string; text: string; ratingId: string },
+) {
+  const comment = await tx.modComment.create({
+    data: {
+      modId: input.modId,
+      userId: input.userId,
+      text: input.text,
+      parentId: null,
+      depth: 0,
+      ratingId: input.ratingId,
+    },
+  })
+  await tx.mod.update({ where: { id: input.modId }, data: { comments: { increment: 1 } } })
   return comment
 }
 

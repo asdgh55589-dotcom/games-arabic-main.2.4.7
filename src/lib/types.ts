@@ -249,6 +249,8 @@ export interface ModCommentType {
   canReply?: boolean
   parent?: { id: string; text: string } | null
   parentExcerpt?: string | null
+  /** Star value when this comment is a written review; null for ordinary comments. */
+  rating?: number | null
   createdAt: string | Date
   updatedAt: string | Date
   user?: {
