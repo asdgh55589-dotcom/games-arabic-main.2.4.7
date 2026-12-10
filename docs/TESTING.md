@@ -42,3 +42,7 @@ migrations or the live DB.
 
 - `bun run typecheck` (tsc), `bun run check` (biome), `bun run knip` (unused exports).
 - Lighthouse CI: `lighthouserc.js` via `bun run lhci`. Load testing: `scripts/load-test.ts` (autocannon).
+
+Team points levels/ledger behavior is covered by
+`src/__tests__/economy-points-batch2.test.ts` (LEVEL_TABLE thresholds, award
+validation and 10000 cap, ledger/balance consistency, progress clamp).

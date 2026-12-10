@@ -87,3 +87,18 @@ displayed counters are `BASELINE (seeded) + REAL (COUNT of detail rows)`:
   `optimizePackageImports` (Turbopack FATAL).
 - Older DB doc `docs/DATABASE.md` predates the current schema - verify against
   `prisma/schema.prisma` first.
+
+## Team points and levels
+
+- Single source: `LEVEL_TABLE` in `src/lib/points.ts` (levels 1-6, minPoints
+  0/500/1500/3000/5000/8000). `calculateLevel`, `getLevelInfo`, and progress all
+  derive from it. Level is derived from points at read time (`getTeamPoints`);
+  the stored `TeamPoints.level` column is refreshed on award/deduct and is
+  never trusted when it disagrees. Progress is clamped to 0-100; level 6 is 100.
+- `awardPoints` rejects amounts <= 0, non-finite, or > 10000
+  (`InvalidPointsAmountError`). `deductPoints` floors the balance at 0 and
+  records the actual deducted amount in `PointsTransaction`, so the ledger sum
+  matches the balance change. Both write balance + ledger in one `$transaction`
+  with atomic increment/decrement/upsert semantics.
+- Awarding is not wired to any production caller yet (achievements are the
+  intended source; see `src/lib/achievements.ts`).
