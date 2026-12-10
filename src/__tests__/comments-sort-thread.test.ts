@@ -129,8 +129,8 @@ describe('static wiring', () => {
   })
 
   it('hides reply button at depth >= 5', () => {
-    expect(mgr).toMatch(/>= 5/)
-    expect(card).toMatch(/>= 5|>= COMMENTS_CONFIG\.maxDepth/)
+    expect(mgr).toMatch(/\(c\.depth \?\? 0\) < 5/)
+    expect(card).toMatch(/depth < COMMENTS_CONFIG\.maxDepth/)
   })
 
   it('adds canReply to comment type', () => {

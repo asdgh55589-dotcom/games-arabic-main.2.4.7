@@ -40,5 +40,5 @@ migrations or the live DB.
 
 ## Non-UT quality tools
 
-- `bun run typecheck` (tsc; tsconfig excludes `.worktrees/` and caches build info under `node_modules/.cache/`), `bun run check` (biome), `bun run knip` (unused exports).
+- `bun run typecheck` (tsc; tsconfig excludes `.worktrees/` and caches build info under `node_modules/.cache/`), `bun run lint` (biome lint), `biome check` scoped to the files you changed (read-only), scoped jest, `bun run knip` (unused exports). The repo-wide `bun run check` has known formatting debt tracked separately, so do not require it to pass.
 - Lighthouse CI: `lighthouserc.js` via `bun run lhci`. Load testing: `scripts/load-test.ts` (autocannon).
