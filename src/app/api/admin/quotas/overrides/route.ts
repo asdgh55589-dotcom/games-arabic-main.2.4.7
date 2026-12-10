@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok, validationFail } from '@/lib/api-response'
+import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { logger } from '@/lib/logger'
 import { reportError } from '@/lib/error-reporting'
+import { logger } from '@/lib/logger'
 
 function toNumOrNull(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null
@@ -15,6 +15,13 @@ function toNumOrNull(v: unknown): number | null {
 export async function GET() {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const overrides = await db.quotaOverride.findMany({ orderBy: { updatedAt: 'desc' }, take: 200 })
     const users = await db.user.findMany({
       where: { id: { in: overrides.map((o) => o.userId) } },
@@ -33,7 +40,10 @@ export async function GET() {
     })
   } catch (error) {
     reportError(error, { route: 'GET /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'GET /api/admin/quotas/overrides' }, 'Failed to load quota overrides')
+    logger.error(
+      { err: error, route: 'GET /api/admin/quotas/overrides' },
+      'Failed to load quota overrides',
+    )
     return internalError('فشل تحميل الاستثناءات')
   }
 }
@@ -42,6 +52,13 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const body = await req.json().catch(() => null)
     const userId = typeof body?.userId === 'string' ? body.userId : ''
     if (!userId) return validationFail('معرف المستخدم مطلوب')
@@ -58,7 +75,10 @@ export async function PUT(req: NextRequest) {
     if (uploadsPerDay !== null && (uploadsPerDay < 1 || uploadsPerDay > 100000)) {
       return validationFail('عدد الرفعات اليومي يجب أن يكون بين 1 و 100000')
     }
-    for (const [name, v] of [['maxFileBytes', maxFileBytes], ['totalBytes', totalBytes]] as const) {
+    for (const [name, v] of [
+      ['maxFileBytes', maxFileBytes],
+      ['totalBytes', totalBytes],
+    ] as const) {
       if (v !== null && (v < 1024 * 1024 || v > 1024 ** 4)) {
         return validationFail(`${name} يجب أن يكون بين 1MB و 1TB (بالبايت) أو فارغاً للوراثة`)
       }
@@ -90,7 +110,10 @@ export async function PUT(req: NextRequest) {
     })
   } catch (error) {
     reportError(error, { route: 'PUT /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'PUT /api/admin/quotas/overrides' }, 'Failed to save quota override')
+    logger.error(
+      { err: error, route: 'PUT /api/admin/quotas/overrides' },
+      'Failed to save quota override',
+    )
     return internalError('فشل حفظ الاستثناء')
   }
 }
@@ -99,13 +122,23 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const userId = new URL(req.url).searchParams.get('userId') || ''
     if (!userId) return validationFail('معرف المستخدم مطلوب')
     await db.quotaOverride.deleteMany({ where: { userId } })
     return ok({ removed: true })
   } catch (error) {
     reportError(error, { route: 'DELETE /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'DELETE /api/admin/quotas/overrides' }, 'Failed to delete quota override')
+    logger.error(
+      { err: error, route: 'DELETE /api/admin/quotas/overrides' },
+      'Failed to delete quota override',
+    )
     return internalError('فشل حذف الاستثناء')
   }
 }

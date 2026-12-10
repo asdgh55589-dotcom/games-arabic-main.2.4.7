@@ -15,9 +15,14 @@ jest.mock('@/lib/db', () => ({
 jest.mock('@/lib/auth', () => ({
   requireCreatorStudio: jest.fn(),
 }))
+jest.mock('@/lib/rate-limit', () => ({
+  rateLimitMiddleware: jest.fn(async () => null),
+  rateLimit: jest.fn(async () => ({ success: true, remaining: 9, resetAt: 0, limit: 10 })),
+}))
 
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 const CREATOR = { id: 'u1', username: 'c1', email: 'c@x', role: 'creator', avatarUrl: null }
 const req = (url: string) => ({ url }) as any
@@ -46,12 +51,20 @@ const FULL_ROW = {
   targetMod: { id: 'm1', name: 'Mod One', slug: 'mod-one' },
   targetComment: { id: 'c1', text: 'x'.repeat(200), createdAt: new Date('2026-08-30') },
   statusHistory: [
-    { toStatus: 'resolved', action: 'content_hidden', resolution: 'تم الإخفاء', createdAt: new Date('2026-09-02'), actorId: 'mod-1', actor: { username: 'mod' } },
+    {
+      toStatus: 'resolved',
+      action: 'content_hidden',
+      resolution: 'تم الإخفاء',
+      createdAt: new Date('2026-09-02'),
+      actorId: 'mod-1',
+      actor: { username: 'mod' },
+    },
   ],
 }
 
 beforeEach(() => {
   jest.resetAllMocks()
+  ;(rateLimitMiddleware as jest.Mock).mockResolvedValue(null)
   ;(requireCreatorStudio as jest.Mock).mockResolvedValue({ user: CREATOR, error: null })
   ;(db.report.count as jest.Mock).mockResolvedValue(1)
   ;(db.report.findMany as jest.Mock).mockResolvedValue([FULL_ROW])
@@ -93,12 +106,20 @@ describe('leakage (outcome-only allowlist)', () => {
     const body = await (await reportsGET(req('http://x/api/creator/reports'))).json()
     const text = JSON.stringify(body)
     for (const secret of [
-      'snitch-1', 's@evil.test', 'reporter private text', 'evil.test/e1.png',
-      '1.2.3.4', 'fraudSignals', 'repeatOffenseLevel', 'assignedTo',
+      'snitch-1',
+      's@evil.test',
+      'reporter private text',
+      'evil.test/e1.png',
+      '1.2.3.4',
+      'fraudSignals',
+      'repeatOffenseLevel',
+      'assignedTo',
     ]) {
       expect(text).not.toContain(secret)
     }
-    expect(text).not.toMatch(/"reporterId"|"evidenceUrls"|"ipAddress"|"fraudScore"|"actorId"|"actor":/)
+    expect(text).not.toMatch(
+      /"reporterId"|"evidenceUrls"|"ipAddress"|"fraudScore"|"actorId"|"actor":/,
+    )
   })
 
   it('ALLOWED fields present: outcome, excerpt ≤50, anonymized history', async () => {
@@ -144,7 +165,13 @@ describe('UI wiring (static)', () => {
   })
 
   it('Arabic copy exists', () => {
-    for (const s of ['متابعة البلاغات', 'قرار الإدارة', 'لم يصدر قرار بعد', 'سبام وإعلانات', 'قيد المراجعة']) {
+    for (const s of [
+      'متابعة البلاغات',
+      'قرار الإدارة',
+      'لم يصدر قرار بعد',
+      'سبام وإعلانات',
+      'قيد المراجعة',
+    ]) {
       expect(ar).toContain(s)
     }
   })
