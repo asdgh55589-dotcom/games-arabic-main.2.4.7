@@ -24,9 +24,9 @@ export async function GET(req: NextRequest) {
     try {
       const result = await calculateUserTier(user.id)
 
-      if (result.shouldUpgrade && !result.requiresAdminApproval) {
+      if (result.autoTier > result.currentTier) {
         const oldTier = user.tier
-        const newTier = result.suggestedTier
+        const newTier = result.autoTier
 
         await db.$transaction([
           db.user.update({
