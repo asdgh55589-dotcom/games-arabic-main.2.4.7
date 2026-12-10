@@ -47,7 +47,21 @@ export async function GET(req: NextRequest) {
     })
     const reviewsByUser = new Map(reviewCounts.map((r) => [r.changedBy, r._count._all]))
 
-    const pending = []
+    const pending: Array<{
+      id: string
+      username: string
+      role: string
+      currentTier: number
+      autoTier: number
+      pendingApprovalTier: number
+      pendingTierLabel: string
+      progress: {
+        publishedCount: number
+        averageRating: number
+        reviewsCount: number
+        monthsActive: number
+      }
+    }> = []
     for (const user of users) {
       const monthsActive = Math.floor(
         (Date.now() - new Date(user.joinedAt || user.createdAt).getTime()) /
