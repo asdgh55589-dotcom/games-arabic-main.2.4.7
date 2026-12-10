@@ -56,6 +56,10 @@ in `.env` / `.env.local` (never committed). Server-only secrets must never use `
 `NEXT_PUBLIC_SITE_URL` | `NEXT_PUBLIC_APP_URL` (alias override) | `ANALYZE` |
 `YT_DLP_PATH` | `LOAD_TEST_URL`
 
+## Seed scripts
+`SEED_OWNER_PASSWORD` | `SEED_ADMIN_PASSWORD` | `SEED_MODERATOR_PASSWORD` (scripts/seed.ts) |
+`SEED_TEST_USER_PASSWORD` (scripts/seed-full.ts) - required only when seeding; scripts fail fast when unset
+
 ## Framework-provided (do not set)
 `NODE_ENV` | `NEXT_RUNTIME` | `PORT` / `HOSTNAME` (Docker/standalone runtime)
 

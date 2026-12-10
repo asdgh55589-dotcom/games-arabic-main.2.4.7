@@ -6,6 +6,12 @@
 import { db } from '../src/lib/db'
 import bcrypt from 'bcryptjs'
 
+function requiredEnv(name: string): string {
+  const value = process.env[name]
+  if (!value) throw new Error(`Missing required env var: ${name} (see .env.example)`)
+  return value
+}
+
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-|-$/g, '')
 
 // ===== مستخدمون تجريبيون =====
@@ -114,7 +120,7 @@ async function main() {
 
   // ===== 1. المستخدمون =====
   console.log('👤 Seeding users...')
-  const passwordHash = await bcrypt.hash('Test@123456', 10)
+  const passwordHash = await bcrypt.hash(requiredEnv('SEED_TEST_USER_PASSWORD'), 10)
   const createdUsers: any[] = []
 
   for (const u of TEST_USERS) {
