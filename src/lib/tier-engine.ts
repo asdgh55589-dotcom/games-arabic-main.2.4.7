@@ -3,7 +3,7 @@ import { getUseCases } from '@/application/use-cases/factory'
 import { db } from '@/lib/db'
 import type { UserRole } from '@/lib/roles'
 import { getRequirementsForRole, type TierRequirement } from '@/lib/tier-requirements'
-import { getMaxTierForRole } from '@/lib/tiers'
+import { getMaxTierForRole, getTierFloorForRole } from '@/lib/tiers'
 
 function calculateQualityScore(mods: Mod[]): number {
   if (mods.length === 0) return 0
@@ -13,9 +13,21 @@ function calculateQualityScore(mods: Mod[]): number {
   return avgRating * 20 + Math.log10(avgDownloads + 1) * 10 + avgEndorsements * 0.5
 }
 
+export const MIN_RATING_COUNT_FOR_TIER_AVERAGE = 5
+
+export function computeTierAverageRating(
+  mods: Array<{ rating: number; ratingCount: number }>,
+): number {
+  const rated = mods.filter((m) => m.ratingCount >= MIN_RATING_COUNT_FOR_TIER_AVERAGE)
+  if (rated.length === 0) return 0
+  return rated.reduce((sum, m) => sum + (m.rating || 0), 0) / rated.length
+}
+
 export interface TierCalculationResult {
   currentTier: number
   suggestedTier: number
+  autoTier: number
+  pendingApprovalTier: number | null
   shouldUpgrade: boolean
   requiresAdminApproval: boolean
   progress: {
@@ -25,6 +37,75 @@ export interface TierCalculationResult {
     monthsActive: number
   }
   nextTierRequirements: TierRequirement | null
+}
+
+
+export function calculateTierFromStats(input: {
+  role: UserRole
+  currentTier: number
+  publishedCount: number
+  averageRating: number
+  reviewsCount: number
+  monthsActive: number
+}): TierCalculationResult {
+  const { role, currentTier, publishedCount, averageRating, reviewsCount, monthsActive } = input
+  const progress = { publishedCount, averageRating, reviewsCount, monthsActive }
+  if (role === 'member' || role === 'owner') {
+    return {
+      currentTier,
+      suggestedTier: currentTier,
+      autoTier: currentTier,
+      pendingApprovalTier: null,
+      shouldUpgrade: false,
+      requiresAdminApproval: false,
+      progress: { publishedCount: 0, averageRating: 0, reviewsCount: 0, monthsActive: 0 },
+      nextTierRequirements: null,
+    }
+  }
+  const requirements = getRequirementsForRole(role)
+  const maxTier = getMaxTierForRole(role)
+  let autoTier = currentTier
+  if (autoTier === 0 && requirements.some((r) => r.level === 1)) autoTier = 1
+  const gatedQualifying: number[] = []
+  for (const req of requirements) {
+    if (req.level <= currentTier) continue
+    let qualifies = true
+    if (req.minPublishedCount !== undefined && publishedCount < req.minPublishedCount) {
+      qualifies = false
+    }
+    if (req.minAverageRating !== undefined && averageRating + 1e-9 < req.minAverageRating) {
+      qualifies = false
+    }
+    if (req.minReviewsCount !== undefined && reviewsCount < req.minReviewsCount) {
+      qualifies = false
+    }
+    if (req.minMonthsActive !== undefined && monthsActive < req.minMonthsActive) {
+      qualifies = false
+    }
+    if (!qualifies) continue
+    if (req.requiresAdminApproval) gatedQualifying.push(req.level)
+    else if (req.level > autoTier) autoTier = req.level
+  }
+  autoTier = Math.min(autoTier, maxTier)
+  const pendingCandidates = gatedQualifying.filter(
+    (level) => level > Math.max(currentTier, autoTier) && level <= maxTier,
+  )
+  const pendingApprovalTier =
+    pendingCandidates.length > 0 ? Math.min(...pendingCandidates) : null
+  const nextTier =
+    requirements.find((r) => r.level === autoTier + 1) ||
+    requirements.find((r) => r.level > currentTier) ||
+    null
+  return {
+    currentTier,
+    suggestedTier: autoTier,
+    autoTier,
+    pendingApprovalTier,
+    shouldUpgrade: autoTier > currentTier,
+    requiresAdminApproval: pendingApprovalTier !== null,
+    progress,
+    nextTierRequirements: nextTier,
+  }
 }
 
 export async function calculateUserTier(userId: string): Promise<TierCalculationResult> {
@@ -54,6 +135,8 @@ export async function calculateUserTier(userId: string): Promise<TierCalculation
     return {
       currentTier: 0,
       suggestedTier: 0,
+      autoTier: 0,
+      pendingApprovalTier: null,
       shouldUpgrade: false,
       requiresAdminApproval: false,
       progress: { publishedCount: 0, averageRating: 0, reviewsCount: 0, monthsActive: 0 },
@@ -62,40 +145,17 @@ export async function calculateUserTier(userId: string): Promise<TierCalculation
   }
 
   const role = user.role as UserRole
-  const maxTier = getMaxTierForRole(role)
-  const requirements = getRequirementsForRole(role)
-
-  // For member/owner (fixed tier) — no progression
-  if (role === 'member' || role === 'owner') {
-    return {
-      currentTier: user.tier,
-      suggestedTier: user.tier,
-      shouldUpgrade: false,
-      requiresAdminApproval: false,
-      progress: { publishedCount: 0, averageRating: 0, reviewsCount: 0, monthsActive: 0 },
-      nextTierRequirements: null,
-    }
-  }
-
-  // Calculate stats
   const publishedMods = (
     user as unknown as { mods: Array<{ rating: number; ratingCount: number }> }
   ).mods
   const publishedCount = publishedMods.length
-  const ratedMods = publishedMods.filter((m) => m.ratingCount > 0)
-  const averageRating =
-    ratedMods.length > 0
-      ? ratedMods.reduce((sum, m) => sum + (m.rating || 0), 0) / ratedMods.length
-      : 0
-
-  // reviewsCount for moderator: count workflow changes (reviews)
+  const averageRating = computeTierAverageRating(publishedMods)
   let reviewsCount = 0
   try {
     reviewsCount = await db.workflowEntry.count({ where: { changedBy: userId } })
   } catch {
     reviewsCount = 0
   }
-
   const monthsActive = Math.floor(
     (Date.now() -
       new Date(
@@ -104,62 +164,14 @@ export async function calculateUserTier(userId: string): Promise<TierCalculation
       ).getTime()) /
       (1000 * 60 * 60 * 24 * 30),
   )
-
-  // Determine highest tier they qualify for
-  let suggestedTier = user.tier
-  // If user is at 0, start at 1 for progressive roles
-  if (suggestedTier === 0 && requirements.some((r) => r.level === 1)) {
-    suggestedTier = 1
-  }
-  let requiresAdminApproval = false
-
-  for (const req of requirements) {
-    if (req.level <= user.tier) continue
-    let qualifies = true
-
-    if (req.minPublishedCount !== undefined && publishedCount < req.minPublishedCount) {
-      qualifies = false
-    }
-    if (req.minAverageRating !== undefined && averageRating + 1e-9 < req.minAverageRating) {
-      qualifies = false
-    }
-    if (req.minReviewsCount !== undefined && reviewsCount < req.minReviewsCount) {
-      qualifies = false
-    }
-    if (req.minMonthsActive !== undefined && monthsActive < req.minMonthsActive) {
-      qualifies = false
-    }
-
-    if (qualifies) {
-      if (!req.requiresAdminApproval) {
-        if (req.level > suggestedTier) suggestedTier = req.level
-      } else {
-        requiresAdminApproval = true
-      }
-    }
-  }
-
-  suggestedTier = Math.min(suggestedTier, maxTier)
-
-  // If no auto-qualifying tier beyond current, check if next tier requires approval (to show progress)
-  const nextTier =
-    requirements.find((r) => r.level === suggestedTier + 1) ||
-    requirements.find((r) => r.level > user.tier) ||
-    null
-
-  return {
+  return calculateTierFromStats({
+    role,
     currentTier: user.tier,
-    suggestedTier,
-    shouldUpgrade: suggestedTier > user.tier,
-    requiresAdminApproval,
-    progress: {
-      publishedCount,
-      averageRating,
-      reviewsCount,
-      monthsActive,
-    },
-    nextTierRequirements: nextTier,
-  }
+    publishedCount,
+    averageRating,
+    reviewsCount,
+    monthsActive,
+  })
 }
 
 export async function checkAndUpgradeTier(userId: string) {
@@ -175,11 +187,15 @@ export async function checkAndUpgradeTier(userId: string) {
   // Use role-aware for progressive roles
   if (['creator', 'publisher', 'moderator'].includes(user.role)) {
     const result = await calculateUserTier(userId)
-    if (result.shouldUpgrade && !result.requiresAdminApproval) {
-      await upgradeUser(userId, result.suggestedTier, 'auto')
-      return { upgraded: true, newTier: result.suggestedTier }
+    if (result.autoTier > result.currentTier) {
+      await upgradeUser(userId, result.autoTier, 'auto')
+      return {
+        upgraded: true,
+        newTier: result.autoTier,
+        pendingApprovalTier: result.pendingApprovalTier,
+      }
     }
-    return { upgraded: false }
+    return { upgraded: false, pendingApprovalTier: result.pendingApprovalTier }
   }
 
   // Fallback to generic TierRule for other roles (legacy)
@@ -192,11 +208,7 @@ export async function checkAndUpgradeTier(userId: string) {
   const stats = {
     modCount: fullUser.mods.length,
     totalDownloads: fullUser.mods.reduce((s, m) => s + m.downloads, 0),
-    avgRating:
-      fullUser.mods.filter((m) => m.ratingCount > 0).length > 0
-        ? fullUser.mods.filter((m) => m.ratingCount > 0).reduce((s, m) => s + m.rating, 0) /
-          fullUser.mods.filter((m) => m.ratingCount > 0).length
-        : 0,
+    avgRating: computeTierAverageRating(fullUser.mods),
     qualityScore: calculateQualityScore(fullUser.mods),
   }
 
@@ -204,6 +216,14 @@ export async function checkAndUpgradeTier(userId: string) {
     orderBy: { tier: 'desc' },
   })
 
+  const role = fullUser.role as UserRole
+  const gatedLevels = getRequirementsForRole(role)
+    .filter((r) => r.requiresAdminApproval)
+    .map((r) => r.level)
+  const legacyCap = Math.min(
+    getMaxTierForRole(role),
+    gatedLevels.length > 0 ? Math.min(...gatedLevels) - 1 : getMaxTierForRole(role),
+  )
   for (const rule of rules) {
     if (
       stats.modCount >= rule.requiredMods &&
@@ -211,9 +231,10 @@ export async function checkAndUpgradeTier(userId: string) {
       stats.avgRating >= rule.requiredRating &&
       stats.qualityScore >= rule.requiredQualityScore
     ) {
-      if (fullUser.tier < rule.tier) {
-        await upgradeUser(userId, rule.tier, 'auto')
-        return { upgraded: true, newTier: rule.tier }
+      const targetTier = Math.min(rule.tier, legacyCap)
+      if (fullUser.tier < targetTier) {
+        await upgradeUser(userId, targetTier, 'auto')
+        return { upgraded: true, newTier: targetTier }
       }
       break
     }
@@ -284,21 +305,37 @@ export async function revokeTier(userId: string, revokedBy: string, reason?: str
   if (!user) return
 
   const fromTier = user.tier
+  const floorTier = getTierFloorForRole(user.role as UserRole)
 
   await db.$transaction([
     db.user.update({
       where: { id: userId },
-      data: { tier: 0 },
+      data: { tier: floorTier },
     }),
     db.tierHistory.create({
       data: {
         userId,
         fromTier,
-        toTier: 0,
+        toTier: floorTier,
         reason: 'admin',
         triggeredBy: revokedBy,
         notes: reason || 'تم سحب الترقية',
       },
     }),
   ])
+
+  try {
+    await db.notification.create({
+      data: {
+        userId,
+        actorId: revokedBy,
+        type: 'tier_upgrade',
+        title: 'ℹ️ تحديث مستواك',
+        message: `${fromTier} -> ${floorTier}${reason ? `: ${reason}` : ''}`,
+        data: { oldTier: fromTier, newTier: floorTier, reason: reason || null },
+      },
+    })
+  } catch {
+    // best-effort notification, same type as manual PATCH
+  }
 }
