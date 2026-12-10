@@ -4,6 +4,7 @@ jest.mock('@/lib/db', () => ({
     workflowEntry: { count: jest.fn() },
     tierRule: { findMany: jest.fn() },
     tierHistory: { create: jest.fn() },
+    notification: { create: jest.fn() },
     $transaction: jest.fn(),
   },
 }))
@@ -21,10 +22,11 @@ const mockHistoryCreate = db.tierHistory.create as jest.Mock
 const mockTransaction = db.$transaction as jest.Mock
 const mockGetUseCases = getUseCases as jest.Mock
 const mockSendTierUpgrade = jest.fn()
+const mockNotifyCreate = (db as any).notification.create as jest.Mock
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function mods(count: number, rating = 5, ratingCount = 3) {
+function mods(count: number, rating = 5, ratingCount = 5) {
   return Array.from({ length: count }, (_, i) => ({
     id: `mod-${i}`,
     rating,
@@ -52,6 +54,7 @@ beforeEach(() => {
   mockTierRules.mockResolvedValue([])
   mockUpdateUser.mockResolvedValue({})
   mockHistoryCreate.mockResolvedValue({})
+  mockNotifyCreate.mockResolvedValue({})
   mockTransaction.mockResolvedValue([])
   mockSendTierUpgrade.mockResolvedValue(undefined)
   mockGetUseCases.mockReturnValue({ sendTierUpgrade: { execute: mockSendTierUpgrade } })
@@ -99,8 +102,8 @@ describe('calculateUserTier', () => {
     })
   })
 
-  it('ignores unrated mods in the average rating', async () => {
-    const mixed = [...mods(5, 5, 2), ...mods(5, 0, 0)]
+  it('ignores mods with fewer than 5 ratings in the average rating', async () => {
+    const mixed = [...mods(5, 5, 5), ...mods(5, 0, 0)]
     mockFindUser.mockResolvedValue(user({ tier: 2, mods: mixed }))
     const result = await calculateUserTier('user-1')
     expect(result.progress.averageRating).toBe(5)
@@ -112,6 +115,8 @@ describe('calculateUserTier', () => {
     mockFindUser.mockResolvedValue(user({ tier: 3, mods: mods(30, 4.6) }))
     const result = await calculateUserTier('user-1')
     expect(result.suggestedTier).toBe(3)
+    expect(result.autoTier).toBe(3)
+    expect(result.pendingApprovalTier).toBe(4)
     expect(result.shouldUpgrade).toBe(false)
     expect(result.requiresAdminApproval).toBe(true)
   })
@@ -120,6 +125,41 @@ describe('calculateUserTier', () => {
     mockFindUser.mockResolvedValue(user({ tier: 0, mods: [] }))
     const result = await calculateUserTier('user-1')
     expect(result).toMatchObject({ currentTier: 0, suggestedTier: 1, shouldUpgrade: true })
+  })
+
+  it('exact scenario: creator tier 2 qualifying for tier 3 (auto) and tier 4 (approval)', async () => {
+    mockFindUser.mockResolvedValue(user({ tier: 2, mods: mods(35, 4.6, 5) }))
+    const result = await calculateUserTier('user-1')
+    expect(result.autoTier).toBe(3)
+    expect(result.pendingApprovalTier).toBe(4)
+    expect(result.shouldUpgrade).toBe(true)
+  })
+
+  it('15 mods with a single 5-star rating each do not qualify', async () => {
+    mockFindUser.mockResolvedValue(user({ tier: 1, mods: mods(15, 5, 1) }))
+    const result = await calculateUserTier('user-1')
+    expect(result.progress.averageRating).toBe(0)
+    expect(result.autoTier).toBe(1)
+    expect(result.shouldUpgrade).toBe(false)
+  })
+
+  it('mods with exactly 5 ratings count toward the average (boundary)', async () => {
+    mockFindUser.mockResolvedValue(user({ tier: 1, mods: mods(15, 5, 5) }))
+    const atBoundary = await calculateUserTier('user-1')
+    expect(atBoundary.progress.averageRating).toBe(5)
+    expect(atBoundary.autoTier).toBe(3)
+    mockFindUser.mockResolvedValue(user({ tier: 1, mods: mods(15, 5, 4) }))
+    const belowBoundary = await calculateUserTier('user-1')
+    expect(belowBoundary.progress.averageRating).toBe(0)
+    expect(belowBoundary.autoTier).toBe(1)
+  })
+
+  it('never suggests a downgrade', async () => {
+    mockFindUser.mockResolvedValue(user({ tier: 4, mods: mods(1, 3, 5) }))
+    const result = await calculateUserTier('user-1')
+    expect(result.autoTier).toBe(4)
+    expect(result.shouldUpgrade).toBe(false)
+    expect(result.pendingApprovalTier).toBeNull()
   })
 
   it('uses reviews and months active for moderators', async () => {
@@ -154,6 +194,7 @@ describe('checkAndUpgradeTier', () => {
     await expect(checkAndUpgradeTier('user-1')).resolves.toEqual({
       upgraded: true,
       newTier: 2,
+      pendingApprovalTier: null,
     })
     expect(mockUpdateUser).toHaveBeenCalledWith({
       where: { id: 'user-1' },
@@ -168,18 +209,18 @@ describe('checkAndUpgradeTier', () => {
     })
   })
 
-  // TODO(bug): requiresAdminApproval is set when ANY higher gated tier
-  // qualifies, so a tier 1 creator meeting tier 4/5 thresholds is blocked
-  // from the auto tier 3 they qualify for (suggestedTier 3, flag true,
-  // checkAndUpgradeTier and the promote-tiers cron both require !flag).
-  it.skip('auto-upgrades to the highest auto tier even if a gated tier also qualifies', async () => {
+  it('auto-upgrades to tier 3 even though gated tier 4 also qualifies', async () => {
     mockFindUser.mockImplementation(async (args: { select?: unknown }) =>
-      args.select ? { role: 'creator', tier: 1 } : user({ mods: mods(50, 5) }),
+      args.select ? { role: 'creator', tier: 2 } : user({ tier: 2, mods: mods(35, 4.6, 5) }),
     )
     await expect(checkAndUpgradeTier('user-1')).resolves.toEqual({
       upgraded: true,
       newTier: 3,
+      pendingApprovalTier: 4,
     })
+    expect(mockUpdateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ tier: 3 }) }),
+    )
   })
 
   it('falls back to generic TierRule matching for non-progressive roles', async () => {
@@ -204,11 +245,10 @@ describe('checkAndUpgradeTier', () => {
         requiredQualityScore: 0,
       },
     ])
-    await expect(checkAndUpgradeTier('user-1')).resolves.toEqual({
-      upgraded: true,
-      newTier: 2,
-    })
+    // Legacy fallback must not cross the gated admin tier 2 or the role cap.
+    await expect(checkAndUpgradeTier('user-1')).resolves.toEqual({ upgraded: false })
     expect(mockTierRules).toHaveBeenCalledWith({ orderBy: { tier: 'desc' } })
+    expect(mockTransaction).not.toHaveBeenCalled()
   })
 
   it('does not downgrade when the best matching rule is at or below the current tier', async () => {
@@ -266,21 +306,38 @@ describe('upgradeUser / revokeTier', () => {
     expect(mockTransaction).toHaveBeenCalledTimes(1)
   })
 
-  it('revokes to tier 0 with an admin history entry', async () => {
+  it('revokes to the role floor and sends a tier_upgrade notification', async () => {
     mockFindUser.mockResolvedValue(user({ tier: 3 }))
     await revokeTier('user-1', 'admin-1', 'policy')
     expect(mockUpdateUser).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { tier: 0 },
+      data: { tier: 1 },
     })
     expect(mockHistoryCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
         fromTier: 3,
-        toTier: 0,
+        toTier: 1,
         reason: 'admin',
         triggeredBy: 'admin-1',
         notes: 'policy',
       }),
+    })
+    expect(mockNotifyCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'user-1',
+        actorId: 'admin-1',
+        type: 'tier_upgrade',
+        data: expect.objectContaining({ oldTier: 3, newTier: 1 }),
+      }),
+    })
+  })
+
+  it('revokes a member to tier 0 (member floor)', async () => {
+    mockFindUser.mockResolvedValue(user({ role: 'member', tier: 2 }))
+    await revokeTier('user-1', 'admin-1')
+    expect(mockUpdateUser).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { tier: 0 },
     })
   })
 })

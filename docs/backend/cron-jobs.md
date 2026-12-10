@@ -28,3 +28,19 @@
   publishing, social posts, digest scheduling). Admin screens:
   `/api/admin/scheduler`, `/api/admin/scheduled-publish`, `/api/admin/schedule-projects`.
 - Reference doc: `docs/CRON-JOBS.md` (legacy walkthrough - verify against this table).
+
+## promote-tiers behavior and scheduling
+
+- `vercel.json` has NO `crons` schedule (verified: it contains only
+  `buildCommand` and `installCommand`). `promote-tiers` therefore needs an
+  external scheduler calling it with `CRON_SECRET`. Whether that external
+  scheduler is actually configured is UNVERIFIED and must be confirmed by
+  the owner.
+- Auto-promotion upgrades a user to `autoTier` (highest qualifying tier that
+  does not require admin approval) and never into a gated tier and never
+  downgrades. A qualifying gated tier is reported as `pendingApprovalTier`
+  (tier-progress API and `GET /api/admin/tiers/pending`) for manual approval
+  via `PATCH /api/admin/users/[id]/tier`.
+- Tier average rating only counts published mods with `ratingCount >= 5`
+  (`MIN_RATING_COUNT_FOR_TIER_AVERAGE` in `src/lib/tier-engine.ts`); with no
+  qualifying mods the average is 0.
