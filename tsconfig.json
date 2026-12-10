@@ -18,6 +18,7 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo",
     "plugins": [
       {
         "name": "next"
@@ -38,7 +39,7 @@
   ],
   "exclude": [
     "node_modules",
-    "gentelella-master",
+    ".worktrees",
     "workers",
     ".next",
     "coverage"
