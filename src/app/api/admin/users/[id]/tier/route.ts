@@ -10,9 +10,9 @@ import {
 } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import type { UserRole } from '@/lib/roles'
 import { getMaxTierForRole, getTierFloorForRole } from '@/lib/tiers'
-import { logger } from '@/lib/logger'
 
 export async function POST() {
   try {

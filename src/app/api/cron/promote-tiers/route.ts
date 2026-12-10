@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { requireCronAuth } from '@/lib/cron-auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import type { UserRole } from '@/lib/roles'
 import { calculateUserTier } from '@/lib/tier-engine'
 import { getTierLabel } from '@/lib/tiers'
-import { logger } from '@/lib/logger'
 
 export async function GET(req: NextRequest) {
   const authErr = await requireCronAuth(req)

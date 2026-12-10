@@ -304,8 +304,8 @@ export async function upgradeUser(
       reason,
     })
   } catch {
-      // biome-ignore lint/suspicious/noEmptyBlockStatements: best-effort tier calculation
-    }
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: best-effort tier calculation
+  }
 }
 
 export async function revokeTier(userId: string, revokedBy: string, reason?: string) {
