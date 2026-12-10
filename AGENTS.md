@@ -47,7 +47,7 @@ Running `.ts` scripts (verified from package.json + vercel.json): use the DEFINE
 5. **Follow file conventions:** Biome style, `@/` imports, `'use client'` only where needed; user-facing text in Arabic; match the language of existing comments (many are Arabic).
 6. **API routes** (src/app/api/**/route.ts): return `ok(data)` / `fail('CODE', ..., status)` from `src/lib/api-response.ts` (`{ data }` / `{ error: {code,message,...}, problem }` envelope); validate input with zod; on 500s log server-side (`reportError`), return generic client-safe messages. Use `requireAuth/requireModerator/requireAdmin/requireCreatorStudio` guards from `src/lib/auth.ts`.
 7. **Edge constraint:** `src/proxy.ts` runs in Edge - NO Prisma/Node-only imports there. It must stay fail-open with timeouts (Redis caches, auth, 8s Supabase refresh).
-8. **Finish line:** run `bun run check` + `bun run typecheck` + scoped `npx jest` for touched areas before claiming done. Frontend touching? verify RTL layout is not broken.
+8. **Finish line:** run `bun run typecheck` + `bun run lint` + `biome check` scoped to the files you changed (read-only) + scoped `npx jest` for touched areas before claiming done; the repo-wide `bun run check` has known formatting debt tracked separately, so do not require it to pass. Frontend touching? verify RTL layout is not broken.
 9. **Ask when requirements are unclear** - never guess the user's intent.
 10. **One Prisma client:** import `db` from `@/lib/db`. Never construct `new PrismaClient()` anywhere else; the singleton exists to avoid connection leaks (Postgres connection limits).
 11. **Never merge to `main` directly.** Changes land on feature branches and go through review/CI; `main` stays deployable.
