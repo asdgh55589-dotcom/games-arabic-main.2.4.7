@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok, validationFail } from '@/lib/api-response'
+import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -10,6 +10,13 @@ import { reportError } from '@/lib/error-reporting'
 export async function GET() {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const policies = await db.quotaPolicy.findMany()
     const byRank = new Map(policies.map((p) => [p.rank, p]))
     const rows = QUOTA_RANKS.map((rank) => {
@@ -36,6 +43,13 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const body = await req.json().catch(() => null)
     const rank = typeof body?.rank === 'string' ? body.rank : ''
     const uploadsPerDay = Math.floor(Number(body?.uploadsPerDay))

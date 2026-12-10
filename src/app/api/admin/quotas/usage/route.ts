@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok } from '@/lib/api-response'
+import { forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -9,6 +9,13 @@ import { reportError } from '@/lib/error-reporting'
 export async function GET(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const days = Math.min(30, Math.max(1, Math.floor(Number(new URL(req.url).searchParams.get('days')) || 7)))
     const since = new Date()
     since.setUTCDate(since.getUTCDate() - (days - 1))

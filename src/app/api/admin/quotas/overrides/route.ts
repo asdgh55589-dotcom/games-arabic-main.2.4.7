@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok, validationFail } from '@/lib/api-response'
+import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -15,6 +15,13 @@ function toNumOrNull(v: unknown): number | null {
 export async function GET() {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const overrides = await db.quotaOverride.findMany({ orderBy: { updatedAt: 'desc' }, take: 200 })
     const users = await db.user.findMany({
       where: { id: { in: overrides.map((o) => o.userId) } },
@@ -42,6 +49,13 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const body = await req.json().catch(() => null)
     const userId = typeof body?.userId === 'string' ? body.userId : ''
     if (!userId) return validationFail('معرف المستخدم مطلوب')
@@ -99,6 +113,13 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     await requireAdmin()
+  } catch (err: any) {
+    const status = err?.status || 401
+    if (status === 401) return unauthorized('Unauthorized')
+    return forbidden('Forbidden')
+  }
+
+  try {
     const userId = new URL(req.url).searchParams.get('userId') || ''
     if (!userId) return validationFail('معرف المستخدم مطلوب')
     await db.quotaOverride.deleteMany({ where: { userId } })
