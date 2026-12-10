@@ -42,3 +42,7 @@ migrations or the live DB.
 
 - `bun run typecheck` (tsc; tsconfig excludes `.worktrees/` and caches build info under `node_modules/.cache/`), `bun run lint` (biome lint), `biome check` scoped to the files you changed (read-only), scoped jest, `bun run knip` (unused exports). The repo-wide `bun run check` has known formatting debt tracked separately, so do not require it to pass.
 - Lighthouse CI: `lighthouserc.js` via `bun run lhci`. Load testing: `scripts/load-test.ts` (autocannon).
+
+Team points levels/ledger behavior is covered by
+`src/__tests__/economy-points-batch2.test.ts` (LEVEL_TABLE thresholds, award
+validation and 10000 cap, ledger/balance consistency, progress clamp).

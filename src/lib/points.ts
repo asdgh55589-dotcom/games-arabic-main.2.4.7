@@ -1,6 +1,53 @@
 import { logAction } from './audit'
 import { db } from './db'
 
+export const MAX_POINTS_AWARD = 10000
+
+export class InvalidPointsAmountError extends Error {
+  constructor(amount: number) {
+    super(`Invalid points amount: ${amount}`)
+    this.name = 'InvalidPointsAmountError'
+  }
+}
+
+/** Single source of truth for team point levels (levels 1-6). */
+export const LEVEL_TABLE = [
+  { level: 1, name: 'Beginner', nameAr: 'مبتدئ', minPoints: 0 },
+  { level: 2, name: 'Translator', nameAr: 'مترجم', minPoints: 500 },
+  { level: 3, name: 'Professional', nameAr: 'محترف', minPoints: 1500 },
+  { level: 4, name: 'Expert', nameAr: 'خبير', minPoints: 3000 },
+  { level: 5, name: 'Master', nameAr: 'مشرف', minPoints: 5000 },
+  { level: 6, name: 'Legend', nameAr: 'أسطورة', minPoints: 8000 },
+] as const
+
+export function calculateLevel(points: number): number {
+  if (!Number.isFinite(points) || points <= 0) return 1
+  let level = 1
+  for (const entry of LEVEL_TABLE) {
+    if (points >= entry.minPoints) level = entry.level
+  }
+  return level
+}
+
+export function getLevelInfo(level: number): {
+  name: string
+  nameAr: string
+  minPoints: number
+  nextPoints: number
+} {
+  const safeLevel = Number.isFinite(level)
+    ? Math.min(Math.max(1, Math.floor(level)), LEVEL_TABLE.length)
+    : 1
+  const current = LEVEL_TABLE[safeLevel - 1]
+  const next = LEVEL_TABLE[Math.min(safeLevel, LEVEL_TABLE.length - 1)]
+  return {
+    name: current.name,
+    nameAr: current.nameAr,
+    minPoints: current.minPoints,
+    nextPoints: next.minPoints,
+  }
+}
+
 export async function awardPoints(
   teamId: string,
   points: number,
@@ -8,35 +55,35 @@ export async function awardPoints(
   referenceType?: string,
   referenceId?: string,
 ): Promise<{ newTotal: number; newLevel: number; leveledUp: boolean }> {
-  const existing = await db.teamPoints.findUnique({ where: { teamId } })
-
-  const oldLevel = existing?.level || 1
-  const newTotal = (existing?.points || 0) + points
-  const newLevel = calculateLevel(newTotal)
-  const leveledUp = newLevel > oldLevel
-
-  if (existing) {
-    await db.teamPoints.update({
-      where: { teamId },
-      data: { points: newTotal, level: newLevel, lastUpdated: new Date() },
-    })
-  } else {
-    await db.teamPoints.create({
-      data: { teamId, points: newTotal, level: newLevel },
-    })
+  if (!Number.isFinite(points) || points <= 0 || points > MAX_POINTS_AWARD) {
+    throw new InvalidPointsAmountError(points)
   }
-
-  await db.pointsTransaction.create({
-    data: {
-      teamId,
-      points,
-      reason,
-      referenceType: referenceType || null,
-      referenceId: referenceId || null,
-    },
+  return db.$transaction(async (tx) => {
+    const row = await tx.teamPoints.upsert({
+      where: { teamId },
+      create: { teamId, points, level: calculateLevel(points) },
+      update: { points: { increment: points }, lastUpdated: new Date() },
+    })
+    const newTotal = row.points
+    const newLevel = calculateLevel(newTotal)
+    const oldLevel = calculateLevel(newTotal - points)
+    if (row.level !== newLevel) {
+      await tx.teamPoints.update({
+        where: { teamId },
+        data: { level: newLevel, lastUpdated: new Date() },
+      })
+    }
+    await tx.pointsTransaction.create({
+      data: {
+        teamId,
+        points,
+        reason,
+        referenceType: referenceType || null,
+        referenceId: referenceId || null,
+      },
+    })
+    return { newTotal, newLevel, leveledUp: newLevel > oldLevel }
   })
-
-  return { newTotal, newLevel, leveledUp }
 }
 
 export async function deductPoints(
@@ -46,59 +93,33 @@ export async function deductPoints(
   referenceType?: string,
   referenceId?: string,
 ): Promise<{ newTotal: number; newLevel: number }> {
-  const existing = await db.teamPoints.findUnique({ where: { teamId } })
-  const newTotal = Math.max(0, (existing?.points || 0) - points)
-  const newLevel = calculateLevel(newTotal)
-
-  if (existing) {
-    await db.teamPoints.update({
-      where: { teamId },
-      data: { points: newTotal, level: newLevel, lastUpdated: new Date() },
+  return db.$transaction(async (tx) => {
+    const existing = await tx.teamPoints.findUnique({ where: { teamId } })
+    const balance = existing?.points || 0
+    const actual = Math.min(points, Math.max(0, balance))
+    const newTotal = Math.max(0, balance - actual)
+    const newLevel = calculateLevel(newTotal)
+    if (existing) {
+      await tx.teamPoints.update({
+        where: { teamId },
+        data: {
+          points: { decrement: actual },
+          level: newLevel,
+          lastUpdated: new Date(),
+        },
+      })
+    }
+    await tx.pointsTransaction.create({
+      data: {
+        teamId,
+        points: actual === 0 ? 0 : -actual,
+        reason,
+        referenceType: referenceType || null,
+        referenceId: referenceId || null,
+      },
     })
-  }
-
-  await db.pointsTransaction.create({
-    data: {
-      teamId,
-      points: -points,
-      reason,
-      referenceType: referenceType || null,
-      referenceId: referenceId || null,
-    },
+    return { newTotal, newLevel }
   })
-
-  return { newTotal, newLevel }
-}
-
-export function calculateLevel(points: number): number {
-  return Math.floor(Math.sqrt(points / 500)) + 1
-}
-
-export function getLevelInfo(level: number): {
-  name: string
-  nameAr: string
-  minPoints: number
-  nextPoints: number
-} {
-  const levels = [
-    { name: 'Beginner', nameAr: 'مبتدئ', minPoints: 0 },
-    { name: 'Translator', nameAr: 'مترجم', minPoints: 500 },
-    { name: 'Professional', nameAr: 'محترف', minPoints: 1500 },
-    { name: 'Expert', nameAr: 'خبير', minPoints: 3000 },
-    { name: 'Master', nameAr: 'مشرف', minPoints: 5000 },
-    { name: 'Legend', nameAr: 'أسطورة', minPoints: 8000 },
-  ]
-
-  const safeLevel = Number.isFinite(level) ? Math.max(1, level) : 1
-  const current = levels[Math.min(safeLevel - 1, levels.length - 1)]
-  const next = levels[Math.min(safeLevel, levels.length - 1)]
-
-  return {
-    name: current.name,
-    nameAr: current.nameAr,
-    minPoints: current.minPoints,
-    nextPoints: next.minPoints,
-  }
 }
 
 export async function getTeamPoints(teamId: string) {
@@ -113,11 +134,14 @@ export async function getTeamPoints(teamId: string) {
     }
   }
 
-  const levelInfo = getLevelInfo(points.level)
-  const progress =
-    levelInfo.nextPoints > levelInfo.minPoints
-      ? ((points.points - levelInfo.minPoints) / (levelInfo.nextPoints - levelInfo.minPoints)) * 100
-      : 100
+  // Level is derived from points; the stored column is never trusted.
+  const level = calculateLevel(points.points)
+  const levelInfo = getLevelInfo(level)
+  const rawProgress =
+    level >= LEVEL_TABLE.length
+      ? 100
+      : ((points.points - levelInfo.minPoints) / (levelInfo.nextPoints - levelInfo.minPoints)) * 100
+  const progress = Math.min(100, Math.max(0, rawProgress))
 
   const transactions = await db.pointsTransaction.findMany({
     where: { teamId },
@@ -127,8 +151,9 @@ export async function getTeamPoints(teamId: string) {
 
   return {
     ...points,
+    level,
     ...levelInfo,
-    progress: Math.min(progress, 100),
+    progress,
     transactions,
   }
 }
