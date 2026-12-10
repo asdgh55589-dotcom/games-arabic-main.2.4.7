@@ -29,6 +29,10 @@ jest.mock('@/lib/auth', () => ({
   requireCreatorStudio: jest.fn(),
 }));
 
+jest.mock('@/lib/rate-limit', () => ({
+  rateLimitMiddleware: jest.fn(async () => null),
+}));
+
 import { requireCreatorStudio } from '@/lib/auth';
 import { db } from '@/lib/db';
 

@@ -6,7 +6,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { GET as adminGET } from '@/app/api/admin/comments/route'
-import { PATCH as creatorPATCH } from '@/app/api/creator/comments/[id]/route'
+import {
+  DELETE as creatorDELETE,
+  PATCH as creatorPATCH,
+} from '@/app/api/creator/comments/[id]/route'
 import { GET as modsGET, POST as modsPOST } from '@/app/api/mods/[slug]/comments/route'
 import { sanitizeUrl } from '@/lib/sanitize'
 
@@ -18,6 +21,7 @@ jest.mock('@/lib/db', () => ({
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
       count: jest.fn(),
     },
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
@@ -36,11 +40,12 @@ jest.mock('@/application/use-cases/factory', () => ({
 }))
 jest.mock('@/lib/rate-limit', () => ({
   rateLimit: jest.fn(async () => ({ success: true, remaining: 4, resetAt: 0, limit: 5 })),
+  rateLimitMiddleware: jest.fn(async () => null),
 }))
 
 import { getOptionalSession, requireCreatorStudio, requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimit, rateLimitMiddleware } from '@/lib/rate-limit'
 
 // sanitize-html ships ESM unparsable by ts-jest; mocked so @/lib/sanitize can
 // load. sanitizeUrl under test is pure and never touches the mocked module.
@@ -55,6 +60,7 @@ beforeEach(() => {
   jest.resetAllMocks()
   // resetAllMocks wipes factory impls — restore permissive defaults
   ;(rateLimit as jest.Mock).mockResolvedValue({ success: true, remaining: 4, resetAt: 0, limit: 5 })
+  ;(rateLimitMiddleware as jest.Mock).mockResolvedValue(null)
   ;(getOptionalSession as jest.Mock).mockResolvedValue({ id: 'u1', username: 'م', role: 'member' })
   ;(db.mod.findUnique as jest.Mock).mockResolvedValue({ id: 'mod-1', name: 'م', authorId: 'a1' })
   ;(db.$transaction as jest.Mock).mockImplementation(async (ops: any) => Promise.all(ops))
@@ -122,6 +128,95 @@ describe("7.2 IDOR: creator cannot moderate another creator's mod", () => {
     expect(res.status).toBe(403)
     expect(body.error?.code).toBe('FORBIDDEN')
     expect(db.modComment.update as jest.Mock).not.toHaveBeenCalled()
+    expect(db.modComment.delete as jest.Mock).not.toHaveBeenCalled()
+    expect(db.$transaction as jest.Mock).not.toHaveBeenCalled()
+  })
+
+  it.each(['admin', 'manager', 'owner'])(
+    'PATCH hide on foreign mod is allowed for %s bypass',
+    async (role) => {
+      ;(requireCreatorStudio as jest.Mock).mockResolvedValue({
+        user: { id: 'staff-1', role },
+        error: null,
+      })
+      ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({
+        id: 'c1',
+        modId: 'mod-1',
+        mod: { authorId: 'creator-A' },
+      })
+      ;(db.modComment.update as jest.Mock).mockResolvedValue({ id: 'c1' })
+      const res = await creatorPATCH(
+        { url: 'http://x/', json: async () => ({ action: 'hide' }) } as any,
+        { params: Promise.resolve({ id: 'c1' }) } as any,
+      )
+      expect(res.status).toBe(200)
+      expect(db.modComment.update as jest.Mock).toHaveBeenCalledWith({
+        where: { id: 'c1' },
+        data: { isHidden: true },
+      })
+    },
+  )
+
+  it('DELETE alias on foreign mod returns 403 and does not mutate', async () => {
+    ;(requireCreatorStudio as jest.Mock).mockResolvedValue({
+      user: { id: 'creator-B', role: 'creator' },
+      error: null,
+    })
+    ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({
+      id: 'c1',
+      modId: 'mod-1',
+      mod: { authorId: 'creator-A' },
+    })
+    const res = await creatorDELETE(
+      { url: 'http://x/' } as any,
+      {
+        params: Promise.resolve({ id: 'c1' }),
+      } as any,
+    )
+    const body = await res.json()
+    expect(res.status).toBe(403)
+    expect(body.error?.code).toBe('FORBIDDEN')
+    expect(db.modComment.delete as jest.Mock).not.toHaveBeenCalled()
+    expect(db.modComment.update as jest.Mock).not.toHaveBeenCalled()
+    expect(db.$transaction as jest.Mock).not.toHaveBeenCalled()
+  })
+
+  it('PATCH edit on own mod rejects editing another user reply', async () => {
+    ;(requireCreatorStudio as jest.Mock).mockResolvedValue({
+      user: { id: 'creator-A', role: 'creator' },
+      error: null,
+    })
+    ;(db.modComment.findUnique as jest.Mock)
+      .mockResolvedValueOnce({ id: 'c1', modId: 'mod-1', mod: { authorId: 'creator-A' } })
+      .mockResolvedValueOnce({ id: 'c1', userId: 'someone-else' })
+    const res = await creatorPATCH(
+      { url: 'http://x/', json: async () => ({ action: 'edit', text: 'edited' }) } as any,
+      { params: Promise.resolve({ id: 'c1' }) } as any,
+    )
+    const body = await res.json()
+    expect(res.status).toBe(403)
+    expect(body.error?.code).toBe('FORBIDDEN')
+    expect(db.modComment.update as jest.Mock).not.toHaveBeenCalled()
+  })
+
+  it('PATCH edit on own mod allows editing own reply', async () => {
+    ;(requireCreatorStudio as jest.Mock).mockResolvedValue({
+      user: { id: 'creator-A', role: 'creator' },
+      error: null,
+    })
+    ;(db.modComment.findUnique as jest.Mock)
+      .mockResolvedValueOnce({ id: 'c1', modId: 'mod-1', mod: { authorId: 'creator-A' } })
+      .mockResolvedValueOnce({ id: 'c1', userId: 'creator-A' })
+    ;(db.modComment.update as jest.Mock).mockResolvedValue({ id: 'c1' })
+    const res = await creatorPATCH(
+      { url: 'http://x/', json: async () => ({ action: 'edit', text: 'edited' }) } as any,
+      { params: Promise.resolve({ id: 'c1' }) } as any,
+    )
+    expect(res.status).toBe(200)
+    expect(db.modComment.update as jest.Mock).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { text: 'edited', isEdited: true },
+    })
   })
 })
 
