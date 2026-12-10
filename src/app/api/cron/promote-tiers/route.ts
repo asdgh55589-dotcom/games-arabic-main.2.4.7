@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { requireCronAuth } from '@/lib/cron-auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import type { UserRole } from '@/lib/roles'
 import { calculateUserTier } from '@/lib/tier-engine'
 import { getTierLabel } from '@/lib/tiers'
-import { logger } from '@/lib/logger'
 
 export async function GET(req: NextRequest) {
   const authErr = await requireCronAuth(req)
@@ -24,9 +24,9 @@ export async function GET(req: NextRequest) {
     try {
       const result = await calculateUserTier(user.id)
 
-      if (result.shouldUpgrade && !result.requiresAdminApproval) {
+      if (result.autoTier > result.currentTier) {
         const oldTier = user.tier
-        const newTier = result.suggestedTier
+        const newTier = result.autoTier
 
         await db.$transaction([
           db.user.update({

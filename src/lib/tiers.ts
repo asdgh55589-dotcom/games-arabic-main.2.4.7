@@ -77,3 +77,9 @@ export function getMaxTierForRole(role?: string | null): number {
   const configs = ROLE_TIERS[safeRole] || ROLE_TIERS.member
   return Math.max(...configs.map((c) => c.level))
 }
+
+export function getTierFloorForRole(role?: string | null): number {
+  const safeRole = (role || 'member') as UserRole
+  const configs = ROLE_TIERS[safeRole] || ROLE_TIERS.member
+  return Math.min(...configs.map((c) => c.level))
+}
