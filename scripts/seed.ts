@@ -4,6 +4,12 @@
 import { db } from '../src/lib/db'
 import bcrypt from 'bcryptjs'
 
+function requiredEnv(name: string): string {
+  const value = process.env[name]
+  if (!value) throw new Error(`Missing required env var: ${name} (see .env.example)`)
+  return value
+}
+
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 // ===== كل الألعاب عبر المنصات التسع =====
@@ -173,7 +179,7 @@ async function main() {
   await db.user.deleteMany()
 
   console.log('Creating owner account...')
-  const ownerPasswordHash = await bcrypt.hash('GA@dm!n2026#S3cure', 10)
+  const ownerPasswordHash = await bcrypt.hash(requiredEnv('SEED_OWNER_PASSWORD'), 10)
   const owner = await db.user.create({
     data: {
       username: 'GADMIx',
@@ -188,8 +194,8 @@ async function main() {
   })
 
   console.log('Creating staff users...')
-  const adminHash = await bcrypt.hash('GA@dm!n2026#Mod3r', 10)
-  const modHash = await bcrypt.hash('GA@dm!n2026#Mod3r', 10)
+  const adminHash = await bcrypt.hash(requiredEnv('SEED_ADMIN_PASSWORD'), 10)
+  const modHash = await bcrypt.hash(requiredEnv('SEED_MODERATOR_PASSWORD'), 10)
   const staffUsers = [
     { username: 'GAAdminHesham', email: 'admin@games-arabic.com', role: 'admin', avatarUrl: 'https://i.pravatar.cc/300?img=11', bio: 'مدير عام المنصة.' },
     { username: 'GAModKarim', email: 'mod@games-arabic.com', role: 'moderator', avatarUrl: 'https://i.pravatar.cc/300?img=33', bio: 'مشرف المنصة.' },
