@@ -140,9 +140,7 @@ export async function getTeamPoints(teamId: string) {
   const rawProgress =
     level >= LEVEL_TABLE.length
       ? 100
-      : ((points.points - levelInfo.minPoints) /
-          (levelInfo.nextPoints - levelInfo.minPoints)) *
-        100
+      : ((points.points - levelInfo.minPoints) / (levelInfo.nextPoints - levelInfo.minPoints)) * 100
   const progress = Math.min(100, Math.max(0, rawProgress))
 
   const transactions = await db.pointsTransaction.findMany({
