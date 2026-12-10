@@ -148,10 +148,7 @@ describe('GET /api/cron/notification-drain behavior', () => {
 })
 
 describe('batch count reporting', () => {
-  // TODO(bug): the route reports the for-loop index as `batches`, and the
-  // early break when the queue drains skips the increment, so a run that
-  // drains in one batch reports batches: 0 (and two batches report 1).
-  it.skip('reports batches equal to the number of drain calls made', async () => {
+  it('reports batches equal to the number of drain calls made', async () => {
     mockDrain.mockResolvedValue(stats({ scanned: 1, sent: 1 }))
     const res = await GET(makeReq('', `Bearer ${DUMMY_SECRET}`))
     const body = await res.json()
