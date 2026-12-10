@@ -1,0 +1,122 @@
+name: ci
+
+# General quality gate for pull requests to main and pushes to main.
+# Docs-only pull requests are skipped. No build, secrets, or deploy here;
+# production deploys stay with Vercel (see docs/DEPLOYMENT-CURRENT.md).
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history is needed to compute changed files against the
+          # pull request merge-base or the previous push tip.
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Same pattern as notifications.yml: prisma generate only validates
+      # the schema and writes the client into node_modules. It does not
+      # connect to a database, so a dummy localhost URL is enough and no
+      # secret is required.
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+        run: bunx prisma generate
+
+      - name: Compute changed files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ci"
+          : > "$RUNNER_TEMP/ci/changed-all.txt"
+          : > "$RUNNER_TEMP/ci/changed-src.txt"
+          : > "$RUNNER_TEMP/ci/changed-tests.txt"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            BASE="$(git merge-base HEAD "$BASE_SHA")"
+          elif [ -n "$BEFORE_SHA" ] \
+            && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            # Push: compare against the previous tip of main.
+            BASE="$BEFORE_SHA"
+          elif git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+            BASE="$(git rev-parse HEAD^)"
+          else
+            echo "No previous commit; no changed files to check."
+            exit 0
+          fi
+          echo "Base: $BASE"
+          git diff --name-only --diff-filter=ACMR "$BASE" HEAD \
+            > "$RUNNER_TEMP/ci/changed-all.txt"
+          grep -E '^src/.*\.(ts|tsx)$' "$RUNNER_TEMP/ci/changed-all.txt" \
+            > "$RUNNER_TEMP/ci/changed-src.txt" || true
+          grep -E '(^|/)[^/]*\.(test|spec)\.(ts|tsx)$' \
+            "$RUNNER_TEMP/ci/changed-all.txt" \
+            > "$RUNNER_TEMP/ci/changed-tests.txt" || true
+          echo "Changed src ts/tsx files:"
+          cat "$RUNNER_TEMP/ci/changed-src.txt"
+          echo "Changed test files:"
+          cat "$RUNNER_TEMP/ci/changed-tests.txt"
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      # Read-only biome check on changed src ts/tsx files only, so
+      # pre-existing formatting debt in untouched files does not block
+      # unrelated changes. Never use --write/--fix in CI.
+      - name: Biome check changed src files
+        run: |
+          set -euo pipefail
+          mapfile -t CHANGED < "$RUNNER_TEMP/ci/changed-src.txt"
+          if [ "${#CHANGED[@]}" -eq 0 ]; then
+            echo "No changed src ts/tsx files; skipping biome check."
+            exit 0
+          fi
+          printf 'Checking %d file(s):\n' "${#CHANGED[@]}"
+          printf '  %s\n' "${CHANGED[@]}"
+          bunx biome check --files-ignore-unknown=true "${CHANGED[@]}"
+
+      # Related tests for changed src files, plus any changed test files
+      # themselves (jest runs a test file passed to --findRelatedTests).
+      - name: Jest related tests
+        run: |
+          set -euo pipefail
+          sort -u "$RUNNER_TEMP/ci/changed-src.txt" \
+            "$RUNNER_TEMP/ci/changed-tests.txt" \
+            > "$RUNNER_TEMP/ci/jest-inputs.txt"
+          mapfile -t INPUTS < "$RUNNER_TEMP/ci/jest-inputs.txt"
+          if [ "${#INPUTS[@]}" -eq 0 ]; then
+            echo "No changed src or test files; skipping jest."
+            exit 0
+          fi
+          printf 'Finding related tests for %d file(s):\n' "${#INPUTS[@]}"
+          printf '  %s\n' "${INPUTS[@]}"
+          npx jest --ci --passWithNoTests --findRelatedTests "${INPUTS[@]}"

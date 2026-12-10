@@ -89,8 +89,9 @@ export function getLevelInfo(level: number): {
     { name: 'Legend', nameAr: 'أسطورة', minPoints: 8000 },
   ]
 
-  const current = levels[Math.min(level - 1, levels.length - 1)]
-  const next = levels[Math.min(level, levels.length - 1)]
+  const safeLevel = Number.isFinite(level) ? Math.max(1, level) : 1
+  const current = levels[Math.min(safeLevel - 1, levels.length - 1)]
+  const next = levels[Math.min(safeLevel, levels.length - 1)]
 
   return {
     name: current.name,

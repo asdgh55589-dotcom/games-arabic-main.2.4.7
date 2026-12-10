@@ -7,7 +7,7 @@ Facts verified from `jest.config.ts` and the test tree (2026-11).
 | Item | Value |
 |---|---|
 | Runner | Jest 30, `preset: 'ts-jest'` |
-| Default environment | `node` (per-file switch: `@jest-environment jsdom` docblock for DOM/component tests - 22 files use it) |
+| Default environment | `node` (per-file switch: `@jest-environment jsdom` docblock for DOM/component tests - 25 files use it) |
 | Module mapping | `^@/(.*)$` -> `<rootDir>/src/$1` |
 | Main directory | `src/__tests__/` - 260 test files (342 including nested `__tests__` folders across `src/*`, `__mocks__`) |
 | Ignored paths | `.next/`, `.worktrees/`, `node_modules/` |
@@ -40,5 +40,5 @@ migrations or the live DB.
 
 ## Non-UT quality tools
 
-- `bun run typecheck` (tsc), `bun run check` (biome), `bun run knip` (unused exports).
+- `bun run typecheck` (tsc; tsconfig excludes `.worktrees/` and caches build info under `node_modules/.cache/`), `bun run lint` (biome lint), `biome check` scoped to the files you changed (read-only), scoped jest, `bun run knip` (unused exports). The repo-wide `bun run check` has known formatting debt tracked separately, so do not require it to pass.
 - Lighthouse CI: `lighthouserc.js` via `bun run lhci`. Load testing: `scripts/load-test.ts` (autocannon).
