@@ -62,9 +62,7 @@ describe('calculateLevel / getLevelInfo', () => {
     }
   })
 
-  // TODO(bug): getLevelInfo(0) indexes levels[-1] and throws, although
-  // tier 0 is a valid stored value elsewhere in the tier system.
-  it.skip('getLevelInfo(0) returns the lowest level instead of throwing', () => {
+  it('getLevelInfo(0) returns the lowest level instead of throwing', () => {
     expect(getLevelInfo(0).name).toBe('Beginner')
   })
 })

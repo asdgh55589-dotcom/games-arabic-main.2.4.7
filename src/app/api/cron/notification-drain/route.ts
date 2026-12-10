@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
   let batches = 0
 
   try {
-    for (; batches < maxBatches; batches++) {
+    while (batches < maxBatches) {
       const elapsed = Date.now() - startedAt
       const remaining = TOTAL_BUDGET_MS - elapsed
       // لا نبدأ دفعة جديدة إن لم يتبقّ وقت كافٍ لإنهائها
@@ -75,6 +75,8 @@ export async function GET(req: NextRequest) {
         cursor,
         deadlineMs: Math.min(BATCH_DEADLINE_MS, remaining),
       })
+
+      batches++
 
       totals.scanned += stats.scanned
       totals.processed += stats.processed
