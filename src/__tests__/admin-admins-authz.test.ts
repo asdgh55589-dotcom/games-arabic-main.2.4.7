@@ -167,12 +167,9 @@ describe('POST /api/admin/admins', () => {
     expect(mockCreate).toHaveBeenCalled()
   })
 
-  // TODO(bug): canAssignRole('owner', <anything>) returns true and the zod
-  // schema accepts any non-empty role string, so an unknown role such as
-  // 'superuser' is persisted instead of being rejected with 400/403.
-  it.skip('rejects an unknown role instead of persisting it', async () => {
+  it('rejects an unknown role instead of persisting it', async () => {
     const res = await POST(req('POST', { ...validBody, role: 'superuser' }))
-    expect([400, 403, 422]).toContain(res.status)
+    expect(res.status).toBe(422)
     expect(mockCreate).not.toHaveBeenCalled()
   })
 })
@@ -238,12 +235,10 @@ describe('PUT /api/admin/admins/[id]/role', () => {
     expect(mockInvalidate).toHaveBeenCalledWith('user-2')
   })
 
-  // TODO(bug): same unknown-role hole as POST /api/admin/admins -
-  // canAssignRole('owner', 'superuser') is true, so any string is assigned.
-  it.skip('rejects assigning an unknown role', async () => {
+  it('rejects assigning an unknown role', async () => {
     mockFindUnique.mockResolvedValue({ id: 'user-2', role: 'moderator' })
     const res = await rolePUT(req('PUT', { role: 'superuser' }), params('user-2'))
-    expect([400, 403, 422]).toContain(res.status)
+    expect(res.status).toBe(422)
     expect(mockUpdate).not.toHaveBeenCalled()
   })
 })

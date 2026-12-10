@@ -1,7 +1,6 @@
 /**
  * Authz tests for /api/admin/quotas (+ overrides, usage), admin+ only.
- * Denied requests must not read or mutate quota state. The 401/403 status
- * assertions are skipped: see the TODO(bug) tests below.
+ * Denied requests must not read or mutate quota state.
  */
 import { NextRequest } from 'next/server'
 
@@ -119,23 +118,18 @@ describe('quota routes when denied (mutation safety)', () => {
     expect(mockOverrideDeleteMany).not.toHaveBeenCalled()
   })
 
-  // TODO(bug): every quota handler wraps requireAdmin() in the same try/catch
-  // as the body and returns internalError (500) for auth failures, so guests
-  // get 500 instead of 401 and non-admins get 500 instead of 403.
-  it.skip('401s a guest on GET /api/admin/quotas', async () => {
+  it('401s a guest on GET /api/admin/quotas', async () => {
     mockRequireAdmin.mockRejectedValue(authError(401))
     expect((await quotasGET()).status).toBe(401)
   })
 
-  // TODO(bug): same swallowed-auth-error bug on the overrides handlers.
-  it.skip('403s a non-admin on PUT /api/admin/quotas/overrides', async () => {
+  it('403s a non-admin on PUT /api/admin/quotas/overrides', async () => {
     mockRequireAdmin.mockRejectedValue(authError(403))
     const res = await overridesPUT(req('PUT', { userId: 'user-2' }))
     expect(res.status).toBe(403)
   })
 
-  // TODO(bug): same swallowed-auth-error bug on the usage handler.
-  it.skip('401s a guest on GET /api/admin/quotas/usage', async () => {
+  it('401s a guest on GET /api/admin/quotas/usage', async () => {
     mockRequireAdmin.mockRejectedValue(authError(401))
     expect((await usageGET(req('GET'))).status).toBe(401)
   })
