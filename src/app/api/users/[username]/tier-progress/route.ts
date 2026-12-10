@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server'
 import { internalError, notFound, ok } from '@/lib/api-response'
 import { db } from '@/lib/db'
-import { calculateUserTier } from '@/lib/tier-engine'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
+import { calculateUserTier } from '@/lib/tier-engine'
 
 interface RouteParams {
   params: Promise<{ username: string }>
