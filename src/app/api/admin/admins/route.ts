@@ -6,6 +6,7 @@ import { hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { canAssignRole } from '@/lib/permissions'
+import { ROLE_ORDER } from '@/lib/roles'
 import { hashSecurityKey, validateSecurityKey } from '@/lib/security-key'
 import { createAdminClient } from '@/lib/supabase/server'
 
@@ -14,7 +15,7 @@ const CreateAdminSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   securityKey: z.string().min(1),
-  role: z.string().min(1),
+  role: z.enum(ROLE_ORDER),
   keyExpiryDays: z.union([z.string(), z.number()]).optional(),
 })
 

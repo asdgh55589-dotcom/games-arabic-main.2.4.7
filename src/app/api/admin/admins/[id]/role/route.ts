@@ -4,6 +4,7 @@ import { logUserAction } from '@/lib/audit'
 import { invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { canAssignRole } from '@/lib/permissions'
+import { ROLE_ORDER } from '@/lib/roles'
 import { logger } from '@/lib/logger'
 
 interface Params {
@@ -20,6 +21,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     if (!newRole) {
       return fail('VALIDATION_ERROR', 'الدور الجديد مطلوب', 400)
+    }
+
+    if (!(ROLE_ORDER as readonly string[]).includes(newRole)) {
+      return fail('VALIDATION_ERROR', 'الدور غير صالح', 422)
     }
 
     if (id === currentUser.id) {

@@ -167,6 +167,7 @@ export function canManageTeam(role: string, specialRoles?: string | null): boole
  * Owner → الكل، Manager → حتى admin، Admin → حتى moderator
  */
 export function canAssignRole(actorRole: string, targetRole: string): boolean {
+  if (!(ROLE_ORDER as readonly string[]).includes(targetRole)) return false
   if (actorRole === 'owner') return true
   const actorLevel = ROLE_ORDER.indexOf(actorRole as UserRole)
   const targetLevel = ROLE_ORDER.indexOf(targetRole as UserRole)
