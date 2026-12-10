@@ -14,9 +14,14 @@ jest.mock('@/lib/db', () => ({
 jest.mock('@/lib/auth', () => ({
   requireCreatorStudio: jest.fn(),
 }))
+jest.mock('@/lib/rate-limit', () => ({
+  rateLimitMiddleware: jest.fn(async () => null),
+  rateLimit: jest.fn(async () => ({ success: true, remaining: 9, resetAt: 0, limit: 10 })),
+}))
 
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 const SIX_ROLES = ['creator', 'publisher', 'moderator', 'admin', 'manager', 'owner']
 const root = process.cwd()
@@ -62,6 +67,7 @@ describe('6-role gate on every studio page (static)', () => {
 describe('reports pagination passthrough', () => {
   beforeEach(() => {
     jest.resetAllMocks()
+    ;(rateLimitMiddleware as jest.Mock).mockResolvedValue(null)
     ;(requireCreatorStudio as jest.Mock).mockResolvedValue({
       user: { id: 'u1', username: 'c1', email: 'c@x', role: 'creator', avatarUrl: null },
       error: null,
@@ -74,9 +80,7 @@ describe('reports pagination passthrough', () => {
     const res = await reportsGET({ url: 'http://x/api/creator/reports?page=2&limit=20' } as any)
     const body = await res.json()
     expect(res.status).toBe(200)
-    expect(db.report.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 20, take: 20 }),
-    )
+    expect(db.report.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 20, take: 20 }))
     expect(body.data.pagination).toMatchObject({ page: 2, total: 45, totalPages: 3 })
   })
 
