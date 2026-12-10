@@ -1,6 +1,13 @@
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
-import { fail, forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
+import {
+  fail,
+  forbidden,
+  internalError,
+  ok,
+  unauthorized,
+  validationFail,
+} from '@/lib/api-response'
 import { logAction, logUserAction } from '@/lib/audit'
 import { hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -11,7 +18,11 @@ import { hashSecurityKey, validateSecurityKey } from '@/lib/security-key'
 import { createAdminClient } from '@/lib/supabase/server'
 
 const CreateAdminSchema = z.object({
-  username: z.string().min(1).max(50).regex(/^[a-zA-Z0-9_-]+$/),
+  username: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-zA-Z0-9_-]+$/),
   email: z.string().email(),
   password: z.string().min(8),
   securityKey: z.string().min(1),

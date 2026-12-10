@@ -3,9 +3,9 @@ import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/li
 import { logUserAction } from '@/lib/audit'
 import { invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import { canAssignRole } from '@/lib/permissions'
 import { ROLE_ORDER } from '@/lib/roles'
-import { logger } from '@/lib/logger'
 
 interface Params {
   params: Promise<{ id: string }>

@@ -2,9 +2,9 @@ import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
 import { BUILTIN_QUOTAS, QUOTA_RANKS } from '@/lib/quota'
-import { reportError } from '@/lib/error-reporting'
 
 // GET /api/admin/quotas — rank policies with effective values (admin+ only)
 export async function GET() {
@@ -71,7 +71,12 @@ export async function PUT(req: NextRequest) {
 
     const policy = await db.quotaPolicy.upsert({
       where: { rank },
-      create: { rank, uploadsPerDay, maxFileBytes: BigInt(maxFileBytes), totalBytes: BigInt(totalBytes) },
+      create: {
+        rank,
+        uploadsPerDay,
+        maxFileBytes: BigInt(maxFileBytes),
+        totalBytes: BigInt(totalBytes),
+      },
       update: { uploadsPerDay, maxFileBytes: BigInt(maxFileBytes), totalBytes: BigInt(totalBytes) },
     })
     return ok({

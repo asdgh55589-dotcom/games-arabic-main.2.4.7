@@ -2,8 +2,8 @@ import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { logger } from '@/lib/logger'
 import { reportError } from '@/lib/error-reporting'
+import { logger } from '@/lib/logger'
 
 function toNumOrNull(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null
@@ -40,7 +40,10 @@ export async function GET() {
     })
   } catch (error) {
     reportError(error, { route: 'GET /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'GET /api/admin/quotas/overrides' }, 'Failed to load quota overrides')
+    logger.error(
+      { err: error, route: 'GET /api/admin/quotas/overrides' },
+      'Failed to load quota overrides',
+    )
     return internalError('فشل تحميل الاستثناءات')
   }
 }
@@ -72,7 +75,10 @@ export async function PUT(req: NextRequest) {
     if (uploadsPerDay !== null && (uploadsPerDay < 1 || uploadsPerDay > 100000)) {
       return validationFail('عدد الرفعات اليومي يجب أن يكون بين 1 و 100000')
     }
-    for (const [name, v] of [['maxFileBytes', maxFileBytes], ['totalBytes', totalBytes]] as const) {
+    for (const [name, v] of [
+      ['maxFileBytes', maxFileBytes],
+      ['totalBytes', totalBytes],
+    ] as const) {
       if (v !== null && (v < 1024 * 1024 || v > 1024 ** 4)) {
         return validationFail(`${name} يجب أن يكون بين 1MB و 1TB (بالبايت) أو فارغاً للوراثة`)
       }
@@ -104,7 +110,10 @@ export async function PUT(req: NextRequest) {
     })
   } catch (error) {
     reportError(error, { route: 'PUT /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'PUT /api/admin/quotas/overrides' }, 'Failed to save quota override')
+    logger.error(
+      { err: error, route: 'PUT /api/admin/quotas/overrides' },
+      'Failed to save quota override',
+    )
     return internalError('فشل حفظ الاستثناء')
   }
 }
@@ -126,7 +135,10 @@ export async function DELETE(req: NextRequest) {
     return ok({ removed: true })
   } catch (error) {
     reportError(error, { route: 'DELETE /api/admin/quotas/overrides' })
-    logger.error({ err: error, route: 'DELETE /api/admin/quotas/overrides' }, 'Failed to delete quota override')
+    logger.error(
+      { err: error, route: 'DELETE /api/admin/quotas/overrides' },
+      'Failed to delete quota override',
+    )
     return internalError('فشل حذف الاستثناء')
   }
 }
