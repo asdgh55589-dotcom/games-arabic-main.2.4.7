@@ -145,6 +145,16 @@ export async function calculateUserTier(userId: string): Promise<TierCalculation
   }
 
   const role = user.role as UserRole
+  if (role === 'member' || role === 'owner') {
+    return calculateTierFromStats({
+      role,
+      currentTier: user.tier,
+      publishedCount: 0,
+      averageRating: 0,
+      reviewsCount: 0,
+      monthsActive: 0,
+    })
+  }
   const publishedMods = (
     user as unknown as { mods: Array<{ rating: number; ratingCount: number }> }
   ).mods
