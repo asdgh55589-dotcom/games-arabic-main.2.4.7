@@ -105,7 +105,9 @@ describe('GET /api/cron/promote-tiers auth', () => {
 describe('GET /api/cron/promote-tiers promotion rules', () => {
   it('promotes a qualifying user, records history, and notifies', async () => {
     mockFindMany.mockResolvedValue([{ id: 'user-1', role: 'creator', tier: 1 }])
-    mockCalculate.mockResolvedValue(tierResult({ suggestedTier: 2, autoTier: 2, shouldUpgrade: true }))
+    mockCalculate.mockResolvedValue(
+      tierResult({ suggestedTier: 2, autoTier: 2, shouldUpgrade: true }),
+    )
     const res = await GET(makeReq(`Bearer ${DUMMY_SECRET}`))
     expect(res.status).toBe(200)
     await expect(res.json()).resolves.toEqual({ processed: 1, promoted: 1, notified: 1 })
@@ -134,17 +136,15 @@ describe('GET /api/cron/promote-tiers promotion rules', () => {
       { id: 'user-1', role: 'creator', tier: 1 },
       { id: 'user-2', role: 'creator', tier: 3 },
     ])
-    mockCalculate
-      .mockResolvedValueOnce(tierResult())
-      .mockResolvedValueOnce(
-        tierResult({
-          currentTier: 3,
-          suggestedTier: 3,
-          autoTier: 3,
-          pendingApprovalTier: 4,
-          requiresAdminApproval: true,
-        }),
-      )
+    mockCalculate.mockResolvedValueOnce(tierResult()).mockResolvedValueOnce(
+      tierResult({
+        currentTier: 3,
+        suggestedTier: 3,
+        autoTier: 3,
+        pendingApprovalTier: 4,
+        requiresAdminApproval: true,
+      }),
+    )
     const res = await GET(makeReq(`Bearer ${DUMMY_SECRET}`))
     await expect(res.json()).resolves.toEqual({ processed: 2, promoted: 0, notified: 0 })
     expect(mockTransaction).not.toHaveBeenCalled()
@@ -172,7 +172,9 @@ describe('GET /api/cron/promote-tiers promotion rules', () => {
 
   it('still counts a promotion when the notification insert fails', async () => {
     mockFindMany.mockResolvedValue([{ id: 'user-1', role: 'publisher', tier: 1 }])
-    mockCalculate.mockResolvedValue(tierResult({ suggestedTier: 2, autoTier: 2, shouldUpgrade: true }))
+    mockCalculate.mockResolvedValue(
+      tierResult({ suggestedTier: 2, autoTier: 2, shouldUpgrade: true }),
+    )
     mockNotifyCreate.mockRejectedValue(new Error('notify down'))
     const res = await GET(makeReq(`Bearer ${DUMMY_SECRET}`))
     await expect(res.json()).resolves.toEqual({ processed: 1, promoted: 1, notified: 0 })
@@ -202,8 +204,17 @@ describe('GET /api/cron/promote-tiers promotion rules', () => {
     })
     mockCalculate.mockImplementation(async () =>
       stored.tier < 2
-        ? tierResult({ currentTier: stored.tier, suggestedTier: 2, autoTier: 2, shouldUpgrade: true })
-        : tierResult({ currentTier: stored.tier, suggestedTier: stored.tier, autoTier: stored.tier }),
+        ? tierResult({
+            currentTier: stored.tier,
+            suggestedTier: 2,
+            autoTier: 2,
+            shouldUpgrade: true,
+          })
+        : tierResult({
+            currentTier: stored.tier,
+            suggestedTier: stored.tier,
+            autoTier: stored.tier,
+          }),
     )
 
     const first = await GET(makeReq(`Bearer ${DUMMY_SECRET}`))

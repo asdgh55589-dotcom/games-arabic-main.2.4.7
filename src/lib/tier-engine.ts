@@ -39,7 +39,6 @@ export interface TierCalculationResult {
   nextTierRequirements: TierRequirement | null
 }
 
-
 export function calculateTierFromStats(input: {
   role: UserRole
   currentTier: number
@@ -90,8 +89,7 @@ export function calculateTierFromStats(input: {
   const pendingCandidates = gatedQualifying.filter(
     (level) => level > Math.max(currentTier, autoTier) && level <= maxTier,
   )
-  const pendingApprovalTier =
-    pendingCandidates.length > 0 ? Math.min(...pendingCandidates) : null
+  const pendingApprovalTier = pendingCandidates.length > 0 ? Math.min(...pendingCandidates) : null
   const nextTier =
     requirements.find((r) => r.level === autoTier + 1) ||
     requirements.find((r) => r.level > currentTier) ||

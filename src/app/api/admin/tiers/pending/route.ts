@@ -2,10 +2,10 @@ import type { NextRequest } from 'next/server'
 import { forbidden, internalError, okPaginated, unauthorized } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import type { UserRole } from '@/lib/roles'
 import { calculateTierFromStats, computeTierAverageRating } from '@/lib/tier-engine'
 import { getTierLabel } from '@/lib/tiers'
-import { logger } from '@/lib/logger'
 
 // GET /api/admin/tiers/pending — users whose next tier needs admin approval.
 // Two queries total (users with published mods, workflow counts grouped);
