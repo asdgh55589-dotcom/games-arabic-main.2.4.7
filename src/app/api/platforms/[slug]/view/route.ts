@@ -4,6 +4,7 @@ import { getUserIdFromRequestCookies } from '@/lib/auth'
 import { getClientIP } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 interface RouteParams {
   params: Promise<{ slug: string }>
@@ -12,6 +13,16 @@ interface RouteParams {
 // POST /api/platforms/[slug]/view — تتبع مشاهدات صفحة المنصة
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 120,
+        window: 60,
+        keyPrefix: 'platforms:view',
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
     const { slug } = await params
     if (!slug || slug.length > 50) {
       return ok({ tracked: false })

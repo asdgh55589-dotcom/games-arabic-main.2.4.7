@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { fail, ok, rateLimited, validationFail } from '@/lib/api-response'
 import { setRoleCookie } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -12,15 +13,32 @@ import {
 } from '@/lib/mfa-defense'
 import { verifyMFAToken } from '@/lib/mfa-token'
 import { handlePrismaError } from '@/lib/prisma-errors'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 import { decryptTOTPSecret, verifyTOTP } from '@/lib/totp'
+
+const BodySchema = z.object({
+  mfaToken: z.string().min(1).max(4096),
+  code: z.string().min(1).max(32),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const { mfaToken, code } = await req.json()
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 10,
+        window: 60,
+        keyPrefix: 'auth:mfa-login',
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
 
-    if (!mfaToken || !code) {
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) {
       return validationFail({ message: 'بيانات غير مكتملة' })
     }
+    const { mfaToken, code } = parsed.data
 
     const tokenData = await verifyMFAToken(mfaToken)
     if (!tokenData) {

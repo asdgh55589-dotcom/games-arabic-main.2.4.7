@@ -3,6 +3,7 @@ import { internalError, notFound, ok } from '@/lib/api-response'
 import { isBot, recordNewsView } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -11,6 +12,16 @@ interface RouteParams {
 // POST /api/news/[id]/view — تسجيل مشاهدة خبر
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 120,
+        window: 60,
+        keyPrefix: 'news:view',
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
     const { id } = await params
 
     const news = await db.news.findUnique({ where: { id }, select: { id: true } })

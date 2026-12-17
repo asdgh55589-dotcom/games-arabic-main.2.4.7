@@ -4,10 +4,21 @@ import { getUserIdFromRequestCookies } from '@/lib/auth'
 import { getClientIP } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 // POST /api/utm/track — تتبع UTM parameters
 export async function POST(req: NextRequest) {
   try {
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 60,
+        window: 60,
+        keyPrefix: 'utm:track',
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
     const body = await req.json().catch(() => ({}))
     const source = typeof body.source === 'string' ? body.source.trim().slice(0, 100) : null
     const medium = typeof body.medium === 'string' ? body.medium.trim().slice(0, 100) : null

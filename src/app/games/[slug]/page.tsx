@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
-import { gameJsonLd } from '@/lib/seo/structured-data'
+import { gameJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 import { GameDetailPage } from '@/views/game-detail'
 
 export const revalidate = 300 // ISR: 5m — بيانات الألعاب نادرة التغير
@@ -106,7 +106,7 @@ export default async function GameDetailRoutePage({ params }: GamePageProps) {
       {game && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(gameJsonLd(game)) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(gameJsonLd(game)) }}
         />
       )}
       <GameDetailPage />

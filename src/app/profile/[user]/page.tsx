@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { profileJsonLd } from '@/lib/seo/structured-data'
+import { profileJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 import { ProfilePage } from '@/views/profile'
 
 export const dynamic = 'force-dynamic' // شخصي — يجب أن يكون مباشراً
@@ -70,7 +70,7 @@ export default async function ProfileRoutePage({ params }: ProfilePageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd(personData)) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(profileJsonLd(personData)) }}
       />
       <ProfilePage />
     </>
