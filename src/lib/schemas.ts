@@ -9,6 +9,7 @@
 
 import { z } from 'zod'
 import { isValidTimezone } from '@/domain/policies/quiet-hours'
+import { COMMENTS_CONFIG } from '@/lib/comments-config'
 import { isAllowedDownloadUrl } from '@/lib/constants'
 
 // ===== Common Schemas =====
@@ -455,6 +456,24 @@ export const UpdateCommentSchema = z.object({
     .trim()
     .min(1, 'النص لا يمكن أن يكون فارغاً')
     .max(2000, 'النص طويل جداً (الحد الأقصى 2000 حرف)'),
+})
+
+// ===== Rating Schemas =====
+
+export const CreateRatingSchema = z.object({
+  stars: z
+    .number()
+    .int('التقييم يجب أن يكون رقماً صحيحاً')
+    .min(1, 'التقييم يجب أن يكون بين 1 و 5')
+    .max(5, 'التقييم يجب أن يكون بين 1 و 5'),
+  review: z
+    .string()
+    .trim()
+    .max(
+      COMMENTS_CONFIG.maxLength,
+      `المراجعة طويلة جداً (الحد الأقصى ${COMMENTS_CONFIG.maxLength} حرف)`,
+    )
+    .optional(),
 })
 
 // ===== Bookmark Schema =====
