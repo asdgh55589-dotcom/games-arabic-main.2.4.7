@@ -92,6 +92,9 @@ function uploadReq(file: File | null, fields: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/creator/files', {
     method: 'POST',
     body: fd,
+    // Browsers always send Content-Length for FormData; the route now
+    // rejects missing/oversized lengths before parsing (S2 part 2e).
+    headers: { 'content-length': String((file?.size ?? 0) + 1024) },
   })
 }
 

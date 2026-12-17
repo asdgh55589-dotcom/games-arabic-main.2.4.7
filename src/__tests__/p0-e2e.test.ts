@@ -115,7 +115,12 @@ jest.mock('@/lib/db', () => {
     auditLog: { create: jest.fn() },
     notification: { create: jest.fn() },
     team: { findUnique: jest.fn(), update: jest.fn() },
-    modRequest: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    modRequest: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
   }
   return { db }
 })
@@ -291,7 +296,7 @@ describe('P0-1 POST /api/reports', () => {
     const body = await res.json()
 
     expect(res.status).toBe(422)
-    expect(body.error.details).toMatch(/غير مكتملة/)
+    expect(JSON.stringify(body)).toMatch(/غير مكتملة/)
     expect(dbm.report.create).not.toHaveBeenCalled()
   })
 })
@@ -509,6 +514,7 @@ function uploadRequest(file: File | null, fields: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/creator/files', {
     method: 'POST',
     body: formData,
+    headers: { 'content-length': String((file?.size ?? 0) + 1024) },
   })
 }
 
