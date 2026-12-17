@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { siteBase } from '@/lib/notifications/pipeline'
+import { safeTrackRedirectTarget } from '@/lib/notifications/track-redirect'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -38,10 +40,12 @@ export async function GET(req: NextRequest) {
   }
 
   if (event === 'click') {
-    const redirectTo = searchParams.get('url')
-    if (redirectTo) {
-      return NextResponse.redirect(redirectTo)
-    }
+    const target = safeTrackRedirectTarget(
+      searchParams.get('url'),
+      new URL(req.url).origin,
+      siteBase(),
+    )
+    return NextResponse.redirect(new URL(target, req.url))
   }
 
   return new NextResponse(null, { status: 200 })
