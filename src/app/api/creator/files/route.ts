@@ -4,21 +4,16 @@ import { parsePagination } from '@/lib/api-utils'
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { reportError } from '@/lib/error-reporting'
-import { fileCategoryWhere, type FileCategory } from '@/lib/file-types'
-import {
-  IA_COMING_SOON_MESSAGE,
-  iaStorageKey,
-  isIaConfigured,
-  isIaEnabled,
-} from '@/lib/ia'
+import { type FileCategory, fileCategoryWhere } from '@/lib/file-types'
+import { IA_COMING_SOON_MESSAGE, iaStorageKey, isIaConfigured, isIaEnabled } from '@/lib/ia'
 import { streamIaObject } from '@/lib/ia-stream'
 import { logger } from '@/lib/logger'
 import { checkUploadQuota, recordUploadUsage } from '@/lib/quota'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
 import {
   INVALID_UPLOAD_CONTENT_MESSAGE,
-  UPLOAD_HEAD_BYTES,
   scanUploadForViruses,
+  UPLOAD_HEAD_BYTES,
   validateUploadContent,
   validateUploadMeta,
 } from '@/lib/upload-validation'
@@ -72,10 +67,7 @@ export async function GET(req: NextRequest) {
       where.modId = modId
     }
     if (search) {
-      where.OR = [
-        { originalUrl: { contains: search } },
-        { storageKey: { contains: search } },
-      ]
+      where.OR = [{ originalUrl: { contains: search } }, { storageKey: { contains: search } }]
     }
 
     const [total, files] = await Promise.all([
@@ -104,12 +96,16 @@ export async function GET(req: NextRequest) {
       mod: f.modId ? (modById.get(f.modId) ?? null) : null,
     }))
 
-    return okPaginated(data, {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
-    }, { headers: { 'Cache-Control': 'private, max-age=30' } })
+    return okPaginated(
+      data,
+      {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+      { headers: { 'Cache-Control': 'private, max-age=30' } },
+    )
   } catch (err) {
     logger.error('[creator/files GET] failed:', err)
     reportError(err, { route: 'GET /api/creator/files' })
@@ -156,7 +152,11 @@ export async function POST(req: NextRequest) {
     }
 
     const contentLength = Number(req.headers.get('content-length'))
-    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+    if (
+      !Number.isFinite(contentLength) ||
+      contentLength <= 0 ||
+      contentLength > MAX_MULTIPART_BYTES
+    ) {
       return fail(
         'PAYLOAD_TOO_LARGE',
         'حجم الطلب كبير على هذا المسار — استخدم رفع الملفات الكبيرة (relay)',

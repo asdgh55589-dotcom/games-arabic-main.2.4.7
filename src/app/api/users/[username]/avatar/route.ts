@@ -15,6 +15,12 @@ import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { rateLimit } from '@/lib/rate-limit'
+import { contentLengthWithinLimit } from '@/lib/upload-limits'
+import {
+  UPLOAD_HEAD_BYTES,
+  validateUploadContent,
+  validateUploadMeta,
+} from '@/lib/upload-validation'
 
 type CloudinarySA1 = {
   uploadToCloudinary: (
@@ -28,22 +34,6 @@ type CloudinarySA1 = {
 
 const { uploadToCloudinary, deleteFromCloudinary, isCloudinaryEnabled, checkAvatarQuota } =
   cloudinaryLib as unknown as CloudinarySA1
-
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-const MAGIC_BYTES: Record<string, number[]> = {
-  'image/jpeg': [0xff, 0xd8, 0xff],
-  'image/png': [0x89, 0x50, 0x4e, 0x47],
-  'image/gif': [0x47, 0x49, 0x46],
-  'image/webp': [0x52, 0x49, 0x46, 0x46],
-}
-
-function checkMagicBytes(buffer: ArrayBuffer): string | null {
-  const bytes = new Uint8Array(buffer.slice(0, 16))
-  for (const [mime, signature] of Object.entries(MAGIC_BYTES)) {
-    if (signature.every((byte, i) => bytes[i] === byte)) return mime
-  }
-  return null
-}
 
 interface RouteParams {
   params: Promise<{ username: string }>
@@ -67,9 +57,17 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     // Rate limit على رفع الملفات
-    const rl = await rateLimit(req, { limit: 5, window: 300, keyPrefix: 'upload:avatar' })
+    const rl = await rateLimit(req, {
+      limit: 5,
+      window: 300,
+      keyPrefix: `upload:avatar:${neonUser.id}`,
+    })
     if (!rl.success) {
       return rateLimited()
+    }
+
+    if (!contentLengthWithinLimit(req, 5 * 1024 * 1024)) {
+      return fail('PAYLOAD_TOO_LARGE', 'حجم الطلب كبير جداً', 413)
     }
 
     const formData = await req.formData()
@@ -89,14 +87,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return validationFail({ file: 'حجم الصورة كبير جداً — الحد الأقصى 5MB' })
     }
 
-    // قراءة الملف لفحص magic bytes
-    const arrayBuffer = await file.arrayBuffer()
-
-    // فحص نوع الملف عبر magic bytes (أكثر موثوقية من file.type)
-    const detectedMime = checkMagicBytes(arrayBuffer)
-    if (!detectedMime || !ALLOWED_MIME_TYPES.includes(detectedMime)) {
+    // Shared magic-byte validation (upload-validation): declared type,
+    // extension and file signature must all agree on an image format.
+    const meta = validateUploadMeta(file.type, file.name)
+    if (!meta.ok || meta.rule.kind !== 'image') {
       return validationFail({ file: 'نوع الملف غير مسموح' })
     }
+    const head = Buffer.from(await file.slice(0, UPLOAD_HEAD_BYTES).arrayBuffer())
+    if (!validateUploadContent(head, meta.rule)) {
+      return validationFail({ file: 'نوع الملف غير مسموح' })
+    }
+
+    const arrayBuffer = await file.arrayBuffer()
 
     // حصة صور الحساب (creators: quota engine, others: 50MB lifetime)
     const quota = await checkAvatarQuota(neonUser.id, file.size)
