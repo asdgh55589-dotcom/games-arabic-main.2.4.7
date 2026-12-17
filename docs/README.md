@@ -16,6 +16,7 @@ record of a past action/report, not behavior. Code wins over everything.
 | backend/api-conventions.md | Response envelope (RFC 7807 problem details), zod validation, guards, rate limits, OpenAPI/Scalar |
 | backend/database.md | Prisma 6 + Neon URLs, singleton client, counter baselines + thumbsdown semantics, migrations |
 | backend/auth.md | Supabase OAuth + sessions, roles, Edge role cookie, MFA/TOTP, session ledger, API keys, Discord policy |
+| SECURITY.md | Security model, CSRF, rate limits, upload/SSRF rules, cron secrets, rotation checklist, incident steps |
 | backend/notifications.md | Clean-Architecture notification system: domain/application/infrastructure, channels, templates |
 | backend/cron-jobs.md | All `/api/cron/*` endpoints + `ScheduledJob` work + CRON_SECRET |
 | backend/uploads-media.md | Upload pipeline: FreeImage/Cloudinary/Internet Archive, quotas, image health |

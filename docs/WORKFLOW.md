@@ -38,3 +38,18 @@ after it has run at least once.
 Note: because docs-only pull requests skip this workflow, a required `ci`
 check would never report on such a pull request and could block it from
 merging. Account for that before making the check required.
+
+## Branch and PR workflow
+
+- One branch per task, created from a fresh `origin/main` (`git fetch`
+  first); working tree clean before starting.
+- Commit with specific paths; push the branch (never push `main`, never
+  force push); open a PR to `main` describing scope, verification, and
+  what could break.
+- Wait for `ci` on the PR. Docs-only PRs skip `ci` (paths-ignore); the
+  Vercel check may fail with an account-level error unrelated to the PR.
+- Low-risk changes may merge once checks pass when the task says so.
+  Risky or behavior-changing PRs are merged by the owner after review -
+  agents open them and stop. Never merge PR #78 without explicit owner
+  approval.
+- Security rules for all of the above: `docs/SECURITY.md`.
