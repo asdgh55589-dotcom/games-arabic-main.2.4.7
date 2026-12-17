@@ -1,0 +1,125 @@
+# Security
+
+Security model and rules for Games Arabic. Names only in this file - never
+paste secret values here or anywhere in the repo.
+
+## Auth model
+
+- Supabase Auth (Google OAuth) for identity; a signed role cookie carries
+  role + tokenVersion for server-side authorization. Details:
+  `docs/backend/auth.md`.
+- API routes use guards from `src/lib/auth.ts` (`requireAuth`,
+  `requireModerator`, `requireAdmin`, `requireCreatorStudio`, ...). Never
+  hand-roll role checks.
+- MFA/TOTP for staff accounts; per-account lockout plus route-level rate
+  limit on `auth/mfa/login`.
+- Machine-to-machine access uses hashed API keys (`src/lib/api-key-auth.ts`),
+  never user sessions.
+
+## CSRF
+
+- `src/lib/csrf.ts` `validateCsrf` checks Origin/Referer against
+  `ALLOWED_ORIGINS` / `NEXT_PUBLIC_SITE_URL` / `APP_URL`; enforced in
+  `src/proxy.ts` for unsafe methods. Keep new cookie-authenticated mutations
+  behind the same proxy path; do not add exemptions without owner approval.
+
+## Rate limits
+
+- `src/lib/rate-limit.ts` (Redis-backed, in-memory fallback, fail-open).
+- Client IP comes from `x-forwarded-for` / `x-real-ip`, trustworthy only
+  behind Vercel's proxy (see `docs/backend/auth.md`). If the app is ever
+  exposed directly, rework IP derivation before relying on these limits.
+- Auth, tracking/click/view, upload and admin-write routes carry limits;
+  new public or write endpoints should too.
+
+## Environment variables (names only)
+
+Full list with descriptions: `.env.example` and `docs/ENV-VARS.md`.
+Server-only secrets must never use the `NEXT_PUBLIC_` prefix. Never commit
+`.env*` files (except `.env.example` with placeholders), key files
+(`*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`), credential
+JSON, or `.npmrc` - `.gitignore`/`.dockerignore` enforce this.
+
+## Upload rules
+
+- Reject by Content-Length before parsing multipart (missing/oversized
+  length -> 413); caps: upload-image 60MB, avatar 5MB, banner 60MB,
+  creator/files multipart 10MB (large files use the streaming relay).
+- Declared MIME, filename extension and magic bytes must agree
+  (`src/lib/upload-validation.ts`); SVG is blocked for avatars/banners.
+- Per-user rate limits and quota checks on every upload route.
+- Never auto-create public storage buckets; never issue signed upload URLs
+  without an extension/MIME allowlist and role check.
+
+## Server-side fetching (SSRF)
+
+- User-supplied URLs fetched server-side go through `src/lib/ssrf-guard.ts`:
+  http/https only, no credentials, ports 80/443 only, DNS resolution with
+  private/loopback/link-local/metadata/reserved ranges blocked, redirects
+  re-validated per hop, timeout and response-size caps.
+
+## Cron secrets
+
+- `/api/cron/*` endpoints require the `CRON_SECRET` shared secret via
+  `src/lib/cron-auth.ts`. Keep it set in production; rotate it like any
+  other secret if exposure is suspected. Details: `docs/backend/cron-jobs.md`.
+
+## Rotation checklist - secrets committed in git history
+
+A real `.env` and seed-script password literals exist in git history
+(S1 audit). Deleting them from the tree did not remove the values. If any
+of these were ever live, rotate them in the provider dashboards (owner
+action; never paste values in chat, issues, or PRs):
+
+- [ ] `DATABASE_URL` / database password (Neon)
+- [ ] `JWT_SECRET` (rotating invalidates existing sessions)
+- [ ] `SUPABASE_SERVICE_ROLE_KEY`
+- [ ] `SUPABASE_DB_URL`
+- [ ] Seeded account passwords, if any environment was seeded with the old
+      seed scripts (literals remain in history)
+- [ ] Confirm Supabase RLS on all tables, storage bucket policies, and
+      GitHub branch protection on `main`
+
+History rewrite is a separate owner decision (force-push + re-clone),
+mainly relevant if the repo is or becomes public. Rotation comes first
+either way.
+
+## On an incident
+
+1. Contain: rotate/revoke the exposed secret or key first; disable the
+   affected route/feature if abuse is ongoing.
+2. Assess: check provider logs (Vercel, Supabase, Neon, Redis) and audit
+   logs for what was accessed; do not delete evidence.
+3. Eradicate: fix the root cause on a branch with tests; never hot-push
+   to `main`.
+4. Recover: redeploy via the normal PR flow, verify, then monitor.
+5. Record: write what happened, what rotated, and what changed - names and
+   dates only, no secret values.
+
+## Suggested OpenCode permissions (not applied)
+
+Suggestion only - `opencode.json` was deliberately not created or edited.
+The syntax below must be verified against the installed OpenCode version
+before use:
+
+```json
+{
+  "permission": {
+    "edit": "ask",
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "bun run typecheck": "allow",
+      "npx jest*": "allow",
+      "git push*": "ask",
+      "gh pr merge*": "ask",
+      "prisma migrate*": "deny",
+      "prisma db push*": "deny",
+      "prisma db reset*": "deny"
+    },
+    "webfetch": "ask"
+  }
+}
+```
