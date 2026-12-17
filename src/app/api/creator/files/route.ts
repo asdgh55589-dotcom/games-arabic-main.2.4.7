@@ -152,7 +152,11 @@ export async function POST(req: NextRequest) {
     }
 
     const contentLength = Number(req.headers.get('content-length'))
-    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+    if (
+      !Number.isFinite(contentLength) ||
+      contentLength <= 0 ||
+      contentLength > MAX_MULTIPART_BYTES
+    ) {
       return fail(
         'PAYLOAD_TOO_LARGE',
         'حجم الطلب كبير على هذا المسار — استخدم رفع الملفات الكبيرة (relay)',
