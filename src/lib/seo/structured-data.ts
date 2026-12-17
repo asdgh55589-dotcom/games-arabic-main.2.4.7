@@ -3,6 +3,21 @@
  * يُستخدم لتحسين ظهور الموقع في نتائج بحث Google
  */
 
+/**
+ * Serialize a JSON-LD object for inline use inside a <script> tag.
+ * Escapes characters that could break out of the script element or the
+ * surrounding HTML/JS string context: <, >, &, U+2028, U+2029.
+ * The result is still valid JSON (unicode escapes inside strings).
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 export function modJsonLd(mod: any) {
   return {
     '@context': 'https://schema.org',

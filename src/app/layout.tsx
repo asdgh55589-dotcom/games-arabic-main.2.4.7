@@ -3,18 +3,18 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Suspense } from 'react'
 import { cairo } from './fonts'
 import './globals.css'
-import { AppShell } from '@/components/layout/app-shell'
+import { PasswordSetupBanner } from '@/components/auth/password-setup-banner'
 import { ClarityScript } from '@/components/clarity-script'
 import { ConsentBanner } from '@/components/consent-banner'
+import { AppShell } from '@/components/layout/app-shell'
 import { PostHogProvider } from '@/components/posthog-provider'
 import { SeoUpdater } from '@/components/seo-updater'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toaster'
 import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import { AuthProvider } from '@/contexts/auth-context'
-import { PasswordSetupBanner } from '@/components/auth/password-setup-banner'
 import { SettingsProvider } from '@/contexts/settings-context'
-import { organizationJsonLd } from '@/lib/seo/structured-data'
+import { organizationJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -89,28 +89,28 @@ export default function RootLayout({
         <ClarityScript />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd()) }}
         />
         <PostHogProvider>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <AuthProvider>
-            <PasswordSetupBanner />
-            <SettingsProvider>
-              <SeoUpdater />
-              <WebVitalsReporter />
-              <Suspense fallback={null}>
-                <AppShell>{children}</AppShell>
-              </Suspense>
-              <Toaster />
-              <ConsentBanner />
-            </SettingsProvider>
-          </AuthProvider>
-        </ThemeProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <AuthProvider>
+              <PasswordSetupBanner />
+              <SettingsProvider>
+                <SeoUpdater />
+                <WebVitalsReporter />
+                <Suspense fallback={null}>
+                  <AppShell>{children}</AppShell>
+                </Suspense>
+                <Toaster />
+                <ConsentBanner />
+              </SettingsProvider>
+            </AuthProvider>
+          </ThemeProvider>
         </PostHogProvider>
       </body>
     </html>

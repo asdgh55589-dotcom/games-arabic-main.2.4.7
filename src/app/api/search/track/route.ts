@@ -4,10 +4,21 @@ import { getUserIdFromRequestCookies } from '@/lib/auth'
 import { getClientIP } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 // POST /api/search/track — تتبع استعلامات البحث
 export async function POST(req: NextRequest) {
   try {
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 60,
+        window: 60,
+        keyPrefix: 'search:track',
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
     const body = await req.json().catch(() => ({}))
     const query = typeof body.query === 'string' ? body.query.trim() : ''
     if (!query || query.length < 2) {

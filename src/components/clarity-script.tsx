@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { isValidClarityId } from '@/lib/analytics-ids'
 import { getConsent } from '@/lib/consent'
 
 // Clarity injects AFTER first paint (requestIdleCallback, 3s fallback) and
@@ -10,7 +11,7 @@ export function ClarityScript() {
 
   useEffect(() => {
     if (getConsent() !== 'granted') return
-    if (!process.env.NEXT_PUBLIC_CLARITY_ID) return
+    if (!isValidClarityId(process.env.NEXT_PUBLIC_CLARITY_ID)) return
     const schedule: (cb: () => void) => number =
       'requestIdleCallback' in window
         ? (cb) => window.requestIdleCallback(cb)
@@ -31,7 +32,7 @@ export function ClarityScript() {
 
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID
 
-  if (!clarityId || !inject) return null
+  if (!isValidClarityId(clarityId) || !inject) return null
 
   return (
     <script

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { cache } from 'react'
-import { breadcrumbJsonLd, modJsonLd } from '@/lib/seo/structured-data'
+import { breadcrumbJsonLd, modJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 import { ModDetailPage } from '@/views/mod-detail'
 
 export const revalidate = 300 // ISR: 5m — بيانات التعريب نادراً ما تتغير
@@ -101,14 +101,14 @@ export default async function ModRoutePage({ params }: ModPageProps) {
       {mod && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(modJsonLd(mod)) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(modJsonLd(mod)) }}
         />
       )}
       {mod && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
+            __html: serializeJsonLd(
               breadcrumbJsonLd([
                 { name: 'الرئيسية', url: 'https://games-arabic.com' },
                 ...(mod.game?.slug

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useSettings } from '@/contexts/settings-context'
+import { isValidGaMeasurementId } from '@/lib/analytics-ids'
 
 /**
  * Handles global dynamic meta that generateMetadata can't cover:
@@ -19,7 +20,9 @@ export function SeoUpdater() {
 
     if (settings.theme_color) setMeta('theme-color', settings.theme_color)
     if (settings.twitter) setMeta('twitter:site', settings.twitter, true)
-    if (settings.google_analytics_id) injectGA(settings.google_analytics_id)
+    if (isValidGaMeasurementId(settings.google_analytics_id)) {
+      injectGA(settings.google_analytics_id)
+    }
   }, [settings, loading])
 
   return null
@@ -41,9 +44,9 @@ function injectGA(id: string) {
   if (document.querySelector(`script[src*="googletagmanager"]`)) return
   const s1 = document.createElement('script')
   s1.async = true
-  s1.src = `https://www.googletagmanager.com/gtag/js?id=${id}`
+  s1.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`
   document.head.appendChild(s1)
   const s2 = document.createElement('script')
-  s2.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');`
+  s2.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(id)});`
   document.head.appendChild(s2)
 }

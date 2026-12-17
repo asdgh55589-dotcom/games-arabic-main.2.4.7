@@ -1,9 +1,10 @@
+import { timingSafeEqual } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { internalError, ok, rateLimited } from '@/lib/api-response'
 import { reportError } from '@/lib/error-reporting'
+import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rate-limit'
 import { redisGet, redisSet, redisSetNX } from '@/lib/redis'
-import { logger } from '@/lib/logger'
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,7 +20,11 @@ export async function POST(req: NextRequest) {
       })
       return internalError('خدمة Telegram غير مهيأة حالياً')
     }
-    if (!secretToken || secretToken !== expectedSecret) {
+    const secretMatches =
+      !!secretToken &&
+      secretToken.length === expectedSecret.length &&
+      timingSafeEqual(Buffer.from(secretToken), Buffer.from(expectedSecret))
+    if (!secretMatches) {
       logger.warn('[telegram webhook] Invalid secret token')
       return ok({ ok: true }) // Return 200 to prevent Telegram from retrying
     }

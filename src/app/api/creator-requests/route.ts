@@ -2,12 +2,24 @@ import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 import { resolveUserWithHeal } from '@/lib/resolve-with-heal'
 
 // POST /api/creator-requests — تقديم طلب انضمام لبرنامج منشئ المحتوى
 export async function POST(req: NextRequest) {
   try {
     const user = await resolveUserWithHeal()
+
+    try {
+      const limited = await rateLimitMiddleware(req, {
+        limit: 3,
+        window: 86400,
+        keyPrefix: `creator-requests:${user.id}`,
+      })
+      if (limited) return limited
+    } catch {
+      // rate limit fail-open
+    }
 
     // فقط الأعضاء العاديون يمكنهم التقديم
     if (user.role !== 'member') {

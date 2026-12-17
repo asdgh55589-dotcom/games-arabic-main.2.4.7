@@ -11,6 +11,10 @@ export function sanitizeUrl(url: string): string | null {
   const trimmed = url.trim()
   if (!trimmed) return null
 
+  // Reject protocol-relative and backslash-prefixed URLs (//host, /\host):
+  // browsers treat them as absolute URLs to another origin.
+  if (/^[/\\]{2}/.test(trimmed)) return null
+
   // Allow relative URLs (/, ./, ../, #, ?)
   if (/^[/?#]/.test(trimmed)) return trimmed
 

@@ -69,6 +69,16 @@ from this module - never hand-roll role literals.
 `src/lib/api-key-auth.ts` -> `authenticateApiKey()` against the `ApiKey` model (hashed).
 Use for non-user access (e.g. bot/automation routes); do not reuse user-session guards.
 
+## Rate-limit client IP (proxy trust)
+
+`src/lib/rate-limit.ts` derives the client IP from the `x-forwarded-for`
+header (first entry), falling back to `x-real-ip`. Those headers are only
+trustworthy because production runs behind Vercel's proxy, which sets/overwrites
+them; a client cannot spoof them through Vercel. If the app is ever exposed
+directly (no trusted proxy in front), these headers become attacker-controlled
+and IP-based rate limits / bans must be reworked to use the socket address.
+Logic intentionally unchanged (S2 Part 1e documents the assumption only).
+
 ## Deep-dive docs
 
 `docs/AUTH-SYSTEM.md` (rotation, tokenVersion details, IP bans),
