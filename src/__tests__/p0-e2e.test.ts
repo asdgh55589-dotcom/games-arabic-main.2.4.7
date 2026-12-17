@@ -297,6 +297,7 @@ describe('P0-1 POST /api/reports', () => {
 
     expect(res.status).toBe(422)
     expect(body.error.message).toMatch(/غير مكتملة/)
+    expect(JSON.stringify(body)).toMatch(/غير مكتملة/)
     expect(dbm.report.create).not.toHaveBeenCalled()
   })
 })
@@ -514,6 +515,7 @@ function uploadRequest(file: File | null, fields: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/creator/files', {
     method: 'POST',
     body: formData,
+    headers: { 'content-length': String((file?.size ?? 0) + 1024) },
   })
 }
 
