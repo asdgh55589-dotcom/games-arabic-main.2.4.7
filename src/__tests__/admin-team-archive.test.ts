@@ -7,7 +7,17 @@ jest.mock('@/lib/logger', () => ({
 }))
 
 const mockRequireModerator = jest.fn()
+class MockAuthError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'AuthError'
+    this.status = status
+  }
+}
 jest.mock('@/lib/auth', () => ({
+  AuthError: MockAuthError,
+  canDelete: jest.fn(() => true),
   requireModerator: (...a: Array<any>) => mockRequireModerator(...a),
 }))
 
@@ -104,6 +114,41 @@ describe('PATCH /api/admin/teams/[id]', () => {
 
     expect(res.status).toBe(400)
     expect(mockTeamFindUnique).not.toHaveBeenCalled()
+    expect(mockTeamUpdate).not.toHaveBeenCalled()
+  })
+
+  it('returns 401 (not 500) when unauthenticated and never writes', async () => {
+    mockRequireModerator.mockRejectedValue(new MockAuthError('Unauthorized', 401))
+
+    const res = await PATCH(patchReq({ archived: true }), ctx)
+
+    expect(res.status).toBe(401)
+    const body = await res.json()
+    expect(body.error.code).toBe('UNAUTHORIZED')
+    expect(mockTeamFindUnique).not.toHaveBeenCalled()
+    expect(mockTeamUpdate).not.toHaveBeenCalled()
+  })
+
+  it('returns 403 (not 500) when forbidden and never writes', async () => {
+    mockRequireModerator.mockRejectedValue(
+      new MockAuthError('Forbidden — moderator access required', 403),
+    )
+
+    const res = await PATCH(patchReq({ archived: true }), ctx)
+
+    expect(res.status).toBe(403)
+    const body = await res.json()
+    expect(body.error.code).toBe('FORBIDDEN')
+    expect(mockTeamFindUnique).not.toHaveBeenCalled()
+    expect(mockTeamUpdate).not.toHaveBeenCalled()
+  })
+
+  it('still returns 500 on a genuine server error', async () => {
+    mockTeamFindUnique.mockRejectedValue(new Error('db down'))
+
+    const res = await PATCH(patchReq({ archived: true }), ctx)
+
+    expect(res.status).toBe(500)
     expect(mockTeamUpdate).not.toHaveBeenCalled()
   })
 

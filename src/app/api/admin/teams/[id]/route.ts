@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server'
-import { fail, forbidden, internalError, notFound, ok } from '@/lib/api-response'
-import { canDelete, requireModerator } from '@/lib/auth'
+import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
+import { AuthError, canDelete, requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { slugify } from '@/lib/utils'
 import { logger } from '@/lib/logger'
+import { slugify } from '@/lib/utils'
 
 // GET /api/admin/teams/[id] — تفاصيل الفريق
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -65,6 +65,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     return ok(team)
   } catch (err) {
+    if (err instanceof AuthError) {
+      if (err.status === 401) return unauthorized('يجب تسجيل الدخول')
+      if (err.status === 403) return forbidden('ليس لديك صلاحية لتعديل الفريق')
+    }
     logger.error('[admin/teams/[id] PATCH] failed:', err)
     return internalError('Failed')
   }
