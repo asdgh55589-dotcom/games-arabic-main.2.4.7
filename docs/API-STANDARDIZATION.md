@@ -258,7 +258,6 @@ const sort = pickSort(searchParams.get('sort'), SORTS, 'downloads')
 | POST | `/api/mods/[slug]/comments` | Add comment (guest via `guestName` or auth) |
 | POST | `/api/teams/[slug]/follow` | Follow/unfollow team |
 | POST | `/api/reports` | Submit report (mod/comment/user) |
-| POST | `/api/storage/upload-url` | Get pre-signed upload URL |
 | GET | `/api/sections` | (also public, listed above) |
 
 ### Admin Endpoints (Moderator+ / Manager+ / Owner — 100+ handlers)

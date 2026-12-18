@@ -9,7 +9,6 @@ Three storage backends with a strict division of labor (verified in `src/lib/clo
 |---|---|---|
 | `upload-image` | FreeImage (mod images) / Cloudinary (avatars/banners) | Returns `{ url, originalUrl, wrappedUrl }`; `wrappedUrl` = image-worker URL (`IMG_WORKER_DOMAIN`) when configured |
 | `upload-file` | FAIL-CLOSED (planned IA) | Currently returns 503 `COMING_SOON` - even when `IA_ENABLED=true` the flow is kept unreachable until the R2-buffer design is implemented; today mod files are external direct links (`ModFileLink`) only. See `src/app/api/storage/upload-file/route.ts` header |
-| `upload-url` | metadata validation of external links | Used for external file links (`ModFileLink`) |
 | `delete-image` | provider delete | Cloudinary delete is idempotent (`deleteFromCloudinary`) |
 | `ia/**` | IA adapter (kept for the future) | `sign/relay/complete`: `sign` (query-presigned) is DEPRECATED and proven dead (403 InvalidAccessKeyId); `relay` (server-streamed SigV4 PUT) is the live candidate; see `src/app/api/storage/ia/README.md` |
 
