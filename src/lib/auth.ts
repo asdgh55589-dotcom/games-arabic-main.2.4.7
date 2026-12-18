@@ -23,6 +23,7 @@ import { jwtVerify, SignJWT } from 'jose'
 import type { NextRequest, NextResponse } from 'next/server'
 import { hasRoleAtLeast, isCreatorRole } from '@/lib/roles'
 import { ADMIN_PAGES_FLAT } from './admin-pages'
+
 // Re-export for use in other modules
 export { jwtVerify }
 
@@ -41,7 +42,9 @@ export const getJWTSecret = (): Uint8Array => {
     throw new Error('JWT_SECRET environment variable is required')
   }
   if (secret.length < 32) {
-    throw new Error('JWT_SECRET must be at least 32 characters (generate with: openssl rand -hex 32)')
+    throw new Error(
+      'JWT_SECRET must be at least 32 characters (generate with: openssl rand -hex 32)',
+    )
   }
   return new TextEncoder().encode(secret)
 }
@@ -99,9 +102,7 @@ export async function hashPassword(plain: string): Promise<string> {
 /**
  * قراءة الـ session الحالي — يتحقق من API Key أولاً، ثم Supabase Auth، ثم role cookie
  */
-export async function getSession(
-  opts?: { includeBanInfo?: boolean },
-): Promise<SessionUser | null> {
+export async function getSession(opts?: { includeBanInfo?: boolean }): Promise<SessionUser | null> {
   try {
     // 0. فحص API Key أولاً (Authorization: Bearer sk_live_...)
     try {
@@ -204,7 +205,10 @@ export async function getSession(
           return null
         }
       } catch (err) {
-        logger.warn({ err, context: 'auth-getSession-tokenVersion' }, 'tokenVersion verification failed')
+        logger.warn(
+          { err, context: 'auth-getSession-tokenVersion' },
+          'tokenVersion verification failed',
+        )
         return null
       }
 
@@ -586,7 +590,10 @@ export async function getUserIdFromRequestCookies(req: Request): Promise<string 
     const { payload } = await jwtVerify(match[1], JWT_SECRET)
     return typeof payload.userId === 'string' ? payload.userId : null
   } catch (err) {
-    logger.warn({ err, context: 'auth-getUserIdFromCookies' }, 'Failed to extract userId from cookies')
+    logger.warn(
+      { err, context: 'auth-getUserIdFromCookies' },
+      'Failed to extract userId from cookies',
+    )
     return null
   }
 }
