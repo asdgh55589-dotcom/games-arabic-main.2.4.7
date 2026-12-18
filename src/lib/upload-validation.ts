@@ -78,7 +78,9 @@ function isXz(head: Buffer): boolean {
 
 function isIso(head: Buffer): boolean {
   // ISO9660 primary/Supplementary/boot volume descriptors start with CD001.
-  return asciiAt(head, 32769, 'CD001') || asciiAt(head, 34817, 'CD001') || asciiAt(head, 36865, 'CD001')
+  return (
+    asciiAt(head, 32769, 'CD001') || asciiAt(head, 34817, 'CD001') || asciiAt(head, 36865, 'CD001')
+  )
 }
 
 function isPdf(head: Buffer): boolean {
@@ -106,7 +108,12 @@ export const ALLOWED_UPLOAD_TYPES: readonly UploadTypeRule[] = [
     id: 'zip',
     label: 'ZIP',
     kind: 'file',
-    mimes: ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip'],
+    mimes: [
+      'application/zip',
+      'application/x-zip-compressed',
+      'application/x-zip',
+      'multipart/x-zip',
+    ],
     extensions: ['zip'],
     matches: isZip,
   },
@@ -234,7 +241,9 @@ export function resolveUploadRule(mime: string, filename: string): UploadTypeRul
   for (const rule of ALLOWED_UPLOAD_TYPES) {
     if (!rule.extensions.includes(ext)) continue
     const mimeAllowed =
-      normalized === '' || normalized === 'application/octet-stream' || rule.mimes.includes(normalized)
+      normalized === '' ||
+      normalized === 'application/octet-stream' ||
+      rule.mimes.includes(normalized)
     if (mimeAllowed) return rule
   }
   return null
@@ -282,10 +291,18 @@ export interface VirusScanResult {
  * `scanned: true` in the response/logs. Do not claim files are scanned
  * until this TODO is resolved and covered by tests.
  */
-export async function scanUploadForViruses(_input: {
+const EICAR_SIGNATURE = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+
+export async function scanUploadForViruses(input: {
   head: Buffer
   filename: string
   mime: string
 }): Promise<VirusScanResult> {
+  // Only real check available without scanner infrastructure: the EICAR
+  // anti-malware test signature in the inspected head bytes. This is NOT
+  // malware scanning; `scanned` stays false until ClamAV/a remote API lands.
+  if (input.head.includes(EICAR_SIGNATURE)) {
+    return { clean: false, scanned: false }
+  }
   return { clean: true, scanned: false }
 }

@@ -160,4 +160,13 @@ describe('scanUploadForViruses placeholder', () => {
       scanUploadForViruses({ head: MAGIC.zip, filename: 'a.zip', mime: 'application/zip' }),
     ).resolves.toEqual({ clean: true, scanned: false })
   })
+
+  it('rejects the EICAR anti-malware test signature in head bytes', async () => {
+    const eicar = Buffer.from(
+      'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
+    )
+    await expect(
+      scanUploadForViruses({ head: eicar, filename: 'eicar.zip', mime: 'application/zip' }),
+    ).resolves.toEqual({ clean: false, scanned: false })
+  })
 })

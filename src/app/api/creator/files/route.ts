@@ -4,21 +4,16 @@ import { parsePagination } from '@/lib/api-utils'
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { reportError } from '@/lib/error-reporting'
-import { fileCategoryWhere, type FileCategory } from '@/lib/file-types'
-import {
-  IA_COMING_SOON_MESSAGE,
-  iaStorageKey,
-  isIaConfigured,
-  isIaEnabled,
-} from '@/lib/ia'
+import { type FileCategory, fileCategoryWhere } from '@/lib/file-types'
+import { IA_COMING_SOON_MESSAGE, iaStorageKey, isIaConfigured, isIaEnabled } from '@/lib/ia'
 import { streamIaObject } from '@/lib/ia-stream'
 import { logger } from '@/lib/logger'
 import { checkUploadQuota, recordUploadUsage } from '@/lib/quota'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
 import {
   INVALID_UPLOAD_CONTENT_MESSAGE,
-  UPLOAD_HEAD_BYTES,
   scanUploadForViruses,
+  UPLOAD_HEAD_BYTES,
   validateUploadContent,
   validateUploadMeta,
 } from '@/lib/upload-validation'
@@ -72,10 +67,7 @@ export async function GET(req: NextRequest) {
       where.modId = modId
     }
     if (search) {
-      where.OR = [
-        { originalUrl: { contains: search } },
-        { storageKey: { contains: search } },
-      ]
+      where.OR = [{ originalUrl: { contains: search } }, { storageKey: { contains: search } }]
     }
 
     const [total, files] = await Promise.all([
@@ -104,12 +96,16 @@ export async function GET(req: NextRequest) {
       mod: f.modId ? (modById.get(f.modId) ?? null) : null,
     }))
 
-    return okPaginated(data, {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
-    }, { headers: { 'Cache-Control': 'private, max-age=30' } })
+    return okPaginated(
+      data,
+      {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+      { headers: { 'Cache-Control': 'private, max-age=30' } },
+    )
   } catch (err) {
     logger.error('[creator/files GET] failed:', err)
     reportError(err, { route: 'GET /api/creator/files' })
@@ -187,8 +183,12 @@ export async function POST(req: NextRequest) {
       return badRequest(INVALID_UPLOAD_CONTENT_MESSAGE)
     }
 
-    // PLACEHOLDER — performs no scanning today; see upload-validation.ts TODO.
-    await scanUploadForViruses({ head, filename: file.name, mime: meta.mime })
+    // No full malware scan today (see upload-validation.ts TODO); the
+    // EICAR test signature is rejected when detected in the head bytes.
+    const scan = await scanUploadForViruses({ head, filename: file.name, mime: meta.mime })
+    if (!scan.clean) {
+      return badRequest('تم رفض الملف — تم اكتشاف توقيع اختبار مضاد للفيروسات (EICAR)')
+    }
 
     const rawModId = formData.get('modId')
     const modId = typeof rawModId === 'string' && rawModId.trim() ? rawModId.trim() : undefined

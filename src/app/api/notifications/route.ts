@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import {
   internalError,
   ok,
@@ -6,10 +7,10 @@ import {
   unauthorized,
   validationFail,
 } from '@/lib/api-response'
-import { logger } from '@/lib/logger'
 import { parsePagination } from '@/lib/api-utils'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import { NotificationType } from '@/lib/notifications/types'
 
 // GET /api/notifications — قائمة الإشعارات
@@ -108,22 +109,31 @@ export async function POST(req: NextRequest) {
       return unauthorized()
     }
 
-    const body = await req.json()
-    const { type, title, message, data } = body
-
-    if (!type || !title || !message) {
-      return validationFail({ missing: ['type', 'title', 'message'].filter((f) => !body[f]) })
+    const body = await req.json().catch(() => null)
+    const parsed = z
+      .object({
+        type: z.string().min(1),
+        title: z.string().trim().min(1).max(500),
+        message: z.string().trim().min(1).max(5000),
+        data: z.unknown().optional(),
+      })
+      .safeParse(body)
+    if (!parsed.success) {
+      const record = (body ?? {}) as Record<string, unknown>
+      const missing = ['type', 'title', 'message'].filter((f) => !record[f])
+      return validationFail(missing.length ? { missing } : { body: 'Invalid notification payload' })
     }
+    const { type, title, message, data } = parsed.data
 
     // التحقق من أن النوع مسموح به
-    if (!ALLOWED_NOTIFICATION_TYPES.has(type)) {
+    if (!ALLOWED_NOTIFICATION_TYPES.has(type as NotificationType)) {
       return validationFail({ type: 'Invalid notification type' })
     }
 
     const notification = await db.notification.create({
       data: {
         userId: user.id,
-        type,
+        type: type as NotificationType,
         title,
         message,
         data: data ?? undefined,
