@@ -1,5 +1,4 @@
 import type { NextRequest } from 'next/server'
-import { logger } from '@/lib/logger'
 import {
   conflict,
   forbidden,
@@ -11,6 +10,7 @@ import {
 } from '@/lib/api-response'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { sanitizeUrl } from '@/lib/sanitize'
 
@@ -172,7 +172,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         },
       ),
     )
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, '[profile GET] failed')
     return internalError('Failed')
   }
@@ -298,7 +298,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     })
 
     return ok({ profile: updatedUser })
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, '[profile PUT] failed')
     return internalError('Failed')
   }
