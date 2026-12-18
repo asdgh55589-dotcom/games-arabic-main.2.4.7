@@ -1,9 +1,4 @@
 {
   "buildCommand": "npx tsx scripts/vercel-build.ts",
-  "installCommand": "bun install --frozen-lockfile",
-  "git": {
-    "deploymentEnabled": {
-      "ui/redesign-preview": false
-    }
-  }
+  "installCommand": "bun install --frozen-lockfile"
 }
