@@ -37,7 +37,7 @@ Exact exported guards:
 | Concern | Where | Notes |
 |---|---|---|
 | Rate limiting | `src/lib/rate-limit.ts` (`rateLimit`, `rateLimitMiddleware`, `rateLimitHeaders`) | Redis-backed, in-memory fallback; identifier hashed |
-| CSRF | `src/lib/csrf.ts` (`validateCsrf`) | Origin checks vs `ALLOWED_ORIGINS`/`NEXT_PUBLIC_*` - enforced in `src/proxy.ts`; GET/HEAD/OPTIONS exempt |
+| CSRF | `src/lib/csrf.ts` (`validateCsrf`) | Origin/Referer checks vs Host + `ALLOWED_ORIGINS`/`NEXT_PUBLIC_*` - enforced in `src/proxy.ts` ONLY for unsafe `/api/creator/*`; other cookie mutations rely on `SameSite=Lax` only; any Bearer header passes unverified; GET/HEAD/OPTIONS exempt. See `docs/SECURITY.md` known gaps |
 | IP bans | `src/lib/ip-ban.ts` (server), `src/lib/ip-ban-cache.ts` (Edge, fail-open) | Only sensitive write paths are checked |
 | Idempotency | `src/lib/idempotency.ts` (`checkIdempotency`, `cacheIdempotentResponse`, `idempotentReplay`) | 24h TTL, Redis (`ga:` prefix) |
 | Versioning | `src/lib/api-versioning.ts` | `X-API-Version` header, `v1`/`v2`, `versionedResponse()` |

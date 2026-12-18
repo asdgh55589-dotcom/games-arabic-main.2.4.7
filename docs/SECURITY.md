@@ -18,10 +18,50 @@ paste secret values here or anywhere in the repo.
 
 ## CSRF
 
-- `src/lib/csrf.ts` `validateCsrf` checks Origin/Referer against
-  `ALLOWED_ORIGINS` / `NEXT_PUBLIC_SITE_URL` / `APP_URL`; enforced in
-  `src/proxy.ts` for unsafe methods. Keep new cookie-authenticated mutations
-  behind the same proxy path; do not add exemptions without owner approval.
+- `src/lib/csrf.ts` `validateCsrf` checks Origin/Referer against the Host
+  header (host only, scheme not compared) and `ALLOWED_ORIGINS` /
+  `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_SITE_URL` / `APP_URL`. Today it is
+  enforced in `src/proxy.ts` ONLY for unsafe methods on `/api/creator/*`
+  (S4 audit: 46 of 296 unsafe handlers). All other cookie-authenticated
+  mutations (admin, auth, profile, comments, notifications, storage, ...)
+  have no Origin check; their only CSRF defense is `SameSite=Lax` on the
+  role cookie.
+- Bearer presence is accepted by the CSRF check WITHOUT verification: any
+  `Authorization: Bearer ...` header passes `validateCsrf`, and `getSession`
+  falls through to cookie auth when the bearer is not a valid API key. The
+  exemption is therefore not bound to a verified credential.
+- Token-version (`tv`): a signed, unexpired role cookie with NO `tv` claim
+  is accepted everywhere, including the strict admin gates in the proxy and
+  both `getSession` paths, so session invalidation (logout elsewhere,
+  password change, ban, demotion) does not kill it. A stale `tv` IS rejected
+  on the main paths. Role cookies live 7 days, so any tv-less cookie expires
+  naturally within 7 days of minting.
+
+## Known gaps and rollout plan
+
+From the S4 read-only design audit. No phase may reject a request that the
+previous phase accepted until its own enforcement phase:
+
+- Phase 0 - docs truth (this section): correct overstated CSRF/tv claims.
+  Status: in progress.
+- Phase 1 - log-only measurement: proxy evaluates the proposed CSRF rule
+  for uncovered unsafe `/api/*` requests and logs `csrf_would_block`;
+  `tv_missing` events where a cookie is accepted without a `tv` claim;
+  `setRoleCookie` tokenVersion becomes a required parameter. No rejection
+  changes. Status: planned.
+- Phase 2 - CSRF enforcement for `/api/admin/*` unsafe methods, plus
+  `getSession` fail-closed when an Authorization header is present but
+  invalid. Owner manually tests a few admin actions. Status: not started.
+- Phase 3 - CSRF enforcement for the remaining cookie routes with an
+  explicit exemption list (telegram webhook/bridge, cron, internal proxy
+  self-POSTs); in-route check for the storage relay; convert the
+  badges/recalculate GET mutation to POST. Status: not started.
+- Phase 4 - tv enforcement: reject tv-missing cookies after the log-only
+  window shows `tv_missing` at zero for 7 days. Affected users see a
+  one-time forced re-login (live Supabase sessions heal silently).
+  Status: not started.
+- Phase 5 - cleanup: drop the Referer fallback if logs show zero use,
+  migrate cron GET jobs to POST, final docs wording. Status: not started.
 
 ## Rate limits
 
