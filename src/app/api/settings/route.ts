@@ -1,6 +1,7 @@
-import { setCacheControl, withETag } from '@/lib/api-cache'
 import type { NextRequest } from 'next/server'
+import { setCacheControl, withETag } from '@/lib/api-cache'
 import { db } from '@/lib/db'
+import { filterPublicSettings } from '@/lib/public-settings'
 
 const DEFAULTS: Record<string, string> = {
   site_name: 'GAMES ARABIC',
@@ -28,10 +29,7 @@ const DEFAULTS: Record<string, string> = {
 export async function GET(req: NextRequest) {
   try {
     const rows = await db.siteSetting.findMany()
-    const settings: Record<string, string> = { ...DEFAULTS }
-    for (const row of rows) {
-      settings[row.key] = row.value
-    }
+    const settings = filterPublicSettings(rows, DEFAULTS)
     // Phase 3: public site config (same for everyone) — short public cache + ETag.
     // (Deliberately NOT no-store: this is shared config, not user data.)
     const headers = new Headers()
