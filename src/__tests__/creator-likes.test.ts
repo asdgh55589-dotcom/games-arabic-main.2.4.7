@@ -33,7 +33,9 @@ beforeEach(() => {
   jest.resetAllMocks()
   ;(requireCreatorStudio as jest.Mock).mockResolvedValue({ user: CREATOR, error: null })
   ;(rateLimitMiddleware as any).mockResolvedValue(null)
-  ;(db.mod.findMany as jest.Mock).mockResolvedValue([{ id: 'm1', name: 'Mod One', slug: 'mod-one' }])
+  ;(db.mod.findMany as jest.Mock).mockResolvedValue([
+    { id: 'm1', name: 'Mod One', slug: 'mod-one' },
+  ])
   ;(db.endorsement.count as jest.Mock).mockResolvedValue(0)
   ;(db.commentLike.count as jest.Mock).mockResolvedValue(0)
   ;(db.modRating.count as jest.Mock).mockResolvedValue(0)
@@ -56,7 +58,7 @@ describe('guards + validation', () => {
 
   it('rejects bad range', async () => {
     const res = await likesGET(req('http://x/api/creator/likes?range=5'))
-    expect(res.status).toBe(400)
+    expect(res.status).toBe(422)
   })
 
   it('empty state shape when no engagement', async () => {
@@ -75,9 +77,7 @@ describe('grouping + privacy', () => {
       .mockResolvedValueOnce(5)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(9)
-    ;(db.endorsement.groupBy as jest.Mock).mockResolvedValue([
-      { modId: 'm1', _count: { _all: 5 } },
-    ])
+    ;(db.endorsement.groupBy as jest.Mock).mockResolvedValue([{ modId: 'm1', _count: { _all: 5 } }])
     ;(db.endorsement.findMany as jest.Mock).mockResolvedValue([
       {
         createdAt: new Date('2026-09-01'),
@@ -137,7 +137,13 @@ describe('UI wiring (static)', () => {
   })
 
   it('Arabic copy exists', () => {
-    for (const s of ['الإعجابات', 'التأييدات', 'إعجابات التعليقات', 'متوسط التقييم', 'الأعلى تفاعلاً']) {
+    for (const s of [
+      'الإعجابات',
+      'التأييدات',
+      'إعجابات التعليقات',
+      'متوسط التقييم',
+      'الأعلى تفاعلاً',
+    ]) {
       expect(ar).toContain(s)
     }
   })
