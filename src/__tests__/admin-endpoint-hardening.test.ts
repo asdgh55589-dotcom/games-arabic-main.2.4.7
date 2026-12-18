@@ -41,9 +41,11 @@ const mockAuditLogCreate = jest.fn()
 const mockTeamPointsFindMany = jest.fn()
 const mockPointsTxGroupBy = jest.fn()
 const mockTeamAchGroupBy = jest.fn()
+const mockSocialScheduleProjectFindMany = jest.fn()
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findMany: mockModFindMany, update: mockModUpdate },
+    socialScheduleProject: { findMany: mockSocialScheduleProjectFindMany },
     auditLog: { create: mockAuditLogCreate },
     teamPoints: { findMany: mockTeamPointsFindMany },
     pointsTransaction: { groupBy: mockPointsTxGroupBy },
@@ -97,6 +99,7 @@ beforeEach(() => {
   mockTeamAchGroupBy.mockResolvedValue([])
   mockTeamPointsFindMany.mockResolvedValue([])
   mockModFindMany.mockResolvedValue([])
+  mockSocialScheduleProjectFindMany.mockResolvedValue([])
 })
 
 describe('GET /api/admin/search', () => {
