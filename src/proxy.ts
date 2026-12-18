@@ -30,6 +30,7 @@ import { getOnboardingGate, ONBOARDING_PATH } from '@/lib/onboarding'
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit'
 import { withRedisCircuit } from '@/lib/redis-circuit-breaker'
 import { isStaff } from '@/lib/roles'
+import { csrfLogOnlyObservation, tvMissingObservation } from '@/lib/security-logonly'
 import { updateSession } from '@/lib/supabase/middleware'
 import { getTokenVersionCache } from '@/lib/token-version-cache'
 
@@ -98,6 +99,10 @@ export async function getRoleFromCookie(
     const userId = payload.userId as string
     const role = payload.role as string
     const tv = typeof payload.tv === 'number' ? payload.tv : undefined
+    if (tv === undefined) {
+      // S5 phase 1 log-only: cookie accepted without tv claim. No rejection.
+      tvMissingObservation('proxy.getRoleFromCookie', (e) => logger.warn(e, e.event))
+    }
     const mfaVerified = payload.mfa === true
     const onboarded = typeof payload.ob === 'boolean' ? (payload.ob as boolean) : undefined
     const pages = Array.isArray(payload.pages)
@@ -974,6 +979,28 @@ async function proxyInner(req: NextRequest) {
       return withRequestId(redirectRes, requestId)
     }
   }
+
+  // S5 phase 1 log-only CSRF measurement for routes validateCsrf does not
+  // cover. Observation only: result ignored, request passes through
+  // unchanged, fail-open inside the helper.
+  csrfLogOnlyObservation(
+    {
+      method: req.method,
+      pathname,
+      origin: req.headers.get('origin'),
+      referer: req.headers.get('referer'),
+      host: req.headers.get('host') || req.nextUrl.host,
+      protocol: req.nextUrl.protocol,
+      bearerPresent: /^Bearer\s+/i.test(req.headers.get('authorization') || ''),
+      allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
+        .split(',')
+        .map((o) => o.trim().replace(/\/$/, ''))
+        .filter(Boolean),
+      nodeEnv: process.env.NODE_ENV,
+      requestId,
+    },
+    (e) => logger.warn(e, e.event),
+  )
 
   supabaseResponse.headers.set('x-request-id', requestId)
   return addSecurityHeaders(supabaseResponse, req)

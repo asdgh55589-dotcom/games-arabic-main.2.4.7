@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger'
 import { needsSecuritySetup } from '@/lib/onboarding'
 import { redisDel, redisGet, redisSet } from '@/lib/redis'
 import { withRequestLogger } from '@/lib/request-logger'
+import { tvMissingObservation } from '@/lib/security-logonly'
 import { createClient } from '@/lib/supabase/server'
 
 const ROLE_COOKIE_NAME = 'ga_admin_role'
@@ -127,6 +128,20 @@ export const GET = withRequestLogger(async () => {
               { user: null, banned: true, banReason: ban.reason, banType: ban.type },
               NO_STORE,
             )
+          }
+          // S5 phase 1 log-only: Supabase session accepted while the role
+          // cookie carries no tv claim. Observation only, no rejection.
+          try {
+            const { cookies } = await import('next/headers')
+            const roleToken = (await cookies()).get(ROLE_COOKIE_NAME)?.value
+            if (roleToken) {
+              const { payload } = await jwtVerify(roleToken, getJWTSecret())
+              if (typeof payload.tv !== 'number') {
+                tvMissingObservation('auth-me.supabase', (e) => logger.warn(e, e.event))
+              }
+            }
+          } catch {
+            // best-effort measurement; invalid cookie handling unchanged
           }
           const { password: _pw, ...safeUser } = user
           const hasPassword = !!_pw
@@ -261,6 +276,10 @@ export const GET = withRequestLogger(async () => {
       return ok({ user: null }, NO_STORE)
     }
 
+    if (tokenVersion === undefined) {
+      // S5 phase 1 log-only: accepted without tv claim. No rejection.
+      tvMissingObservation('auth-me.role-cookie', (e) => logger.warn(e, e.event))
+    }
     // فحص tokenVersion — لو غير متطابق → الجلسة ملغاة
     if (tokenVersion !== undefined && tokenVersion !== user.tokenVersion) {
       logger.warn('[auth/me] tokenVersion mismatch — clearing cookie', {
