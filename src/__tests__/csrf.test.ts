@@ -1,8 +1,12 @@
-import { validateCsrf, isTokenAuth } from '@/lib/csrf'
+import { isTokenAuth, validateCsrf } from '@/lib/csrf'
 
 const { NextRequest } = jest.requireActual('next/server') as typeof import('next/server')
 
-function req(method: string, headers: Record<string, string> = {}, url = 'http://localhost:3000/api/creator/mods') {
+function req(
+  method: string,
+  headers: Record<string, string> = {},
+  url = 'http://localhost:3000/api/creator/mods',
+) {
   return new NextRequest(url, { method, headers })
 }
 
@@ -15,7 +19,9 @@ describe('validateCsrf', () => {
     delete process.env.NEXT_PUBLIC_SITE_URL
     delete process.env.APP_URL
   })
-  afterAll(() => { process.env = OLD_ENV })
+  afterAll(() => {
+    process.env = OLD_ENV
+  })
 
   it('allows safe methods', () => {
     for (const m of ['GET', 'HEAD', 'OPTIONS']) {
@@ -24,7 +30,7 @@ describe('validateCsrf', () => {
   })
 
   it('allows bearer token auth requests', () => {
-    const r = req('POST', { authorization: 'Bearer sk_live_abc', host: 'localhost:3000' })
+    const r = req('POST', { authorization: 'Bearer test-token', host: 'localhost:3000' })
     expect(validateCsrf(r).valid).toBe(true)
   })
 
