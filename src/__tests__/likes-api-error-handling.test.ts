@@ -20,9 +20,13 @@ jest.mock('@/lib/auth', () => ({
 jest.mock('@/lib/rate-limit', () => ({
   rateLimitMiddleware: jest.fn().mockResolvedValue(null),
 }))
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn() },
+}))
 
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 
 const CREATOR = { id: 'u1', username: 'c1', email: 'c@x', role: 'creator', avatarUrl: null }
 const req = (url: string) => ({ url }) as any
@@ -30,7 +34,9 @@ const req = (url: string) => ({ url }) as any
 beforeEach(() => {
   jest.resetAllMocks()
   ;(requireCreatorStudio as jest.Mock).mockResolvedValue({ user: CREATOR, error: null })
-  ;(db.mod.findMany as jest.Mock).mockResolvedValue([{ id: 'm1', name: 'Mod One', slug: 'mod-one' }])
+  ;(db.mod.findMany as jest.Mock).mockResolvedValue([
+    { id: 'm1', name: 'Mod One', slug: 'mod-one' },
+  ])
   ;(db.endorsement.count as jest.Mock).mockResolvedValue(0)
   ;(db.commentLike.count as jest.Mock).mockResolvedValue(0)
   ;(db.modRating.count as jest.Mock).mockResolvedValue(0)
@@ -56,14 +62,17 @@ describe('likes api error handling', () => {
     expect(content).toMatch(/internalError/)
   })
 
-  it('logs failures with console.error including context', async () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {})
+  it('logs failures with logger.error including context', async () => {
     ;(db.endorsement.count as jest.Mock).mockRejectedValue(new Error('boom'))
-    await likesGET(req('http://x/api/creator/likes'))
-    expect(spy).toHaveBeenCalled()
-    const logged = JSON.stringify(spy.mock.calls)
-    expect(logged).toMatch(/context|creator\/likes/i)
-    spy.mockRestore()
+    const res = await likesGET(req('http://x/api/creator/likes'))
+    expect(res.status).toBe(500)
+    expect(logger.error).toHaveBeenCalledWith(
+      '[creator/likes GET] failed',
+      expect.objectContaining({
+        context: 'creator/likes',
+        error: expect.any(Error),
+      }),
+    )
   })
 
   it('returns 401 when unauthenticated', async () => {
@@ -81,9 +90,12 @@ describe('likes api error handling', () => {
     expect(res.status).toBe(403)
   })
 
-  it('returns 400 for an invalid range', async () => {
+  it('returns 422 for an invalid range', async () => {
     const res = await likesGET(req('http://x/api/creator/likes?range=5'))
-    expect(res.status).toBe(400)
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.error.code).toBe('VALIDATION_ERROR')
+    expect(body.problem.status).toBe(422)
   })
 
   it('returns 500 on unexpected error without leaking stack traces', async () => {

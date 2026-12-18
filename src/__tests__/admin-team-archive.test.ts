@@ -46,8 +46,8 @@ jest.mock('@/lib/rate-limit', () => ({
 }))
 
 import { PATCH } from '@/app/api/admin/teams/[id]/route'
-import { GET as TEAMS_LIST } from '@/app/api/teams/route'
 import { GET as TEAM_DETAIL } from '@/app/api/teams/[slug]/route'
+import { GET as TEAMS_LIST } from '@/app/api/teams/route'
 
 const ctx = { params: Promise.resolve({ id: 't1' }) }
 
@@ -129,7 +129,7 @@ describe('public surfaces hide archived teams', () => {
     )
   })
 
-  it('GET /api/teams/[slug] uses findFirst with slug + archivedAt:null and 404s', async () => {
+  it('GET /api/teams/[slug] uses findFirst with slug/name fallback + archivedAt:null and 404s', async () => {
     mockTeamFindFirst.mockResolvedValue(null)
 
     const res = await TEAM_DETAIL(new NextRequest('http://x/api/teams/hidden'), {
@@ -138,7 +138,9 @@ describe('public surfaces hide archived teams', () => {
 
     expect(res.status).toBe(404)
     expect(mockTeamFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { slug: 'hidden', archivedAt: null } }),
+      expect.objectContaining({
+        where: { OR: [{ slug: 'hidden' }, { name: 'hidden' }], archivedAt: null },
+      }),
     )
   })
 
@@ -182,8 +184,6 @@ describe('TeamActions archive wiring', () => {
     expect(archive).toMatch(/throw new Error/)
     expect(archive).toMatch(/لن يظهر للعامة/)
     expect(archive).toMatch(/onActionComplete\(\)/)
-    expect(archive.indexOf('if (!res.ok) throw')).toBeLessThan(
-      archive.indexOf('لن يظهر للعامة'),
-    )
+    expect(archive.indexOf('if (!res.ok) throw')).toBeLessThan(archive.indexOf('لن يظهر للعامة'))
   })
 })

@@ -115,7 +115,12 @@ jest.mock('@/lib/db', () => {
     auditLog: { create: jest.fn() },
     notification: { create: jest.fn() },
     team: { findUnique: jest.fn(), update: jest.fn() },
-    modRequest: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    modRequest: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
   }
   return { db }
 })
@@ -291,7 +296,7 @@ describe('P0-1 POST /api/reports', () => {
     const body = await res.json()
 
     expect(res.status).toBe(422)
-    expect(body.error.details).toMatch(/غير مكتملة/)
+    expect(body.error.message).toMatch(/غير مكتملة/)
     expect(dbm.report.create).not.toHaveBeenCalled()
   })
 })

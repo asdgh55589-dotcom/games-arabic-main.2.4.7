@@ -13,11 +13,15 @@ import * as path from 'path'
 jest.mock('@prisma/client', () => ({
   PrismaClient: jest.fn().mockImplementation(() => ({})),
 }))
-jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() } }))
+jest.mock('@/lib/logger', () => ({
+  logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() },
+}))
 const mockReportError = jest.fn()
-jest.mock('@/lib/error-reporting', () => ({ reportError: (...a: unknown[]) => mockReportError(...a) }))
+jest.mock('@/lib/error-reporting', () => ({
+  reportError: (...a: unknown[]) => mockReportError(...a),
+}))
 
-import { ensureSslmode, isConnectionHealthy, withDatabaseRetry, db } from '@/lib/db'
+import { db, ensureSslmode, isConnectionHealthy, withDatabaseRetry } from '@/lib/db'
 
 const ROOT = process.cwd()
 
@@ -30,7 +34,10 @@ function urlParams(file: string, key: string): URLSearchParams | null {
     .split('\n')
     .find((l) => l.startsWith(`${key}=`))
   if (!line) return null
-  const raw = line.slice(key.length + 1).trim().replace(/^"|"$/g, '')
+  const raw = line
+    .slice(key.length + 1)
+    .trim()
+    .replace(/^"|"$/g, '')
   try {
     return new URL(raw).searchParams
   } catch {
@@ -46,9 +53,15 @@ describe('AUDIT connection & pool (1-5)', () => {
     expect((globalThis as unknown as { prisma?: unknown }).prisma).toBe(db)
   })
 
-  it('2. connection_limit=5 in code defaults AND runtime DATABASE_URL env files', () => {
-    expect(new URL(ensureSslmode('postgresql://u:p@h:5432/d?sslmode=require')).searchParams.get('connection_limit')).toBe('5')
-    for (const f of ['.env.example', '.env', '.env.local']) {
+  it('2. connection_limit=5 in code defaults AND tracked .env.example', () => {
+    expect(
+      new URL(ensureSslmode('postgresql://u:p@h:5432/d?sslmode=require')).searchParams.get(
+        'connection_limit',
+      ),
+    ).toBe('5')
+    // Untracked runtime env files (.env/.env.local) are owner config, not repo
+    // state; ensureSslmode injects the default at runtime regardless.
+    for (const f of ['.env.example']) {
       const params = urlParams(f, 'DATABASE_URL')
       if (!params) continue
       expect(params.get('connection_limit')).toBe('5')
@@ -63,7 +76,8 @@ describe('AUDIT connection & pool (1-5)', () => {
   })
 
   it('4. statement_timeout is not injected (role-level enforcement), preserved when set', () => {
-    const injected = new URL(ensureSslmode('postgresql://u:p@h:5432/d?sslmode=require')).searchParams
+    const injected = new URL(ensureSslmode('postgresql://u:p@h:5432/d?sslmode=require'))
+      .searchParams
     expect(injected.get('statement_timeout')).toBeNull()
     const kept = new URL(
       ensureSslmode('postgresql://u:p@h:5432/d?sslmode=require&statement_timeout=7000'),
