@@ -62,7 +62,11 @@ from this module - never hand-roll role literals.
   fail-open elsewhere. Bans are written server-side via `src/lib/ip-ban.ts`.
 - `src/lib/login-defense.ts`, `mfa-defense.ts` - brute-force defenses (Redis-backed).
 - `src/lib/csrf.ts` `validateCsrf` - origin checks (`ALLOWED_ORIGINS`,
-  `NEXT_PUBLIC_SITE_URL`/`APP_URL`); enforced in the proxy for unsafe methods.
+  `NEXT_PUBLIC_SITE_URL`/`APP_URL`); enforced in the proxy ONLY for unsafe
+  methods on `/api/creator/*`. Other cookie-authenticated mutations rely on
+  `SameSite=Lax` alone, and any Bearer header passes the CSRF check without
+  verification. A role cookie with no `tv` claim is accepted everywhere
+  (stale `tv` is rejected); see `docs/SECURITY.md` known gaps and rollout.
 
 ## API keys (machine-to-machine)
 
