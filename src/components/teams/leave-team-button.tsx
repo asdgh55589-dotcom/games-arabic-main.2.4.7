@@ -3,8 +3,8 @@
 import { Loader2, LogOut } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/hooks/use-toast'
 
 interface LeaveTeamButtonProps {
   teamId: string
@@ -24,7 +24,10 @@ export function LeaveTeamButton({
 
   const handleLeave = async () => {
     if (isOwner) {
-      toast.error('لا يمكنك مغادرة الفريق لأنك المالك. قم بنقل الملكية أولاً.')
+      toast({
+        title: 'لا يمكنك مغادرة الفريق لأنك المالك. قم بنقل الملكية أولاً.',
+        variant: 'destructive',
+      })
       return
     }
 
@@ -50,11 +53,11 @@ export function LeaveTeamButton({
         throw new Error(typeof msg === 'string' ? msg : 'فشل مغادرة الفريق')
       }
 
-      toast.success('تم مغادرة الفريق بنجاح')
+      toast({ title: 'تم مغادرة الفريق بنجاح' })
       router.refresh()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'فشل مغادرة الفريق'
-      toast.error(message)
+      toast({ title: message, variant: 'destructive' })
     } finally {
       setIsLoading(false)
     }

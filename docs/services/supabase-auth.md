@@ -17,7 +17,7 @@ Neon (`User` + `OAuthAccount`) at the callback; app data is NOT in Supabase.
   weaken the test on their own unless the owner asks.
 
 Older docs (`README.md`, `docs/AUTH_SETUP.md`, `docs/AUTHENTICATION.md`, root
-`ARCHITECTURE.md`) mentioning Discord OAuth are stale - bannered legacy, do not use them.
+`docs/legacy/ARCHITECTURE.md`) mentioning Discord OAuth are stale - bannered legacy, do not use them.
 
 **Supabase Storage is NOT used** by app code (no `storage.from()` usage in src - verified via
 grep; storage hosts only linger in next.config.ts `remotePatterns`).

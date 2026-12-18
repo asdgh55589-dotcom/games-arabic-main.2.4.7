@@ -116,9 +116,9 @@ NOT an instruction file.
 |---|---|
 | README.md | Stale details (147 handlers/53 models etc.; claims React Query/Zustand) |
 | AGENT.md | Pointer file - canonical instructions live in AGENTS.md |
-| ARCHITECTURE.md | Claims Discord OAuth + Telegram OAuth (removed/changed) |
-| TECHNICAL.md | Older snapshot of the stack (Discord, counts) |
-| ROLLBACK.md | Stale claim: migrations run inside `bun run build` (they do not) |
+| legacy/ARCHITECTURE.md | Claims Discord OAuth + Telegram OAuth (removed/changed) |
+| legacy/TECHNICAL.md | Older snapshot of the stack (Discord, counts) |
+| legacy/ROLLBACK.md | Stale claim: migrations run inside `bun run build` (they do not) |
 
 ### docs/ legacy files (bannered)
 
@@ -147,7 +147,7 @@ NOT an instruction file.
 | prod-migration-sync.md | One-time production baseline squash (self-marked historical) |
 | phase4-creator-program-staging.md | Phase 4 staging checklist snapshot (docs only, was never executed) |
 | creator-dashboard-audit.md | Creator dashboard audit report (2026-09-16) |
-| FINAL-REPORT.md (root) | Completion report of the media Phase 2 consolidation |
+| legacy/FINAL-REPORT.md | Completion report of the media Phase 2 consolidation |
 | admin-bug-pr.md (root) | Research log: admin dashboard/creator panel bug exploration (branch feature/research-admin-dashboard) |
 | creator-bug-findings.md (root) | Findings log of the same research task (Arabic) |
 

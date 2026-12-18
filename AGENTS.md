@@ -98,7 +98,7 @@ Owner decision (2026-11, final):
 
 ## Legacy docs - precedence rule
 
-Legacy files exist (`AGENT.md`, `README.md`, `ARCHITECTURE.md`, `TECHNICAL.md`, and any `docs/*.md` carrying the banner "> LEGACY / MAY BE OUTDATED ..."). They are NOT instructions:
+Legacy files exist (`AGENT.md`, `README.md`, `docs/legacy/ARCHITECTURE.md`, `docs/legacy/TECHNICAL.md`, and any `docs/*.md` carrying the banner "> LEGACY / MAY BE OUTDATED ..."). They are NOT instructions:
 
 - **`AGENT.md` (singular) is a legacy pointer file - it is NOT the agent instruction file. The only instruction file is this `AGENTS.md`.**
 - If a legacy doc conflicts with `docs/` or with the code, **the code wins, then `docs/`** - never the legacy file. Update `docs/` (and ask the owner about deleting the legacy file), do not argue from it.
