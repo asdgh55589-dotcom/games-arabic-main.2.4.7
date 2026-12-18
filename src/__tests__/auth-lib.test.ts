@@ -6,13 +6,24 @@ jest.mock('jose', () => {
   return {
     SignJWT: class {
       private _payload: Record<string, unknown> = {}
-      setProtectedHeader() { return this }
-      setIssuedAt() { return this }
-      setExpirationTime() { return this }
+      setProtectedHeader() {
+        return this
+      }
+      setIssuedAt() {
+        return this
+      }
+      setExpirationTime() {
+        return this
+      }
       sign(secret: Uint8Array) {
-        const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
+        const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString(
+          'base64url',
+        )
         const payload = Buffer.from(JSON.stringify(this._payload)).toString('base64url')
-        const sig = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url')
+        const sig = crypto
+          .createHmac('sha256', secret)
+          .update(`${header}.${payload}`)
+          .digest('base64url')
         return Promise.resolve(`${header}.${payload}.${sig}`)
       }
       constructor(payload: Record<string, unknown>) {
@@ -23,7 +34,10 @@ jest.mock('jose', () => {
       const parts = token.split('.')
       if (parts.length !== 3) throw new Error('Invalid token')
       const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString())
-      const expectedSig = crypto.createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest('base64url')
+      const expectedSig = crypto
+        .createHmac('sha256', secret)
+        .update(`${parts[0]}.${parts[1]}`)
+        .digest('base64url')
       if (parts[2] !== expectedSig) throw new Error('Invalid signature')
       return { payload }
     },
@@ -51,12 +65,7 @@ jest.mock('@/lib/logger', () => ({
   },
 }))
 
-jest.mock('@/lib/roles', () => ({
-  hasRoleAtLeast: jest.fn((role: string, min: string) => {
-    const order = ['member', 'creator', 'publisher', 'moderator', 'admin', 'manager', 'owner']
-    return order.indexOf(role) >= order.indexOf(min)
-  }),
-}))
+jest.mock('@/lib/roles', () => jest.requireActual('@/lib/roles'))
 
 const mockFindFirst = jest.fn()
 const mockFindUnique = jest.fn()
@@ -75,43 +84,45 @@ jest.mock('@/lib/api-key-auth', () => ({
   authenticateApiKey: jest.fn(),
 }))
 
+import { jwtVerify, SignJWT } from 'jose'
 import { cookies, headers } from 'next/headers'
+import { authenticateApiKey } from '@/lib/api-key-auth'
 import {
+  AuthError,
+  canDelete,
+  canEditMod,
+  clearRoleCookie,
+  createSupabaseAuthUser,
+  getBanInfo,
+  getBanStatus,
+  getClientIp,
+  getJWTSecret,
+  getOptionalSession,
   getSession,
-  requireAuth,
+  getUserIdFromRequestCookies,
+  hashPassword,
+  invalidateUserSessions,
   requireAdmin,
-  requireOwner,
-  requireModerator,
+  requireAuth,
   requireCreator,
   requireCreatorStudio,
   requireManager,
+  requireModerator,
   requireOnboarded,
-  canEditMod,
-  canDelete,
-  getBanStatus,
-  getClientIp,
-  getUserIdFromRequestCookies,
-  setRoleCookie,
-  clearRoleCookie,
-  hashPassword,
-  getJWTSecret,
-  invalidateUserSessions,
-  getOptionalSession,
-  getBanInfo,
-  createSupabaseAuthUser,
-  AuthError,
+  requireOwner,
   type SessionUser,
+  setRoleCookie,
 } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { authenticateApiKey } from '@/lib/api-key-auth'
 import { setTokenVersionCache } from '@/lib/token-version-cache'
-import { SignJWT, jwtVerify } from 'jose'
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>
 const mockCookies = cookies as jest.MockedFunction<typeof cookies>
 const mockHeaders = headers as jest.MockedFunction<typeof headers>
 const mockAuthenticateApiKey = authenticateApiKey as jest.MockedFunction<typeof authenticateApiKey>
-const mockSetTokenVersionCache = setTokenVersionCache as jest.MockedFunction<typeof setTokenVersionCache>
+const mockSetTokenVersionCache = setTokenVersionCache as jest.MockedFunction<
+  typeof setTokenVersionCache
+>
 
 function mockSupabaseUser(user: { id: string; email?: string } | null) {
   mockCreateClient.mockResolvedValue({
@@ -552,7 +563,14 @@ describe('requireOnboarded', () => {
 })
 
 describe('canEditMod', () => {
-  const baseUser = { id: 'user-1', username: 'test', email: 't@t.com', role: 'creator' as const, avatarUrl: null, onboardingCompleted: true }
+  const baseUser = {
+    id: 'user-1',
+    username: 'test',
+    email: 't@t.com',
+    role: 'creator' as const,
+    avatarUrl: null,
+    onboardingCompleted: true,
+  }
 
   it('admin يقدر يعدّل أي تعريب', () => {
     expect(canEditMod({ ...baseUser, role: 'admin' }, { authorId: 'other' })).toBe(true)
@@ -583,7 +601,14 @@ describe('canEditMod', () => {
 })
 
 describe('canDelete', () => {
-  const baseUser = { id: 'user-1', username: 'test', email: 't@t.com', role: 'creator' as const, avatarUrl: null, onboardingCompleted: true }
+  const baseUser = {
+    id: 'user-1',
+    username: 'test',
+    email: 't@t.com',
+    role: 'creator' as const,
+    avatarUrl: null,
+    onboardingCompleted: true,
+  }
 
   it('admin يقدر يحذف', () => {
     expect(canDelete({ ...baseUser, role: 'admin' })).toBe(true)
@@ -624,7 +649,11 @@ describe('getBanStatus', () => {
 
   it('banned_temp مع تاريخ لم ينتهِ → محظور مؤقتاً', () => {
     const future = new Date('2099-01-01')
-    const result = getBanStatus({ banStatus: 'banned_temp', bannedUntil: future, banReason: 'مؤقت' })
+    const result = getBanStatus({
+      banStatus: 'banned_temp',
+      bannedUntil: future,
+      banReason: 'مؤقت',
+    })
     expect(result.banned).toBe(true)
     expect(result.type).toBe('temp')
     expect(result.expiresAt).toBe(future)
@@ -738,7 +767,10 @@ describe('setRoleCookie', () => {
     await setRoleCookie('user-1', 'admin', 3, true, false)
 
     const [, value] = setFn.mock.calls[0]
-    const { payload } = await jwtVerify(value as string, new TextEncoder().encode(process.env.JWT_SECRET!))
+    const { payload } = await jwtVerify(
+      value as string,
+      new TextEncoder().encode(process.env.JWT_SECRET!),
+    )
     expect(payload.userId).toBe('user-1')
     expect(payload.role).toBe('admin')
     expect(payload.tv).toBe(3)
@@ -966,6 +998,7 @@ describe('requireCreatorStudio', () => {
     const result = await requireCreatorStudio(mockReq())
     expect(result.user).toBeNull()
     expect(result.error).not.toBeNull()
+    expect(result.error!.status).toBe(403)
   })
 
   it('يُرجع error 401 للمستخدم غير المسجل', async () => {
@@ -975,6 +1008,7 @@ describe('requireCreatorStudio', () => {
     const result = await requireCreatorStudio(mockReq())
     expect(result.user).toBeNull()
     expect(result.error).not.toBeNull()
+    expect(result.error!.status).toBe(401)
   })
 })
 

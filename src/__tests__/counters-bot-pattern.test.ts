@@ -8,6 +8,10 @@
  * كما يثبت اختبار "NodeCraft" أن حماية الكلمة (word boundary) تعمل:
  * "node" داخل كلمة أخرى لا تُعتبر bot.
  */
+jest.mock('@/lib/auth', () => ({
+  getUserIdFromRequestCookies: jest.fn().mockResolvedValue(null),
+}))
+
 import { isBot } from '@/lib/counters'
 
 describe('isBot — مدفوفات الخادم (R1)', () => {
