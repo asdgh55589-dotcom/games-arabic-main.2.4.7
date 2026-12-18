@@ -95,7 +95,9 @@ describe('likes api error handling', () => {
     expect(res.status).toBe(422)
     const body = await res.json()
     expect(body.error.code).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toBe('النطاق يجب أن يكون 7 أو 30 أو 90')
     expect(body.problem.status).toBe(422)
+    expect(body.problem.detail).toBe('النطاق يجب أن يكون 7 أو 30 أو 90')
   })
 
   it('returns 500 on unexpected error without leaking stack traces', async () => {
