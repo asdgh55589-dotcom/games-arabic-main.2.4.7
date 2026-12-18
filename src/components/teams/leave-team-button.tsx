@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
+import { apiFetch } from '@/lib/api-client'
 
 interface LeaveTeamButtonProps {
   teamId: string
@@ -41,17 +42,7 @@ export function LeaveTeamButton({
 
     setIsLoading(true)
     try {
-      const res = await fetch(`/api/teams/${teamId}/leave`, {
-        method: 'POST',
-      })
-
-      const data = await res.json().catch(() => null)
-
-      if (!res.ok) {
-        const msg =
-          data?.error?.message || data?.error?.details || data?.error || 'فشل مغادرة الفريق'
-        throw new Error(typeof msg === 'string' ? msg : 'فشل مغادرة الفريق')
-      }
+      await apiFetch(`/api/teams/${teamId}/leave`, { method: 'POST' })
 
       toast({ title: 'تم مغادرة الفريق بنجاح' })
       router.refresh()
