@@ -23,6 +23,7 @@ import { jwtVerify, SignJWT } from 'jose'
 import type { NextRequest, NextResponse } from 'next/server'
 import { hasRoleAtLeast, isCreatorRole } from '@/lib/roles'
 import { ADMIN_PAGES_FLAT } from './admin-pages'
+
 // Re-export for use in other modules
 export { jwtVerify }
 
@@ -31,6 +32,7 @@ import { cookies, headers } from 'next/headers'
 import { authenticateApiKey } from './api-key-auth'
 import { db } from './db'
 import { logger } from './logger'
+import { tvMissingObservation } from './security-logonly'
 import { createClient } from './supabase/server'
 import { setTokenVersionCache } from './token-version-cache'
 
@@ -40,7 +42,9 @@ export const getJWTSecret = (): Uint8Array => {
     throw new Error('JWT_SECRET environment variable is required')
   }
   if (secret.length < 32) {
-    throw new Error('JWT_SECRET must be at least 32 characters (generate with: openssl rand -hex 32)')
+    throw new Error(
+      'JWT_SECRET must be at least 32 characters (generate with: openssl rand -hex 32)',
+    )
   }
   return new TextEncoder().encode(secret)
 }
@@ -98,9 +102,7 @@ export async function hashPassword(plain: string): Promise<string> {
 /**
  * قراءة الـ session الحالي — يتحقق من API Key أولاً، ثم Supabase Auth، ثم role cookie
  */
-export async function getSession(
-  opts?: { includeBanInfo?: boolean },
-): Promise<SessionUser | null> {
+export async function getSession(opts?: { includeBanInfo?: boolean }): Promise<SessionUser | null> {
   try {
     // 0. فحص API Key أولاً (Authorization: Bearer sk_live_...)
     try {
@@ -180,6 +182,10 @@ export async function getSession(
         const token = cookieStore.get(ROLE_COOKIE_NAME)?.value
         if (token) {
           const { payload } = await jwtVerify(token, JWT_SECRET)
+          if (typeof payload.tv !== 'number') {
+            // S5 phase 1 log-only: accepted without tv claim. No rejection.
+            tvMissingObservation('getSession.supabase', (e) => logger.warn(e, e.event))
+          }
           if (typeof payload.tv === 'number' && payload.tv !== user.tokenVersion) {
             // مسح الكوكي بنفس خيارات setRoleCookie (domain/path)
             const delOpts: any = {
@@ -199,7 +205,10 @@ export async function getSession(
           return null
         }
       } catch (err) {
-        logger.warn({ err, context: 'auth-getSession-tokenVersion' }, 'tokenVersion verification failed')
+        logger.warn(
+          { err, context: 'auth-getSession-tokenVersion' },
+          'tokenVersion verification failed',
+        )
         return null
       }
 
@@ -280,6 +289,10 @@ export async function getSession(
     }
 
     // فحص tokenVersion
+    if (tokenVersion === undefined) {
+      // S5 phase 1 log-only: accepted without tv claim. No rejection.
+      tvMissingObservation('getSession.role-cookie', (e) => logger.warn(e, e.event))
+    }
     if (tokenVersion !== undefined && tokenVersion !== user.tokenVersion) {
       return null
     }
@@ -317,12 +330,12 @@ export async function getSession(
 export async function setRoleCookie(
   userId: string,
   role: UserRole,
-  tokenVersion?: number,
+  // Required since S5 phase 1: no new tv-less cookies can be minted.
+  tokenVersion: number,
   mfaVerified: boolean = false,
   onboarded: boolean = true,
 ): Promise<void> {
-  const payload: Record<string, unknown> = { userId, role, ob: onboarded }
-  if (tokenVersion !== undefined) payload.tv = tokenVersion
+  const payload: Record<string, unknown> = { userId, role, ob: onboarded, tv: tokenVersion }
   if (mfaVerified) payload.mfa = true
 
   // صلاحيات الصفحات المخصصة — تُقرأ من DB عند كل إصدار للكوكي (وتُبطل معه عبر
@@ -360,12 +373,10 @@ export async function setRoleCookie(
 
   // Warm the Edge tv cache so strictTv admin checks pass immediately after login.
   // (Previously only invalidateUserSessions warmed it → fresh logins bounced with token_check_failed.)
-  if (tokenVersion !== undefined) {
-    try {
-      await setTokenVersionCache(userId, tokenVersion)
-    } catch {
-      // best-effort: member paths verify via DB (fail-open)
-    }
+  try {
+    await setTokenVersionCache(userId, tokenVersion)
+  } catch {
+    // best-effort: member paths verify via DB (fail-open)
   }
 }
 
@@ -579,7 +590,10 @@ export async function getUserIdFromRequestCookies(req: Request): Promise<string 
     const { payload } = await jwtVerify(match[1], JWT_SECRET)
     return typeof payload.userId === 'string' ? payload.userId : null
   } catch (err) {
-    logger.warn({ err, context: 'auth-getUserIdFromCookies' }, 'Failed to extract userId from cookies')
+    logger.warn(
+      { err, context: 'auth-getUserIdFromCookies' },
+      'Failed to extract userId from cookies',
+    )
     return null
   }
 }

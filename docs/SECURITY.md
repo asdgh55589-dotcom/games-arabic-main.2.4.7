@@ -43,12 +43,13 @@ From the S4 read-only design audit. No phase may reject a request that the
 previous phase accepted until its own enforcement phase:
 
 - Phase 0 - docs truth (this section): correct overstated CSRF/tv claims.
-  Status: in progress.
+  Status: done (PR #98).
 - Phase 1 - log-only measurement: proxy evaluates the proposed CSRF rule
   for uncovered unsafe `/api/*` requests and logs `csrf_would_block`;
   `tv_missing` events where a cookie is accepted without a `tv` claim;
   `setRoleCookie` tokenVersion becomes a required parameter. No rejection
-  changes. Status: planned.
+  changes. Status: implemented in S5 phase 1 (log-only); measurement window
+  runs from its production deploy.
 - Phase 2 - CSRF enforcement for `/api/admin/*` unsafe methods, plus
   `getSession` fail-closed when an Authorization header is present but
   invalid. Owner manually tests a few admin actions. Status: not started.
@@ -62,6 +63,32 @@ previous phase accepted until its own enforcement phase:
   Status: not started.
 - Phase 5 - cleanup: drop the Referer fallback if logs show zero use,
   migrate cron GET jobs to POST, final docs wording. Status: not started.
+
+## Reading the phase 1 measurement events
+
+Events are structured log lines (proxy logger; pino in Node, console
+fallback in Edge) visible in Vercel project logs / log drains. Search the
+exact strings:
+
+- `csrf_would_block` - one event per route+signal per minute per instance,
+  fields: method, route pattern (ids replaced with `[id]`), signal
+  (`origin_missing`, `origin_mismatch`, `referer_only`,
+  `bearer_unverified`), requestId when present. Never cookies, tokens,
+  full URLs, IPs, or user ids. Emitted only for unsafe `/api/*` requests
+  not covered by `validateCsrf` and not exempt (telegram webhook/bridge,
+  cron, internal proxy self-POSTs). Note: the Edge proxy cannot verify
+  Bearer credentials, so legitimate API-key traffic appears as
+  `bearer_unverified`; `referer_only` measures Referer-fallback reliance.
+- `tv_missing` - fields: code path only (`proxy.getRoleFromCookie`,
+  `getSession.supabase`, `getSession.role-cookie`, `auth-me.supabase`,
+  `auth-me.role-cookie`), same rate limiting. Means a role cookie without
+  a `tv` claim was accepted (log-only; nothing was rejected).
+
+Decision rules: enforce CSRF for admin (phase 2) when `csrf_would_block`
+for `/api/admin/*` routes is zero for 7 days apart from known exempt
+traffic (`bearer_unverified` from known API-key clients and `referer_only`
+are reviewed explicitly, not silently ignored). Enforce tv (phase 4) when
+`tv_missing` is zero for 7 days.
 
 ## Rate limits
 
