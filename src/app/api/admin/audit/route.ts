@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { internalError, okPaginated } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -9,8 +10,10 @@ export async function GET(req: NextRequest) {
   try {
     await requireOwner()
     const { searchParams } = new URL(req.url)
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '50')))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 50,
+      maxLimit: 100,
+    })
     const action = searchParams.get('action')
     const entity = searchParams.get('entity')
     const userId = searchParams.get('userId')

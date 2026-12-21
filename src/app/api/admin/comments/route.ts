@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { forbidden, internalError, okPaginated, unauthorized } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireModerator } from '@/lib/auth'
 import { adminListComments } from '@/lib/comments/repository'
 import { logger } from '@/lib/logger'
@@ -19,8 +20,10 @@ export async function GET(req: NextRequest) {
     await requireModerator()
     const { searchParams } = new URL(req.url)
     const search = searchParams.get('search') || ''
-    const page = Math.max(1, Number(searchParams.get('page') || '1'))
-    const limit = Math.min(100, Math.max(1, Number(searchParams.get('limit') || '50')))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 50,
+      maxLimit: 100,
+    })
 
     const { comments, total } = await adminListComments({ search, page, limit })
     return okPaginated(comments, {
