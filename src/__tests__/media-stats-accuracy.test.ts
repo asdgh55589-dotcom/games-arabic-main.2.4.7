@@ -49,7 +49,10 @@ describe('P1 Stats Accuracy', () => {
       // Simulate: 7 days range, 14 published → 2/day
       const now = new Date('2026-10-29T00:00:00Z')
       const since = new Date('2026-10-22T00:00:00Z')
-      const daysInRange = Math.max(1, Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1)
+      const daysInRange = Math.max(
+        1,
+        Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1,
+      )
       expect(daysInRange).toBe(8) // 7 days + 1 (inclusive)
       const published = 14
       const avgPerDay = Number((published / daysInRange).toFixed(2))
@@ -59,7 +62,10 @@ describe('P1 Stats Accuracy', () => {
     it('empty range (same day) returns at least 1 day', () => {
       const now = new Date('2026-10-29T00:00:00Z')
       const since = new Date('2026-10-29T00:00:00Z')
-      const daysInRange = Math.max(1, Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1)
+      const daysInRange = Math.max(
+        1,
+        Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1,
+      )
       expect(daysInRange).toBe(1)
     })
   })
