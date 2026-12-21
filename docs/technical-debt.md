@@ -49,9 +49,10 @@ Recommendation: canonical = `prisma/seed-*.ts` invoked via package
 scripts; `seed-expanded.ts` is the demo/preview dataset (used for the
 isolated preview database). Preserve `scripts/seed*` until the owner
 confirms no ops routine uses them, then delete in one reviewed change.
-Note: `tsx` is an unlisted binary fetched at runtime by seed/meili
-scripts and the Vercel build; adding it to devDependencies is justified
-for reproducibility but was not done here to avoid lockfile churn.
+Note: `tsx` was an unlisted binary fetched at runtime by seed/meili
+scripts and the Vercel build; owner approved adding it to
+devDependencies for reproducibility (2026-12-21), done in a separate
+commit. Legacy seed scripts remain preserved per above.
 
 ## Remaining verified debt (not done, by design)
 
