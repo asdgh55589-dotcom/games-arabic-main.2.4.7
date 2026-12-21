@@ -190,3 +190,18 @@ before use:
   }
 }
 ```
+
+## Upload malware scanning (known gap)
+
+Creator file uploads (`src/app/api/creator/files/route.ts`) pass MIME +
+magic-byte gates (`src/lib/upload-validation.ts`). There is NO ClamAV or
+remote malware scanner wired: Vercel serverless has no `clamd`, and no
+scanning API is configured. `scanUploadForViruses` only rejects the EICAR
+anti-malware test signature in the inspected head bytes and honestly
+returns `scanned: false`. EICAR rejection is NOT equivalent to real
+malware scanning and must not be presented as a completed security
+feature. Do not claim uploads are virus-scanned. This is an explicitly
+tracked security gap. Owner decision (2026-12-21): do not introduce a
+paid external scanning service yet; revisit provisioning a remote
+scanning API (or explicit risk acceptance) before marketing scanning
+as a control.

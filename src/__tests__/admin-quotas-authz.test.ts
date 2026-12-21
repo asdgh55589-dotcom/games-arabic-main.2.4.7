@@ -12,6 +12,10 @@ jest.mock('@/lib/error-reporting', () => ({ reportError: jest.fn() }))
 const mockRequireAdmin = jest.fn()
 jest.mock('@/lib/auth', () => ({
   requireAdmin: (...a: Array<unknown>) => mockRequireAdmin(...a),
+  authErrorStatus: (err: unknown) =>
+    typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : 401,
 }))
 
 const mockPolicyFindMany = jest.fn()

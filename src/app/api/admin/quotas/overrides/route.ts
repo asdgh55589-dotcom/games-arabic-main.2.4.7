@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
-import { requireAdmin } from '@/lib/auth'
+import { authErrorStatus, requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
@@ -15,8 +15,8 @@ function toNumOrNull(v: unknown): number | null {
 export async function GET() {
   try {
     await requireAdmin()
-  } catch (err: any) {
-    const status = err?.status || 401
+  } catch (err) {
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('Unauthorized')
     return forbidden('Forbidden')
   }
@@ -52,8 +52,8 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     await requireAdmin()
-  } catch (err: any) {
-    const status = err?.status || 401
+  } catch (err) {
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('Unauthorized')
     return forbidden('Forbidden')
   }
@@ -122,8 +122,8 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     await requireAdmin()
-  } catch (err: any) {
-    const status = err?.status || 401
+  } catch (err) {
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('Unauthorized')
     return forbidden('Forbidden')
   }

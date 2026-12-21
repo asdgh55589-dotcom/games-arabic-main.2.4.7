@@ -30,7 +30,7 @@ service-account*.json
 # Build artifacts
 *.tar.gz
 *.zip
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 coverage/
 
 # Logs

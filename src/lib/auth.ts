@@ -578,6 +578,13 @@ export class AuthError extends Error {
   }
 }
 
+/** Status carried by a thrown guard error, defaulting to 401. */
+export function authErrorStatus(err: unknown): number {
+  if (err instanceof AuthError) return err.status
+  const status = (err as { status?: unknown } | null)?.status
+  return typeof status === 'number' ? status : 401
+}
+
 // ===== Middleware helpers (Edge runtime compatible) =====
 
 /** قراءة userId من الـ role cookie — رخيصة (JWT محلي، بدون شبكة أو DB) — للعدادات */

@@ -1,31 +1,27 @@
-"use client"
+'use client'
 
-import * as React from "react"
 import {
+  closestCenter,
   DndContext,
+  type DragEndEvent,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
-  closestCenter,
+  type UniqueIdentifier,
   useSensor,
   useSensors,
-  type DragEndEvent,
-  type UniqueIdentifier,
-} from "@dnd-kit/core"
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
+} from '@dnd-kit/core'
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import {
-  SortableContext,
   arrayMove,
+  SortableContext,
   useSortable,
   verticalListSortingStrategy,
-} from "@dnd-kit/sortable"
-import { CSS } from "@dnd-kit/utilities"
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import {
-  ColumnDef,
-  ColumnFiltersState,
-  Row,
-  SortingState,
-  VisibilityState,
+  type ColumnDef,
+  type ColumnFiltersState,
   flexRender,
   getCoreRowModel,
   getFacetedRowModel,
@@ -33,8 +29,11 @@ import {
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  type Row,
+  type SortingState,
   useReactTable,
-} from "@tanstack/react-table"
+  type VisibilityState,
+} from '@tanstack/react-table'
 import {
   ArchiveIcon,
   CheckCircle2Icon,
@@ -44,50 +43,17 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
   ColumnsIcon,
+  DownloadIcon,
   EyeIcon,
   GripVerticalIcon,
   LoaderIcon,
   MoreVerticalIcon,
   PencilIcon,
   TrashIcon,
-  DownloadIcon,
-} from "lucide-react"
-import Link from "next/link"
-import { toast } from "sonner"
-import { z } from "zod"
-
-import { useIsMobile } from "@/hooks/use-mobile"
-import { useStudioLanguage } from "@/lib/studio-i18n/context"
-import type { StudioDict } from "@/lib/studio-i18n/types"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet"
+} from 'lucide-react'
+import Link from 'next/link'
+import * as React from 'react'
+import { z } from 'zod'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,7 +63,36 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import {
   Table,
   TableBody,
@@ -105,13 +100,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs"
+} from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { toast } from '@/hooks/use-toast'
+import { useStudioLanguage } from '@/lib/studio-i18n/context'
+import type { StudioDict } from '@/lib/studio-i18n/types'
 
 export const schema = z.object({
   id: z.number(),
@@ -147,14 +141,14 @@ function DragHandle({ id }: { id: number }) {
   )
 }
 
-const ORDER_STORAGE_KEY = "studio:top-mods-order"
+const ORDER_STORAGE_KEY = 'studio:top-mods-order'
 
 function readStoredOrder(): string[] | null {
   try {
     const raw = window.localStorage.getItem(ORDER_STORAGE_KEY)
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : null
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : null
   } catch {
     return null
   }
@@ -163,15 +157,15 @@ function readStoredOrder(): string[] | null {
 // Translated column labels for the "customize columns" menu (C3: no raw IDs).
 function columnLabel(columnId: string, dict: StudioDict): string {
   switch (columnId) {
-    case "header":
+    case 'header':
       return dict.table.name
-    case "type":
+    case 'type':
       return dict.mods.game
-    case "status":
+    case 'status':
       return dict.table.status
-    case "target":
+    case 'target':
       return dict.table.target
-    case "limit":
+    case 'limit':
       return dict.table.limit
     default:
       return columnId
@@ -179,22 +173,25 @@ function columnLabel(columnId: string, dict: StudioDict): string {
 }
 function createColumns(
   dict: StudioDict,
-  opts: { onArchive: (modId: string, name: string) => void; onDelete: (modId: string, name: string) => void },
+  opts: {
+    onArchive: (modId: string, name: string) => void
+    onDelete: (modId: string, name: string) => void
+  },
 ): ColumnDef<DataTableRow>[] {
   return [
     {
-      id: "drag",
+      id: 'drag',
       header: () => null,
       cell: ({ row }) => <DragHandle id={row.original.id} />,
     },
     {
-      id: "select",
+      id: 'select',
       header: ({ table }) => (
         <div className="flex items-center justify-center">
           <Checkbox
             checked={
               table.getIsAllPageRowsSelected() ||
-              (table.getIsSomePageRowsSelected() && "indeterminate")
+              (table.getIsSomePageRowsSelected() && 'indeterminate')
             }
             onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
             aria-label={dict.table.selectAll}
@@ -214,7 +211,7 @@ function createColumns(
       enableHiding: false,
     },
     {
-      accessorKey: "header",
+      accessorKey: 'header',
       header: dict.table.name,
       cell: ({ row }) => {
         return <TableCellViewer item={row.original} />
@@ -222,7 +219,7 @@ function createColumns(
       enableHiding: false,
     },
     {
-      accessorKey: "type",
+      accessorKey: 'type',
       header: dict.mods.game,
       cell: ({ row }) => (
         <div className="w-32">
@@ -233,7 +230,7 @@ function createColumns(
       ),
     },
     {
-      accessorKey: "status",
+      accessorKey: 'status',
       header: dict.table.status,
       cell: ({ row }) => {
         const isPublished = row.original.status === dict.status.publishedKey
@@ -258,21 +255,21 @@ function createColumns(
       },
     },
     {
-      accessorKey: "target",
+      accessorKey: 'target',
       header: () => <div className="w-full text-end">{dict.table.target}</div>,
       cell: ({ row }) => (
         <span className="tabular-nums text-muted-foreground">{row.original.target}</span>
       ),
     },
     {
-      accessorKey: "limit",
+      accessorKey: 'limit',
       header: () => <div className="w-full text-end">{dict.table.limit}</div>,
       cell: ({ row }) => (
         <span className="tabular-nums text-muted-foreground">{row.original.limit}</span>
       ),
     },
     {
-      id: "actions",
+      id: 'actions',
       cell: ({ row }) => {
         const item = row.original
         const isPublished = item.status === dict.status.publishedKey
@@ -339,7 +336,7 @@ function DraggableRow({ row }: { row: Row<DataTableRow> }) {
 
   return (
     <TableRow
-      data-state={row.getIsSelected() && "selected"}
+      data-state={row.getIsSelected() && 'selected'}
       data-dragging={isDragging}
       ref={setNodeRef}
       className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80"
@@ -365,8 +362,13 @@ export function DataTable({
   onChanged?: () => void
 }) {
   const { dict, dir } = useStudioLanguage()
-  const [pendingArchive, setPendingArchive] = React.useState<{ modId: string; name: string } | null>(null)
-  const [pendingDelete, setPendingDelete] = React.useState<{ modId: string; name: string } | null>(null)
+  const [pendingArchive, setPendingArchive] = React.useState<{
+    modId: string
+    name: string
+  } | null>(null)
+  const [pendingDelete, setPendingDelete] = React.useState<{ modId: string; name: string } | null>(
+    null,
+  )
   const [pendingBulkDelete, setPendingBulkDelete] = React.useState(false)
   const [bulkLoading, setBulkLoading] = React.useState(false)
 
@@ -381,16 +383,16 @@ export function DataTable({
         })
         const json = await res.json().catch(() => null)
         if (res.ok) {
-          toast.success(json?.data?.message || dict.table.saved)
+          toast({ title: json?.data?.message || dict.table.saved })
           onChanged?.()
         } else {
-          toast.error(json?.error?.message || dict.table.saveError)
+          toast({ title: json?.error?.message || dict.table.saveError, variant: 'destructive' })
         }
       } catch {
-        toast.error(dict.table.saveError)
+        toast({ title: dict.table.saveError, variant: 'destructive' })
       }
     },
-    [dict, onChanged]
+    [dict, onChanged],
   )
 
   const handleArchive = React.useCallback((modId: string, name: string) => {
@@ -409,23 +411,26 @@ export function DataTable({
         })
         const json = await res.json().catch(() => null)
         if (res.ok) {
-          toast.success(json?.data?.message || dict.mods.deleteSuccess)
+          toast({ title: json?.data?.message || dict.mods.deleteSuccess })
           onChanged?.()
         } else {
-          toast.error(json?.error?.message || dict.mods.deleteFailed)
+          toast({ title: json?.error?.message || dict.mods.deleteFailed, variant: 'destructive' })
         }
       } catch {
-        toast.error(dict.mods.deleteFailed)
+        toast({ title: dict.mods.deleteFailed, variant: 'destructive' })
       }
     },
-    [dict, onChanged]
+    [dict, onChanged],
   )
 
   const handleDelete = React.useCallback((modId: string, name: string) => {
     setPendingDelete({ modId, name })
   }, [])
 
-  const columns = React.useMemo(() => createColumns(dict, { onArchive: handleArchive, onDelete: handleDelete }), [dict, handleArchive, handleDelete])
+  const columns = React.useMemo(
+    () => createColumns(dict, { onArchive: handleArchive, onDelete: handleDelete }),
+    [dict, handleArchive, handleDelete],
+  )
 
   const [data, setData] = React.useState(() => initialData)
 
@@ -438,18 +443,17 @@ export function DataTable({
       return
     }
     const rank = new Map(order.map((id, i) => [id, i]))
-    setData([...initialData].sort((a, b) => {
-      const ra = rank.has(a.modId) ? rank.get(a.modId)! : Number.MAX_SAFE_INTEGER
-      const rb = rank.has(b.modId) ? rank.get(b.modId)! : Number.MAX_SAFE_INTEGER
-      return ra - rb
-    }))
+    setData(
+      [...initialData].sort((a, b) => {
+        const ra = rank.has(a.modId) ? rank.get(a.modId)! : Number.MAX_SAFE_INTEGER
+        const rb = rank.has(b.modId) ? rank.get(b.modId)! : Number.MAX_SAFE_INTEGER
+        return ra - rb
+      }),
+    )
   }, [initialData])
   const [rowSelection, setRowSelection] = React.useState({})
-  const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>({})
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    []
-  )
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
@@ -459,13 +463,10 @@ export function DataTable({
   const sensors = useSensors(
     useSensor(MouseSensor, {}),
     useSensor(TouchSensor, {}),
-    useSensor(KeyboardSensor, {})
+    useSensor(KeyboardSensor, {}),
   )
 
-  const dataIds = React.useMemo<UniqueIdentifier[]>(
-    () => data?.map(({ id }) => id) || [],
-    [data]
-  )
+  const dataIds = React.useMemo<UniqueIdentifier[]>(() => data?.map(({ id }) => id) || [], [data])
 
   const table = useReactTable({
     data,
@@ -513,9 +514,16 @@ export function DataTable({
     const lines = [header.map(esc).join(',')]
     for (const r of rows) {
       lines.push(
-        [r.original.header, r.original.type, r.original.status, r.original.target, r.original.limit, r.original.slug]
+        [
+          r.original.header,
+          r.original.type,
+          r.original.status,
+          r.original.target,
+          r.original.limit,
+          r.original.slug,
+        ]
           .map(esc)
-          .join(',')
+          .join(','),
       )
     }
     const csv = lines.join('\\n')
@@ -545,32 +553,30 @@ export function DataTable({
           const json = await res.json().catch(() => null)
           if (!res.ok) throw new Error(json?.error?.message || dict.mods.actionFailed)
           return json
-        })
+        }),
       )
       const okCount = results.filter((r) => r.status === 'fulfilled').length
       const failCount = results.length - okCount
       if (failCount === 0) {
-        toast.success(dict.table.bulkSuccess)
+        toast({ title: dict.table.bulkSuccess })
       } else if (okCount > 0) {
-        toast.warning(dict.table.bulkPartial)
+        toast({ title: dict.table.bulkPartial })
       } else {
-        toast.error(dict.table.bulkFailed)
+        toast({ title: dict.table.bulkFailed, variant: 'destructive' })
       }
       table.resetRowSelection()
       setPendingBulkDelete(false)
       setBulkLoading(false)
       onChanged?.()
     },
-    [table, dict, onChanged]
+    [table, dict, onChanged],
   )
 
   const handleBulkArchive = React.useCallback(() => runBulk('archive'), [runBulk])
   const handleBulkDeleteConfirm = React.useCallback(() => runBulk('delete'), [runBulk])
 
   const doneCount = data.filter((row) => row.status === dict.status.publishedKey).length
-  const inProgressCount = data.filter(
-    (row) => row.status === dict.status.inProgressKey
-  ).length
+  const inProgressCount = data.filter((row) => row.status === dict.status.inProgressKey).length
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
@@ -591,14 +597,11 @@ export function DataTable({
   }
 
   return (
-    <Tabs
-      defaultValue="outline"
-      className="flex w-full flex-col justify-start gap-6"
-    >
+    <Tabs defaultValue="outline" className="flex w-full flex-col justify-start gap-6">
       <div className="flex items-center justify-between px-4 lg:px-6">
         <TabsList className="@4xl/main:flex hidden">
           <TabsTrigger value="outline" className="gap-1">
-            {dict.table.sections}{" "}
+            {dict.table.sections}{' '}
             <Badge
               variant="secondary"
               className="flex h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/30"
@@ -624,20 +627,14 @@ export function DataTable({
             <DropdownMenuContent align="end" className="w-56">
               {table
                 .getAllColumns()
-                .filter(
-                  (column) =>
-                    typeof column.accessorFn !== "undefined" &&
-                    column.getCanHide()
-                )
+                .filter((column) => typeof column.accessorFn !== 'undefined' && column.getCanHide())
                 .map((column) => {
                   return (
                     <DropdownMenuCheckboxItem
                       key={column.id}
                       className="capitalize"
                       checked={column.getIsVisible()}
-                      onCheckedChange={(value) =>
-                        column.toggleVisibility(!!value)
-                      }
+                      onCheckedChange={(value) => column.toggleVisibility(!!value)}
                     >
                       {columnLabel(column.id, dict)}
                     </DropdownMenuCheckboxItem>
@@ -689,10 +686,7 @@ export function DataTable({
                         <TableHead key={header.id} colSpan={header.colSpan}>
                           {header.isPlaceholder
                             ? null
-                            : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext()
-                              )}
+                            : flexRender(header.column.columnDef.header, header.getContext())}
                         </TableHead>
                       )
                     })}
@@ -701,20 +695,14 @@ export function DataTable({
               </TableHeader>
               <TableBody className="**:data-[slot=table-cell]:first:w-8">
                 {table.getRowModel().rows?.length ? (
-                  <SortableContext
-                    items={dataIds}
-                    strategy={verticalListSortingStrategy}
-                  >
+                  <SortableContext items={dataIds} strategy={verticalListSortingStrategy}>
                     {table.getRowModel().rows.map((row) => (
                       <DraggableRow key={row.id} row={row} />
                     ))}
                   </SortableContext>
                 ) : (
                   <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
+                    <TableCell colSpan={columns.length} className="h-24 text-center">
                       {dict.table.noResults}
                     </TableCell>
                   </TableRow>
@@ -725,7 +713,7 @@ export function DataTable({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4">
           <div className="hidden flex-1 text-sm text-muted-foreground lg:flex">
-            {table.getFilteredSelectedRowModel().rows.length} {dict.table.selectedOf}{" "}
+            {table.getFilteredSelectedRowModel().rows.length} {dict.table.selectedOf}{' '}
             {table.getFilteredRowModel().rows.length} {dict.table.selectedRows}
           </div>
           <div className="flex w-full flex-wrap items-center gap-4 lg:w-fit">
@@ -740,9 +728,7 @@ export function DataTable({
                 }}
               >
                 <SelectTrigger className="w-20" id="rows-per-page">
-                  <SelectValue
-                    placeholder={table.getState().pagination.pageSize}
-                  />
+                  <SelectValue placeholder={table.getState().pagination.pageSize} />
                 </SelectTrigger>
                 <SelectContent side="top">
                   {[10, 20, 30, 40, 50].map((pageSize) => (
@@ -754,7 +740,7 @@ export function DataTable({
               </Select>
             </div>
             <div className="flex w-fit items-center justify-center text-sm font-medium">
-              {dict.table.page} {table.getState().pagination.pageIndex + 1} {dict.table.pageOf}{" "}
+              {dict.table.page} {table.getState().pagination.pageIndex + 1} {dict.table.pageOf}{' '}
               {table.getPageCount()}
             </div>
             <div className="ms-auto flex items-center gap-2 lg:ms-0">
@@ -765,7 +751,7 @@ export function DataTable({
                 disabled={!table.getCanPreviousPage()}
               >
                 <span className="sr-only">{dict.table.firstPage}</span>
-                {dir === "rtl" ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}
+                {dir === 'rtl' ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}
               </Button>
               <Button
                 variant="outline"
@@ -775,7 +761,7 @@ export function DataTable({
                 disabled={!table.getCanPreviousPage()}
               >
                 <span className="sr-only">{dict.table.prevPage}</span>
-                {dir === "rtl" ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                {dir === 'rtl' ? <ChevronRightIcon /> : <ChevronLeftIcon />}
               </Button>
               <Button
                 variant="outline"
@@ -785,7 +771,7 @@ export function DataTable({
                 disabled={!table.getCanNextPage()}
               >
                 <span className="sr-only">{dict.table.nextPage}</span>
-                {dir === "rtl" ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+                {dir === 'rtl' ? <ChevronLeftIcon /> : <ChevronRightIcon />}
               </Button>
               <Button
                 variant="outline"
@@ -795,13 +781,16 @@ export function DataTable({
                 disabled={!table.getCanNextPage()}
               >
                 <span className="sr-only">{dict.table.lastPage}</span>
-                {dir === "rtl" ? <ChevronsLeftIcon /> : <ChevronsRightIcon />}
+                {dir === 'rtl' ? <ChevronsLeftIcon /> : <ChevronsRightIcon />}
               </Button>
             </div>
           </div>
         </div>
       </TabsContent>
-      <AlertDialog open={pendingArchive !== null} onOpenChange={(open) => !open && setPendingArchive(null)}>
+      <AlertDialog
+        open={pendingArchive !== null}
+        onOpenChange={(open) => !open && setPendingArchive(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dict.mods.archive}</AlertDialogTitle>
@@ -821,7 +810,10 @@ export function DataTable({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dict.mods.deleteConfirmTitle}</AlertDialogTitle>
@@ -841,7 +833,10 @@ export function DataTable({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={pendingBulkDelete} onOpenChange={(open) => !open && setPendingBulkDelete(false)}>
+      <AlertDialog
+        open={pendingBulkDelete}
+        onOpenChange={(open) => !open && setPendingBulkDelete(false)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dict.table.bulkDelete}</AlertDialogTitle>
@@ -875,27 +870,34 @@ function TableCellViewer({ item }: { item: DataTableRow }) {
           {item.header}
         </Button>
       </SheetTrigger>
-      <SheetContent side={dir === "rtl" ? "right" : "left"} className="flex flex-col">
+      <SheetContent side={dir === 'rtl' ? 'right' : 'left'} className="flex flex-col">
         <SheetHeader className="gap-1">
           <SheetTitle>{item.header}</SheetTitle>
           <SheetDescription>
-            {item.type} • {isPublished ? dict.status.published : item.status === dict.status.inProgressKey ? dict.status.inProgress : item.status}
+            {item.type} •{' '}
+            {isPublished
+              ? dict.status.published
+              : item.status === dict.status.inProgressKey
+                ? dict.status.inProgress
+                : item.status}
           </SheetDescription>
         </SheetHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto py-4 text-sm">
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">{dict.table.target}</div>
-              <div className="text-xl font-bold tabular-nums">{formatNumber(Number(item.target) || 0)}</div>
+              <div className="text-xl font-bold tabular-nums">
+                {formatNumber(Number(item.target) || 0)}
+              </div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">{dict.table.limit}</div>
-              <div className="text-xl font-bold tabular-nums">{formatNumber(Number(item.limit) || 0)}</div>
+              <div className="text-xl font-bold tabular-nums">
+                {formatNumber(Number(item.limit) || 0)}
+              </div>
             </div>
           </div>
-          {!isMobile && (
-            <p className="text-xs text-muted-foreground">{dict.table.drawerHint}</p>
-          )}
+          {!isMobile && <p className="text-xs text-muted-foreground">{dict.table.drawerHint}</p>}
           <div className="flex gap-2">
             {item.slug && (
               <Button asChild variant="outline" className="flex-1">

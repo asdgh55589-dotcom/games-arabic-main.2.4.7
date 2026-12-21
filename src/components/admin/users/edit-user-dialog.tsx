@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 import type { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +23,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/hooks/use-toast'
 import { AdminEditUserSchema } from '@/lib/schemas'
 
 interface EditUserDialogProps {
@@ -75,7 +75,7 @@ export function EditUserDialog({ open, onOpenChange, user, onSuccess }: EditUser
       })
       const resData = await res.json().catch(() => ({}))
       if (res.ok) {
-        toast.success('تم تحديث بيانات المستخدم بنجاح')
+        toast({ title: 'تم تحديث بيانات المستخدم بنجاح' })
         onOpenChange(false)
         onSuccess()
       } else {
@@ -84,11 +84,11 @@ export function EditUserDialog({ open, onOpenChange, user, onSuccess }: EditUser
           (typeof resData?.error === 'string' ? resData.error : null) ||
           'فشل تحديث البيانات'
         form.setError('root', { message: msg })
-        toast.error(msg)
+        toast({ title: msg, variant: 'destructive' })
       }
     } catch {
       form.setError('root', { message: 'خطأ في الاتصال' })
-      toast.error('خطأ في الاتصال')
+      toast({ title: 'خطأ في الاتصال', variant: 'destructive' })
     }
   }
 

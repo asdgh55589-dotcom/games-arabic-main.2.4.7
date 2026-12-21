@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/hooks/use-toast'
 
 interface WarningDialogProps {
   open: boolean
@@ -33,7 +33,7 @@ export function WarningDialog({
 
   const handleSubmit = async () => {
     if (reason.trim().length < 5) {
-      toast.error('سبب التحذير مطلوب (5 أحرف على الأقل)')
+      toast({ title: 'سبب التحذير مطلوب (5 أحرف على الأقل)', variant: 'destructive' })
       return
     }
     setIsLoading(true)
@@ -45,7 +45,7 @@ export function WarningDialog({
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
-        toast.success(`تم تحذير ${username} بنجاح`)
+        toast({ title: `تم تحذير ${username} بنجاح` })
         setReason('')
         onOpenChange(false)
         onSuccess()
@@ -55,10 +55,10 @@ export function WarningDialog({
           (typeof data?.error === 'string' ? data.error : null) ||
           data?.message ||
           'فشل إرسال التحذير'
-        toast.error(msg)
+        toast({ title: msg, variant: 'destructive' })
       }
     } catch {
-      toast.error('خطأ في الاتصال')
+      toast({ title: 'خطأ في الاتصال', variant: 'destructive' })
     } finally {
       setIsLoading(false)
     }

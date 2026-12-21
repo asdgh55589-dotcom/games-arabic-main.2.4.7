@@ -134,8 +134,8 @@ See [docs/AUTH-SYSTEM.md#jwt-secret-rotation](./docs/AUTH-SYSTEM.md#jwt-secret-r
 
 ## Architecture Docs
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — High-level architecture & folder structure
-- [TECHNICAL.md](./TECHNICAL.md) — Comprehensive technical docs (147 API handlers, 40+ models)
+- [ARCHITECTURE.md](./docs/legacy/ARCHITECTURE.md) — High-level architecture & folder structure
+- [TECHNICAL.md](./docs/legacy/TECHNICAL.md) — Comprehensive technical docs (147 API handlers, 40+ models)
 - [docs/ROUTING-ARCHITECTURE.md](./docs/ROUTING-ARCHITECTURE.md) — File-based routing + 301 redirects + metadata
 - [docs/DATABASE.md](./docs/DATABASE.md) — Prisma schema (53 models)
 - [docs/AUTH-SYSTEM.md](./docs/AUTH-SYSTEM.md) — Supabase + JWT `ga_admin_role` + `tokenVersion` cache

@@ -47,3 +47,16 @@ for data grids (tables != state manager); `ofetch` if used by lower-level api he
 Component/data tests live in `src/__tests__/` (Jest + Testing Library, jsdom). Mock `useFetch`
 or put fixtures behind it instead of mocking global fetch when possible -
 `clearFetchCache()` resets the cache between tests.
+
+## Direct fetch inventory (2026-12-18 remediation Batch 4)
+
+`fetch(` appears in components/views ~243 times (447 across all src at
+audit time). Migration rule, progressive, no big-bang rewrite:
+- GET data for rendering -> `useFetch` (envelope, cache, abort, skeleton).
+- Mutations from event handlers -> `apiFetch` (`src/lib/api-client.ts`),
+  which throws `ApiError` with the server envelope message; callers keep
+  their existing toast/error UI unchanged.
+- Keep raw `fetch` only for: streaming/SSE, FormData uploads with progress,
+  keepalive beacons, and non-JSON responses.
+Batch 4 migrated `leave-team-button.tsx` as the reference slice; remaining
+sites migrate when their file is touched for other approved work.
