@@ -21,8 +21,8 @@ const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 function cloudinaryEnvBlock(): string {
   const env = read('.env.example');
-  const start = env.indexOf('── Cloudinary');
-  const end = env.indexOf('── Phase 2 uploads: FreeImage');
+  const start = env.indexOf('Storage / Image uploads');
+  const end = env.indexOf('── FreeImage (mod images)');
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   return env.slice(start, end);
@@ -60,8 +60,8 @@ describe('SA-3: stale mod-migration script is gone', () => {
 describe('SA-3: .env.example CLOUDINARY block (contradiction resolved, fail-closed)', () => {
   it('declares EXCLUSIVE avatar/banner scope with mods→FreeImage', () => {
     const block = cloudinaryEnvBlock();
-    expect(block).toMatch(/EXCLUSIVELY/i);
-    expect(block).toMatch(/avatar/i);
+    expect(block).toMatch(/avatars\/banners only/i);
+    expect(block).toMatch(/mod images/i);
     expect(block).toMatch(/FreeImage/);
   });
 

@@ -16,7 +16,7 @@ const ROOT = process.cwd()
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const DOCS = [
-  'TECHNICAL.md',
+  'docs/legacy/TECHNICAL.md',
   'docs/DEPLOYMENT.md',
   'docs/AUTH_SETUP.md',
   'README.md',

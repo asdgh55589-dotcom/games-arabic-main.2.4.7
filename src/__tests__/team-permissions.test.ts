@@ -2,6 +2,8 @@
  * Team permissions — permission matrix + role hierarchy.
  * Pure unit tests (no DB) for canManageTeam / hasTeamRoleAtLeast / canActOnTarget.
  */
+jest.mock('@/lib/db', () => ({ db: {} }))
+
 import {
   canManageTeam,
   hasTeamRoleAtLeast,

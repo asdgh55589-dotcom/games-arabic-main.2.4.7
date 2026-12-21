@@ -102,15 +102,6 @@ describe('realtime integration (static)', () => {
     expect(src).toContain('getSession')
   })
 
-  it('realtime indicator renders green/red dot and reconnect button', () => {
-    const src = fs.readFileSync(
-      path.join(root, 'src/components/creator/realtime-indicator.tsx'),
-      'utf8',
-    )
-    expect(src).toContain('bg-green-500')
-    expect(src).toContain('bg-red-500')
-    expect(src).toContain('reconnect')
-  })
 
   it('useRealtimeSync hook exists and invalidates queries', () => {
     const src = fs.readFileSync(

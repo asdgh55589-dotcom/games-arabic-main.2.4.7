@@ -19,8 +19,10 @@ const PAGES = [
 
 describe('error states: inline banner + retry + aria-live', () => {
   it('every creator page renders an aria-live region', () => {
+    const banner = read('src/components/ui/error-banner.tsx')
+    expect(banner).toMatch(/aria-live="polite"/)
     for (const p of PAGES) {
-      expect(read(p)).toMatch(/aria-live/)
+      expect(read(p)).toMatch(/ErrorBanner/)
     }
   })
 
@@ -46,9 +48,10 @@ describe('error states: inline banner + retry + aria-live', () => {
   })
 
   it('inline error banner uses role="alert"', () => {
+    const banner = read('src/components/ui/error-banner.tsx')
+    expect(banner).toMatch(/role="alert"/)
     for (const p of PAGES) {
-      const src = read(p)
-      expect(src).toMatch(/role="alert"|aria-live="polite"/)
+      expect(read(p)).toMatch(/ErrorBanner/)
     }
   })
 })

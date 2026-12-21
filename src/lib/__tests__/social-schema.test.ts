@@ -49,6 +49,23 @@ function mappedColumnNames(body: string): string[] {
   return names
 }
 
+function laterAlterColumns(table: string): string[] {
+  const migrationsDir = path.join(ROOT, 'prisma/migrations')
+  const names: string[] = []
+  for (const entry of fs.readdirSync(migrationsDir).sort()) {
+    const file = path.join(migrationsDir, entry, 'migration.sql')
+    if (!fs.existsSync(file)) continue
+    const migrationSql = fs.readFileSync(file, 'utf8')
+    const stmtPattern = new RegExp(`ALTER TABLE "${table}"\\s+([\\s\\S]*?);`, 'g')
+    for (const stmt of migrationSql.matchAll(stmtPattern)) {
+      for (const match of stmt[1].matchAll(/ADD COLUMN\s+"([^"]+)"/g)) {
+        if (!names.includes(match[1])) names.push(match[1])
+      }
+    }
+  }
+  return names
+}
+
 function sqlCreateTableColumns(table: string): string[] {
   const match = sql.match(new RegExp(`CREATE TABLE "${table}" \\(\\n([\\s\\S]*?)\\n\\);`))
   if (!match) throw new Error(`CREATE TABLE "${table}" not found in ${MIGRATION}`)
@@ -87,7 +104,9 @@ describe(`${MIGRATION} — social hub tables`, () => {
   for (const { model, table } of NEW_MODELS) {
     describe(model, () => {
       it('has the same columns as the migration, in order', () => {
-        expect(sqlCreateTableColumns(table)).toEqual(mappedColumnNames(modelBody(model)))
+        expect([...sqlCreateTableColumns(table), ...laterAlterColumns(table)]).toEqual(
+          mappedColumnNames(modelBody(model)),
+        )
       })
     })
   }

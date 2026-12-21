@@ -40,7 +40,9 @@ describe('P1 Stats Accuracy', () => {
         path.join(root, 'src/app/api/admin/social/stats/route.ts'),
         'utf8',
       )
-      expect(src).toContain('Math.max(1, Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1)')
+      expect(src.replace(/\s+/g, ' ')).toContain(
+        'Math.max( 1, Math.floor((now.getTime() - since.getTime()) / (1000 * 60 * 60 * 24)) + 1, )',
+      )
     })
 
     it('avgPerDay calculation is mathematically correct', () => {
