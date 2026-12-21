@@ -6,7 +6,14 @@ jest.mock('@/lib/auth', () => ({
   getOptionalSession: jest.fn(async () => ({ id: 'user-1' })),
 }))
 jest.mock('@/lib/db', () => ({
-  db: { notification: { create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'n1', ...data })) } },
+  db: {
+    notification: {
+      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+        id: 'n1',
+        ...data,
+      })),
+    },
+  },
 }))
 
 import { POST } from '@/app/api/notifications/route'
