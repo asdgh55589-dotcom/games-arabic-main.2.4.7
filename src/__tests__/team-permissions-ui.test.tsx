@@ -1,6 +1,8 @@
 /**
  * @jest-environment jsdom
  */
+jest.mock('@/lib/db', () => ({ db: {} }))
+
 import { renderHook } from '@testing-library/react'
 import { useTeamPermissions } from '@/hooks/use-team-permissions'
 

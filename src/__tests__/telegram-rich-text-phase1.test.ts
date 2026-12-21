@@ -273,15 +273,16 @@ describe('schema ↔ migration parity — new tables', () => {
   /** أعمدة ALTER ADD COLUMN اللاحقة لجدول موسّع (قد يحمل جملة ALTER أكثر من عمود). */
   function laterAlterColumns(table: string): SqlColumn[] {
     const stmtPattern = new RegExp(`ALTER TABLE "${table}" ([\\s\\S]*?);`, 'g')
-    const addPattern = /ADD COLUMN\s+"([^"]+)"\s+([A-Z0-9()]+)(?:\s+DEFAULT\s+([^,\n]+))?/g
+    const addPattern =
+      /ADD COLUMN\s+"([^"]+)"\s+([A-Z0-9()]+)(\s+NOT NULL)?(?:\s+DEFAULT\s+([^,\n]+))?/g
     const columns: SqlColumn[] = []
     for (const stmt of ALL_MIGRATIONS_SQL.matchAll(stmtPattern)) {
       for (const match of stmt[1].matchAll(addPattern)) {
         columns.push({
           name: match[1],
           type: match[2].trim(),
-          nullable: true, // ADD COLUMN بدون NOT NULL ⇒ قابل للإلغاء دائماً
-          default: match[3] ? match[3].trim() : null,
+          nullable: !match[3],
+          default: match[4] ? match[4].trim() : null,
         })
       }
     }

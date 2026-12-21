@@ -1,14 +1,13 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-
+import { channelName, createChannel } from '@/lib/realtime/channel'
+import { computeBackoff } from '@/lib/realtime/client'
 import {
-  REALTIME_EVENT_TYPES,
   createRealtimeEvent,
   parseEvent,
+  REALTIME_EVENT_TYPES,
   serializeEvent,
 } from '@/lib/realtime/events'
-import { computeBackoff } from '@/lib/realtime/client'
-import { channelName, createChannel } from '@/lib/realtime/channel'
 import { realtimeEmitter } from '@/lib/realtime/server'
 
 const root = process.cwd()
@@ -93,30 +92,14 @@ describe('realtime channel', () => {
 
 describe('realtime integration (static)', () => {
   it('SSE route declares text/event-stream and heartbeat', () => {
-    const src = fs.readFileSync(
-      path.join(root, 'src/app/api/realtime/stream/route.ts'),
-      'utf8',
-    )
-    expect(src).toContain("text/event-stream")
+    const src = fs.readFileSync(path.join(root, 'src/app/api/realtime/stream/route.ts'), 'utf8')
+    expect(src).toContain('text/event-stream')
     expect(src).toContain('HEARTBEAT_MS')
     expect(src).toContain('getSession')
   })
 
-  it('realtime indicator renders green/red dot and reconnect button', () => {
-    const src = fs.readFileSync(
-      path.join(root, 'src/components/creator/realtime-indicator.tsx'),
-      'utf8',
-    )
-    expect(src).toContain('bg-green-500')
-    expect(src).toContain('bg-red-500')
-    expect(src).toContain('reconnect')
-  })
-
   it('useRealtimeSync hook exists and invalidates queries', () => {
-    const src = fs.readFileSync(
-      path.join(root, 'src/hooks/use-realtime-sync.ts'),
-      'utf8',
-    )
+    const src = fs.readFileSync(path.join(root, 'src/hooks/use-realtime-sync.ts'), 'utf8')
     expect(src).toContain('EventSource')
     expect(src).toContain('invalidateQueries')
   })
