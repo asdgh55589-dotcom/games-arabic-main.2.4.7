@@ -63,3 +63,37 @@ commit. Legacy seed scripts remain preserved per above.
 - Dual desktop/mobile trees, mod form x2, tables x3, consent x2:
   UI-phase work, postponed with the redesign.
 - `any` burn-down continues (api 60, non-test src ~370).
+
+## Batch 2 (chore/technical-debt-remediation-batch-2)
+
+### Dependency integrity review of Batch 1 (PR #102)
+
+Reviewed `package.json` + `bun.lock` diff `bc9be559..741db745` and ran
+knip `--dependencies`. Findings, no dependency removed in this batch:
+
+- Direct removals (12) and `tsx` devDependency addition are as documented
+  above; frozen-lockfile install, CI, and the Vercel build passed on #102.
+- Transitive re-resolution after removing direct Radix packages: the
+  copies still required by `components/official-ui/` moved within their
+  parents' semver ranges (react-aspect-ratio 1.1.8->1.1.15,
+  react-context-menu 2.2.16->2.3.7, react-hover-card 1.1.15->1.1.23,
+  react-menubar 1.1.16->1.1.24, react-navigation-menu 1.2.14->1.2.22,
+  react-popover 1.1.15->1.1.23, react-scroll-area 1.2.10->1.2.18).
+  These are patch/minor bumps of UI primitives used only by the kept
+  official-ui kit; no API surface used by app code changed. Risk is
+  visual/behavioral inside official-ui components, which is why the UI
+  phase (not this batch) owns any pinning or unification decision.
+- `esbuild` (+ platform packages) entered as a transitive dependency of
+  the new `tsx` devDependency; dev/build tooling only, not runtime.
+- Removing `@opentelemetry/sdk-node` dropped its grpc/protobuf exporter
+  tree; `@opentelemetry/instrumentation` re-resolved 0.222.0->0.220.0 to
+  match the remaining sdk-logs/sdk-metrics/http-exporter set. No code
+  imported sdk-node (verified in Batch 1).
+- knip reports 11 "unused" dependencies; every one is a false positive:
+  the Radix/sonner/vaul entries are imported by
+  `src/components/official-ui/*`, `@uppy/locales` by the creator
+  uploaders, and `sharp` is the Next.js image-optimization runtime
+  dependency (serverExternalPackages). Removing any of them would break
+  kept code, so none was removed. Dev false positives: `tailwindcss`
+  and `tw-animate-css` (CSS-first Tailwind 4), `pino-pretty` (dev log
+  transport by name).
