@@ -97,3 +97,25 @@ knip `--dependencies`. Findings, no dependency removed in this batch:
   kept code, so none was removed. Dev false positives: `tailwindcss`
   and `tw-animate-css` (CSS-first Tailwind 4), `pino-pretty` (dev log
   transport by name).
+
+### Batch 2 changes implemented
+
+- Types: `src/lib/counters.ts` `db: any` replaced with per-function
+  minimal structural delegate types; endorse route transaction client
+  and counter-update data typed (`Prisma.TransactionClient`,
+  `Prisma.ModUpdateInput`, counter-column union); cron-ledger catch
+  narrowed; admin sessions `where` typed. Typing exposed a real bug:
+  `recordNewsClick` passed `referrer` to `NewsClick.create`, a field
+  that does not exist in the schema, so Prisma would throw at runtime;
+  removed (no schema change). `recordAdClick` now stores the referrer
+  its schema column exists for. API-route `any` 60 -> 53.
+- Validation: zod schemas for `PUT /api/admin/quotas` and
+  `PUT /api/admin/badges/settings`, preserving coercion, bounds,
+  messages, field-error precedence, auth, and response envelope.
+- Duplication/performance: admin audit/comments/endorsements/sessions
+  list routes migrated to shared `parsePagination`; non-numeric
+  page/limit now fall back to defaults instead of propagating NaN into
+  Prisma skip/take. Remaining inline pagination sites migrate when
+  touched.
+- No UI/CSS/visual changes, no schema/migration changes, no production
+  env or database changes in this batch.
