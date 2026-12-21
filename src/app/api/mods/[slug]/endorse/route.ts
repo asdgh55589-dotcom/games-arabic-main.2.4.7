@@ -77,7 +77,11 @@ const COUNT_SELECT = {
  * اسم العمود يأتي فقط من REACTION_FIELDS (قائمة بيضاء ثابتة) أو من الكلمة
  * 'endorsements' — لا يأتي من مُدخل المستخدم أبداً.
  */
-async function decrementCounterClamped(tx: any, modId: string, column: string): Promise<void> {
+async function decrementCounterClamped(
+  tx: Prisma.TransactionClient,
+  modId: string,
+  column: (typeof REACTION_FIELDS)[ReactionValue] | 'endorsements',
+): Promise<void> {
   await tx.$executeRaw`UPDATE "Mod" SET "${Prisma.raw(column)}" = GREATEST("${Prisma.raw(column)}" - 1, 0) WHERE "id" = ${modId}`
 }
 
@@ -100,7 +104,7 @@ function endorsementDelta(
 }
 
 /** إعادة قراءة العدّادات بعد أي كتابة — القيم النهائية تأتي من القاعدة. */
-async function readCounts(tx: any, modId: string) {
+async function readCounts(tx: Prisma.TransactionClient, modId: string) {
   const fresh = await tx.mod.findUnique({ where: { id: modId }, select: COUNT_SELECT })
   return (
     fresh ?? {
@@ -115,7 +119,7 @@ async function readCounts(tx: any, modId: string) {
 
 /** مواءمة game/series مع نفس قاعدة endorsements (إيجابيات فقط). */
 async function cascadeEndorsementDelta(
-  tx: any,
+  tx: Prisma.TransactionClient,
   mod: { gameId: string | null; seriesId: string | null },
   delta: number,
 ) {
@@ -246,7 +250,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           await decrementCounterClamped(tx, mod.id, REACTION_FIELDS[oldBucket])
         }
         // 2) زيادة العدّاد الجديد + فرق endorsements (إن وُجد)
-        const incrementData: Record<string, unknown> = {}
+        const incrementData: Prisma.ModUpdateInput = {}
         if (newBucket) {
           incrementData[REACTION_FIELDS[newBucket]] = { increment: 1 }
         }
@@ -254,7 +258,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           incrementData.endorsements = { increment: 1 }
         }
         if (Object.keys(incrementData).length > 0) {
-          await tx.mod.update({ where: { id: mod.id }, data: incrementData as any })
+          await tx.mod.update({ where: { id: mod.id }, data: incrementData })
         }
         // 3) نقص endorsements (clamped) عند مغادرة التفاعل الإيجابي
         if (delta < 0) {
@@ -280,7 +284,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         data: { userId, modId: mod.id, value: reaction },
       })
 
-      const addData: Record<string, unknown> = {}
+      const addData: Prisma.ModUpdateInput = {}
       if (newBucket) {
         addData[REACTION_FIELDS[newBucket]] = { increment: 1 }
       }
@@ -289,7 +293,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         addData.endorsements = { increment: 1 }
       }
       if (Object.keys(addData).length > 0) {
-        await tx.mod.update({ where: { id: mod.id }, data: addData as any })
+        await tx.mod.update({ where: { id: mod.id }, data: addData })
       }
       if (isPositive(newBucket)) {
         await cascadeEndorsementDelta(tx, mod, 1)

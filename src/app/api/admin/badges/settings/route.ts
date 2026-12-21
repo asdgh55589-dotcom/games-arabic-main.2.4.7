@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { internalError, ok, validationFail } from '@/lib/api-response'
 import { requireModerator } from '@/lib/auth'
 import {
@@ -8,10 +10,9 @@ import {
   logBadgeChange,
   normalizeTiers,
   resolveBadgeSettings,
-  type FeaturedTier,
 } from '@/lib/badges'
-import { logger } from '@/lib/logger'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 
 // GET /api/admin/badges/settings — الإعدادات الحالية مدمجة مع الافتراضي
 export async function GET() {
@@ -45,63 +46,81 @@ export async function GET() {
   }
 }
 
-interface SettingsBody {
-  trendingThreshold?: number
-  popularThreshold?: number
-  featuredTiers?: FeaturedTier[]
-  badgesEnabled?: boolean
-}
+// Same coercion (Math.floor(Number(...))), bounds, messages, and field
+// order as the previous hand-rolled checks. Unknown/system fields are
+// stripped, so newDurationHours/updatedDurationHours stay ignored.
+const threshold = (field: string) =>
+  z
+    .unknown()
+    .transform((v) => Math.floor(Number(v)))
+    .pipe(
+      z.number().int().min(1, `${field} must be 1-100000`).max(100000, `${field} must be 1-100000`),
+    )
+
+const settingsSchema = z.object({
+  trendingThreshold: threshold('trendingThreshold').optional(),
+  popularThreshold: threshold('popularThreshold').optional(),
+  featuredTiers: z
+    .array(
+      z.object({
+        downloads: z
+          .unknown()
+          .transform((v) => Math.floor(Number(v)))
+          .pipe(
+            z
+              .number()
+              .int()
+              .min(1, 'each tier needs downloads 1-1000000 and durationDays 1-30')
+              .max(1000000, 'each tier needs downloads 1-1000000 and durationDays 1-30'),
+          ),
+        durationDays: z
+          .unknown()
+          .transform((v) => Math.floor(Number(v)))
+          .pipe(
+            z
+              .number()
+              .int()
+              .min(1, 'each tier needs downloads 1-1000000 and durationDays 1-30')
+              .max(30, 'each tier needs downloads 1-1000000 and durationDays 1-30'),
+          ),
+      }),
+      { message: 'featuredTiers must be an array of max 10 tiers' },
+    )
+    .max(10, 'featuredTiers must be an array of max 10 tiers')
+    .optional(),
+  badgesEnabled: z
+    .unknown()
+    .transform((v) => Boolean(v))
+    .optional(),
+})
 
 // PUT /api/admin/badges/settings — تحديث العتبات والمستويات.
 // newDurationHours / updatedDurationHours نظامية — أي قيم مرسلة تُتجاهل.
 export async function PUT(req: NextRequest) {
   try {
     const user = await requireModerator()
-    const body = (await req.json().catch(() => ({}))) as SettingsBody
+    const rawBody = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    const parsed = settingsSchema.safeParse(rawBody ?? {})
+    if (!parsed.success) {
+      return validationFail(parsed.error.issues[0]?.message ?? 'invalid settings')
+    }
+    const body = parsed.data
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data: any = {}
-    if (body.trendingThreshold !== undefined) {
-      const v = Math.floor(Number(body.trendingThreshold))
-      if (!(v >= 1 && v <= 100000)) return validationFail('trendingThreshold must be 1-100000')
-      data.trendingThreshold = v
-    }
-    if (body.popularThreshold !== undefined) {
-      const v = Math.floor(Number(body.popularThreshold))
-      if (!(v >= 1 && v <= 100000)) return validationFail('popularThreshold must be 1-100000')
-      data.popularThreshold = v
-    }
+    const data: {
+      trendingThreshold?: number
+      popularThreshold?: number
+      featuredTiers?: Prisma.InputJsonValue
+      badgesEnabled?: boolean
+    } = {}
+    if (body.trendingThreshold !== undefined) data.trendingThreshold = body.trendingThreshold
+    if (body.popularThreshold !== undefined) data.popularThreshold = body.popularThreshold
     if (body.featuredTiers !== undefined) {
-      if (!Array.isArray(body.featuredTiers) || body.featuredTiers.length > 10) {
-        return validationFail('featuredTiers must be an array of max 10 tiers')
-      }
-      const tiers = (body.featuredTiers as unknown[]).map((t) => {
-        const tier = t as Record<string, unknown>
-        return {
-          downloads: Math.floor(Number(tier.downloads)),
-          durationDays: Math.floor(Number(tier.durationDays)),
-        }
-      })
-      if (
-        tiers.some(
-          (t) =>
-            !(t.downloads >= 1 && t.downloads <= 1000000) ||
-            !(t.durationDays >= 1 && t.durationDays <= 30),
-        )
-      ) {
-        return validationFail('each tier needs downloads 1-1000000 and durationDays 1-30')
-      }
       // normalizeTiers يرتب ويسقط غير الصالح؛ نرفض إن لم يتبقَّ شيء
-      const normalized = normalizeTiers(tiers)
-      const looksValid = tiers.every(
-        (t) => t.downloads >= 1 && t.durationDays >= 1,
-      )
-      if (!looksValid || normalized.length === 0) return validationFail('invalid tiers')
-      data.featuredTiers = normalized
+      const normalized = normalizeTiers(body.featuredTiers)
+      if (normalized.length === 0) return validationFail('invalid tiers')
+      data.featuredTiers = JSON.parse(JSON.stringify(normalized)) as Prisma.InputJsonValue
     }
-    if (body.badgesEnabled !== undefined) {
-      data.badgesEnabled = Boolean(body.badgesEnabled)
-    }
+    if (body.badgesEnabled !== undefined) data.badgesEnabled = body.badgesEnabled
     if (Object.keys(data).length === 0) return validationFail('nothing to update')
 
     const before = await db.badgeSettings.findUnique({ where: { id: 'default' } })

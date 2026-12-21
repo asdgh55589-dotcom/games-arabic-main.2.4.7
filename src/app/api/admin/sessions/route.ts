@@ -1,5 +1,7 @@
+import type { Prisma } from '@prisma/client'
 import { type NextRequest, NextResponse } from 'next/server'
 import { forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { authErrorStatus, requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -15,13 +17,15 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url)
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '50', 10)))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 50,
+      maxLimit: 100,
+    })
     const search = searchParams.get('search')?.trim() || ''
     const device = searchParams.get('device')?.trim() || ''
     const time = searchParams.get('time')?.trim() || '' // hour|day|week
 
-    const where: any = {
+    const where: Prisma.SessionWhereInput = {
       expiresAt: { gt: new Date() }, // نشط فقط
     }
 

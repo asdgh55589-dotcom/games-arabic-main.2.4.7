@@ -16,6 +16,7 @@
  * (hashIdentity) لا عنوان IP خاماً.
  */
 
+import type { Prisma } from '@prisma/client'
 import { getUserIdFromRequestCookies } from './auth'
 import { refreshBadgesOnDownload } from './badges'
 import { logger } from './logger'
@@ -223,6 +224,46 @@ async function shouldCount(
   return { fresh, identity }
 }
 
+/**
+ * Minimal structural DB surface per counter function (replaces `db: any`).
+ * The real PrismaClient satisfies every shape; tests pass small mocks.
+ * `$transaction` stays optional to preserve the no-transaction fallback.
+ */
+interface CounterDelegates {
+  mod: {
+    update: (args: Prisma.ModUpdateArgs) => Promise<unknown>
+    findUnique?: (args: {
+      where: { id: string }
+      select: { gameId: true; seriesId: true }
+    }) => Promise<{ gameId: string | null; seriesId: string | null } | null>
+  }
+  team: { update: (args: Prisma.TeamUpdateArgs) => Promise<unknown> }
+  modView: { create: (args: Prisma.ModViewCreateArgs) => Promise<unknown> }
+  downloadClick: { create: (args: Prisma.DownloadClickCreateArgs) => Promise<unknown> }
+  commentSectionClick: {
+    create: (args: Prisma.CommentSectionClickCreateArgs) => Promise<unknown>
+  }
+  homepageAd: { update: (args: Prisma.HomepageAdUpdateArgs) => Promise<unknown> }
+  adClick: { create: (args: Prisma.AdClickCreateArgs) => Promise<unknown> }
+  news: { update: (args: Prisma.NewsUpdateArgs) => Promise<unknown> }
+  newsView: { create: (args: Prisma.NewsViewCreateArgs) => Promise<unknown> }
+  newsClick: { create: (args: Prisma.NewsClickCreateArgs) => Promise<unknown> }
+  game?: { update: (args: Prisma.GameUpdateArgs) => Promise<unknown> }
+  series?: { update: (args: Prisma.SeriesUpdateArgs) => Promise<unknown> }
+  $transaction?: <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>
+}
+
+type ModViewDb = Pick<CounterDelegates, 'mod' | 'modView' | '$transaction'>
+type TeamViewDb = Pick<CounterDelegates, 'team'>
+type CommentClickDb = Pick<CounterDelegates, 'commentSectionClick'>
+type DownloadDb = Pick<
+  CounterDelegates,
+  'mod' | 'downloadClick' | 'game' | 'series' | '$transaction'
+>
+type AdClickDb = Pick<CounterDelegates, 'homepageAd' | 'adClick'>
+type NewsViewDb = Pick<CounterDelegates, 'news' | 'newsView'>
+type NewsClickDb = Pick<CounterDelegates, 'news' | 'newsClick'>
+
 export interface RecordResult {
   counted: boolean
 }
@@ -231,7 +272,11 @@ export interface RecordResult {
  * تسجيل مشاهدة تعريب — تكتب صف ModView وتزيد العداد فقط للمشاهدة الفريدة.
  * يُرجع counted=false للمكرر أو الـ bots أو الطلب الداخلي من الخادم.
  */
-export async function recordModView(modId: string, req: Request, db: any): Promise<RecordResult> {
+export async function recordModView(
+  modId: string,
+  req: Request,
+  db: ModViewDb,
+): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
   // C1 — الطلب الداخلي (ISR self-fetch) لا يُحتسب أبداً
@@ -257,7 +302,7 @@ export async function recordModView(modId: string, req: Request, db: any): Promi
   // Atomic transaction for view count — مع fallback لـ test mocks
   try {
     if (typeof db.$transaction === 'function') {
-      await db.$transaction(async (tx: any) => {
+      await db.$transaction(async (tx) => {
         // نكتب الصف أولاً: لو رُفض بـ P2002 (تكرار في نفس اليوم) تتوقف
         // العملية قبل زيادة العدّاد، فلا نُضخّم المشاهدات.
         await tx.modView.create({ data: modViewData })
@@ -287,7 +332,11 @@ export async function recordModView(modId: string, req: Request, db: any): Promi
 /**
  * تسجيل مشاهدة صفحة فريق — عداد Team.views مع dedup بنفس سياسة المشاهدات.
  */
-export async function recordTeamView(teamId: string, req: Request, db: any): Promise<RecordResult> {
+export async function recordTeamView(
+  teamId: string,
+  req: Request,
+  db: TeamViewDb,
+): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
 
@@ -309,7 +358,7 @@ export async function recordTeamView(teamId: string, req: Request, db: any): Pro
 export async function recordCommentSectionClick(
   modId: string,
   req: Request,
-  db: any,
+  db: CommentClickDb,
 ): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
@@ -347,7 +396,7 @@ export async function recordDownload(
     userId?: string | null
   },
   req: Request,
-  db: any,
+  db: DownloadDb,
 ): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
@@ -383,7 +432,7 @@ export async function recordDownload(
   // Atomic transaction: Mod + DownloadClick + Game + Series — مع fallback للـ test mocks
   try {
     if (typeof db.$transaction === 'function') {
-      await db.$transaction(async (tx: any) => {
+      await db.$transaction(async (tx) => {
         // الصف أولاً — لو رُفض بـ P2002 لا نزيد عدّاد التحميلات
         await tx.downloadClick.create({ data: downloadClickData })
         await tx.mod.update({
@@ -475,7 +524,11 @@ export async function recordDownload(
 /**
  * تسجيل نقرة إعلان — يزيد HomepageAd.clicksCount ويسجل AdClick فقط للنقرات الفريدة.
  */
-export async function recordAdClick(adId: string, req: Request, db: any): Promise<RecordResult> {
+export async function recordAdClick(
+  adId: string,
+  req: Request,
+  db: AdClickDb,
+): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
 
@@ -506,7 +559,11 @@ export async function recordAdClick(adId: string, req: Request, db: any): Promis
 /**
  * تسجيل مشاهدة خبر — يزيد News.views ويسجل NewsView فقط للمشاهدات الفريدة.
  */
-export async function recordNewsView(newsId: string, req: Request, db: any): Promise<RecordResult> {
+export async function recordNewsView(
+  newsId: string,
+  req: Request,
+  db: NewsViewDb,
+): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
 
@@ -538,7 +595,7 @@ export async function recordNewsView(newsId: string, req: Request, db: any): Pro
 export async function recordNewsClick(
   newsId: string,
   req: Request,
-  db: any,
+  db: NewsClickDb,
 ): Promise<RecordResult> {
   const userAgent = req.headers.get('user-agent')
   if (isBot(userAgent)) return { counted: false }
@@ -547,8 +604,6 @@ export async function recordNewsClick(
   if (!fresh) return { counted: false }
 
   const ip = getClientIP(req)
-  const referrer = req.headers.get('referer')
-
   await Promise.all([
     db.news.update({
       where: { id: newsId },
@@ -560,7 +615,6 @@ export async function recordNewsClick(
         userId: identity.authenticated ? identity.identity.slice(2) : null,
         ipAddress: identity.authenticated ? null : ip,
         userAgent: userAgent?.substring(0, 200) || null,
-        referrer,
       },
     }),
   ])

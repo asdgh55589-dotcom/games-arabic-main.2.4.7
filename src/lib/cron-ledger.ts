@@ -99,9 +99,9 @@ export async function claimRun(jobName: string, windowKey: string | null): Promi
     })
 
     return { alreadyRan: false, jobId: job.id }
-  } catch (err: any) {
+  } catch (err) {
     // Handle race conditions
-    if (err?.code === 'P2002') {
+    if ((err as { code?: string })?.code === 'P2002') {
       return { alreadyRan: true, jobId: null }
     }
     throw err

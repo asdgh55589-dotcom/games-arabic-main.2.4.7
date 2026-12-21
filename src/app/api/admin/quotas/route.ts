@@ -1,10 +1,47 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { authErrorStatus, requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
 import { BUILTIN_QUOTAS, QUOTA_RANKS } from '@/lib/quota'
+
+// Same coercion (Math.floor(Number(...))), bounds, and messages as the
+// previous hand-rolled checks; field order preserves error precedence.
+const quotaPolicySchema = z.object({
+  rank: z.enum(QUOTA_RANKS, { message: 'الرتبة غير صالحة' }),
+  uploadsPerDay: z
+    .number()
+    .transform((v) => Math.floor(v))
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(1, 'عدد الرفعات اليومي يجب أن يكون بين 1 و 100000')
+        .max(100000, 'عدد الرفعات اليومي يجب أن يكون بين 1 و 100000'),
+    ),
+  maxFileBytes: z
+    .number()
+    .transform((v) => Math.floor(v))
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(1024 * 1024, 'الحد الأقصى لحجم الملف يجب أن يكون بين 1MB و 1TB')
+        .max(1024 ** 4, 'الحد الأقصى لحجم الملف يجب أن يكون بين 1MB و 1TB'),
+    ),
+  totalBytes: z
+    .number()
+    .transform((v) => Math.floor(v))
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(1024 * 1024, 'المساحة الإجمالية يجب أن تكون بين 1MB و 1TB')
+        .max(1024 ** 4, 'المساحة الإجمالية يجب أن تكون بين 1MB و 1TB'),
+    ),
+})
 
 // GET /api/admin/quotas — rank policies with effective values (admin+ only)
 export async function GET() {
@@ -51,23 +88,18 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => null)
-    const rank = typeof body?.rank === 'string' ? body.rank : ''
-    const uploadsPerDay = Math.floor(Number(body?.uploadsPerDay))
-    const maxFileBytes = Math.floor(Number(body?.maxFileBytes))
-    const totalBytes = Math.floor(Number(body?.totalBytes))
-
-    if (!QUOTA_RANKS.includes(rank as (typeof QUOTA_RANKS)[number])) {
-      return validationFail('الرتبة غير صالحة')
+    // Coerce numeric fields exactly as before (Number(...) then floor in
+    // the schema); non-object bodies fail on the rank field first.
+    const parsed = quotaPolicySchema.safeParse({
+      rank: typeof body?.rank === 'string' ? body.rank : '',
+      uploadsPerDay: Number(body?.uploadsPerDay),
+      maxFileBytes: Number(body?.maxFileBytes),
+      totalBytes: Number(body?.totalBytes),
+    })
+    if (!parsed.success) {
+      return validationFail(parsed.error.issues[0]?.message ?? 'الرتبة غير صالحة')
     }
-    if (!Number.isInteger(uploadsPerDay) || uploadsPerDay < 1 || uploadsPerDay > 100000) {
-      return validationFail('عدد الرفعات اليومي يجب أن يكون بين 1 و 100000')
-    }
-    if (!Number.isInteger(maxFileBytes) || maxFileBytes < 1024 * 1024 || maxFileBytes > 1024 ** 4) {
-      return validationFail('الحد الأقصى لحجم الملف يجب أن يكون بين 1MB و 1TB')
-    }
-    if (!Number.isInteger(totalBytes) || totalBytes < 1024 * 1024 || totalBytes > 1024 ** 4) {
-      return validationFail('المساحة الإجمالية يجب أن تكون بين 1MB و 1TB')
-    }
+    const { rank, uploadsPerDay, maxFileBytes, totalBytes } = parsed.data
 
     const policy = await db.quotaPolicy.upsert({
       where: { rank },
