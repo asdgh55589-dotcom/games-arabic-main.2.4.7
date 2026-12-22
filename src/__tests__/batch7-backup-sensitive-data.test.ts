@@ -303,12 +303,37 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
       partial: true,
       tables: { user: 1, session: 1, apiKey: 1, mod: 1 },
       data: {
-        user: [{ id: 'u1', username: 'alice', password: SECRETS.userPassword }],
+        user: [
+          {
+            id: 'u1',
+            username: 'alice',
+            email: 'alice@example.com',
+            password: SECRETS.userPassword,
+          },
+        ],
         session: [{ id: 's1', token: SECRETS.sessionToken }],
         apiKey: [{ id: 'k1', key: SECRETS.apiKeyRaw, keyHash: SECRETS.apiKeyHash }],
         passwordResetToken: [{ id: 'p1', tokenHash: SECRETS.resetHash }],
         oAuthAccount: [{ id: 'o1', providerAccountId: SECRETS.oauthId }],
-        mod: [{ id: 'm1', name: 'Mod', data: { refreshToken: SECRETS.nestedToken } }],
+        mod: [
+          {
+            id: 'm1',
+            slug: 'mod',
+            name: 'Mod',
+            summary: 's',
+            description: 'd',
+            authorId: 'u1',
+            gameId: 'g1',
+            thumbnailUrl: 'https://example.com/t.png',
+            imageUrl: 'https://example.com/i.png',
+            galleryUrls: '[]',
+            version: '1',
+            fileSize: '1',
+            fileFormat: 'zip',
+            tags: '',
+            data: { refreshToken: SECRETS.nestedToken },
+          },
+        ],
       },
     }
     const clean = sanitizeJsonBackupPayload(legacy)
@@ -457,17 +482,17 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
         joinedAt: '2026-01-01T00:00:00.000Z',
       },
     ])
-    expect(clean.data.mod).toHaveLength(1)
-    expect(clean.data.mod[0].name).toBe('Mod')
-    expect(clean.data.mod[0].description).toBeUndefined()
-    expect(clean.data.mod[0].galleryUrls).toBeUndefined()
-    expect(clean.data.notification[0].data).toBeUndefined()
+    // Rows with nested objects under approved scalar fields (and
+    // missing required fields) are invalid as a whole and dropped,
+    // never field-trimmed into a partial row.
+    expect(clean.data.mod).toEqual([])
+    expect(clean.data.notification).toEqual([])
     expect(clean.data.siteSetting).toBeUndefined()
     expect(clean.referenceOnly.data.siteSetting).toEqual([
       { id: 'ss1', key: 'site_name', value: 'Games Arabic' },
     ])
     expect(clean.tables.user).toBe(1)
-    expect(clean.tables.mod).toBe(1)
+    expect(clean.tables.mod).toBe(0)
   })
 
   it('tampered artifact cannot create/promote owner or admin, or alter privilege state', async () => {
@@ -501,7 +526,26 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
           },
         ],
         creatorRequest: [{ id: 'cr1', userId: 'attacker', status: 'approved', reviewedBy: 'x' }],
-        mod: [{ id: 'm1', name: 'Mod', scheduledPost: true, socialPostId: 'sp1' }],
+        mod: [
+          {
+            id: 'm1',
+            slug: 'mod',
+            name: 'Mod',
+            summary: 's',
+            description: 'd',
+            authorId: 'attacker',
+            gameId: 'g1',
+            thumbnailUrl: 'https://example.com/t.png',
+            imageUrl: 'https://example.com/i.png',
+            galleryUrls: '[]',
+            version: '1',
+            fileSize: '1',
+            fileFormat: 'zip',
+            tags: '',
+            scheduledPost: true,
+            socialPostId: 'sp1',
+          },
+        ],
         staffPageAccess: [{ id: 'spa1', userId: 'attacker', pageKey: 'backup' }],
         quotaOverride: [{ id: 'q1', userId: 'attacker', uploadsPerDay: 99999 }],
         ipBan: [{ id: 'b1', ipAddress: '203.0.113.1' }],
@@ -535,9 +579,10 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     expect(JSON.stringify(clean)).not.toContain(SECRETS.sessionToken)
   })
 
-  it('malformed payloads sanitize to an empty partial artifact, never throw', async () => {
+  it('malformed payloads sanitize to an empty partial artifact; invalid JSON is rejected', async () => {
     const { sanitizeJsonBackupPayload } = await import('@/lib/backup')
-    for (const bad of [null, undefined, 'x', 42, [], { data: 'x' }, { data: { user: 'x' } }]) {
+    expect(() => sanitizeJsonBackupPayload('x')).toThrow(/invalid JSON/)
+    for (const bad of [null, undefined, 42, [], { data: 'x' }, { data: { user: 'x' } }]) {
       const clean = sanitizeJsonBackupPayload(bad)
       expect(clean.partial).toBe(true)
       expect(clean.data).toEqual({})

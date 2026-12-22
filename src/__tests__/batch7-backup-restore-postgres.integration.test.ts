@@ -1,0 +1,250 @@
+/**
+ * batch7-backup-restore-postgres.integration.test.ts — Batch 7 Scope A
+ *
+ * Real-PostgreSQL restore integration test. Skipped unless
+ * BACKUP_RESTORE_PG_TEST_URL points at a throwaway local database
+ * (host must be 127.0.0.1 or localhost; anything else fails the suite
+ * rather than touching a real database). Prepare it with:
+ *
+ *   initdb /tmp/pgdata && pg_ctl -D /tmp/pgdata -o '-p 55432' start
+ *   createdb -h 127.0.0.1 -p 55432 backup_restore_test
+ *   DATABASE_URL=postgresql://postgres@127.0.0.1:55432/backup_restore_test \
+ *   DIRECT_URL=postgresql://postgres@127.0.0.1:55432/backup_restore_test \
+ *     npx prisma migrate deploy
+ *   BACKUP_RESTORE_PG_TEST_URL=postgresql://postgres@127.0.0.1:55432/backup_restore_test \
+ *     npx jest src/__tests__/batch7-backup-restore-postgres.integration.test.ts
+ */
+// restoreJsonBackup is always called with the explicit throwaway
+// client below; mock the app singleton so importing backup.ts does
+// not require DATABASE_URL when this suite is skipped.
+jest.mock('@/lib/db', () => ({ db: {} }))
+
+import { PrismaClient } from '@prisma/client'
+import { type JsonBackupRestoreClient, restoreJsonBackup } from '@/lib/backup'
+
+const testUrl = process.env.BACKUP_RESTORE_PG_TEST_URL
+const describePg = testUrl ? describe : describe.skip
+
+describePg('JSON backup restore — throwaway PostgreSQL', () => {
+  let prisma: PrismaClient
+  const client = () => prisma as unknown as JsonBackupRestoreClient
+
+  beforeAll(async () => {
+    const url = new URL(testUrl as string)
+    if (!['127.0.0.1', 'localhost'].includes(url.hostname)) {
+      throw new Error(`refusing non-local test database host: ${url.hostname}`)
+    }
+    // Test-only client against the throwaway database above; app code
+    // always uses the @/lib/db singleton.
+    prisma = new PrismaClient({ datasourceUrl: testUrl })
+    await prisma.$connect()
+    // Clean slate for the tables this suite touches, children first.
+    await prisma.report.deleteMany()
+    await prisma.modFileLink.deleteMany()
+    await prisma.modFile.deleteMany()
+    await prisma.downloadClick.deleteMany()
+    await prisma.uploadAsset.deleteMany()
+    await prisma.news.deleteMany()
+    await prisma.mod.deleteMany()
+    await prisma.team.deleteMany()
+    await prisma.game.deleteMany()
+    await prisma.siteSetting.deleteMany()
+    await prisma.quotaPolicy.deleteMany()
+    await prisma.user.deleteMany()
+  })
+
+  afterAll(async () => {
+    await prisma.$disconnect()
+  })
+
+  const game = (overrides: Record<string, unknown> = {}) => ({
+    id: 'g1',
+    slug: 'game-one',
+    name: 'Game One',
+    tagline: 't',
+    description: 'd',
+    bannerUrl: 'https://example.com/b.png',
+    thumbnailUrl: 'https://example.com/t.png',
+    category: 'rpg',
+    platform: 'pc',
+    releaseYear: 2024,
+    ...overrides,
+  })
+  const mod = (overrides: Record<string, unknown> = {}) => ({
+    id: 'm1',
+    slug: 'mod-one',
+    name: 'Mod One',
+    summary: 's',
+    description: 'd',
+    authorId: 'u1',
+    gameId: 'g1',
+    thumbnailUrl: 'https://example.com/t.png',
+    imageUrl: 'https://example.com/i.png',
+    galleryUrls: '[]',
+    version: '1',
+    fileSize: '1',
+    fileFormat: 'zip',
+    tags: '',
+    ...overrides,
+  })
+
+  it('identity collisions, unique conflicts, invalid rows, resets, config isolation', async () => {
+    await prisma.user.create({
+      data: { id: 'owner1', username: 'owner', email: 'owner@example.com', role: 'owner' },
+    })
+    await prisma.game.create({ data: game({ id: 'g-existing' }) as never })
+    await prisma.siteSetting.create({
+      data: { id: 'ss0', key: 'maintenance_enabled', value: 'false' },
+    })
+    await prisma.quotaPolicy.create({ data: { id: 'q0', rank: 'member', uploadsPerDay: 5 } })
+
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'evil1', username: 'notowner', email: 'owner@example.com' },
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+            { id: 'u2', username: 'bad email', email: 'not-an-email' },
+          ],
+          game: [game({ id: 'g-artifact' }), game({ id: 'g2', slug: 'game-two' })],
+          team: [{ id: 't1', slug: 'team', name: 'Team', isOfficial: true }],
+          mod: [
+            mod({ id: 'm-evil', slug: 'evil', authorId: 'evil1', workflowStatus: 'PUBLISHED' }),
+            mod({ id: 'm-owner', slug: 'owner-mod', authorId: 'owner1' }),
+            mod({ id: 'm-child', slug: 'child', gameId: 'g-artifact' }),
+            mod({
+              id: 'm1',
+              gameId: 'g2',
+              teamId: 't1',
+              workflowStatus: 'PUBLISHED',
+              isFeatured: true,
+              translationType: 'official',
+              downloads: 99999,
+            }),
+          ],
+          news: [
+            {
+              id: 'n-evil',
+              slug: 'evil-news',
+              title: 'Evil',
+              authorId: 'evil1',
+              isSticky: true,
+              visible: true,
+            },
+            {
+              id: 'n1',
+              slug: 'news',
+              title: 'News',
+              authorId: 'u1',
+              isSticky: true,
+              visible: true,
+            },
+          ],
+          modFile: [
+            { id: 'mf1', modId: 'm1', title: 'F', version: '1', fileSize: '1', fileFormat: 'zip' },
+          ],
+          modFileLink: [
+            {
+              id: 'l1',
+              fileId: 'mf1',
+              url: 'https://e/f',
+              bytes: '9223372036854775807',
+              uploadedBy: 'u1',
+            },
+            { id: 'l2', fileId: 'mf1', url: 'https://e/g', bytes: '9223372036854775808' },
+          ],
+          report: [
+            { id: 'r1', targetType: 'mod', reason: 'spam', status: 'bogus', reporterId: 'u1' },
+            {
+              id: 'r2',
+              targetType: 'mod',
+              reason: 'spam',
+              reporterId: 'u1',
+              status: 'resolved',
+              actionTaken: 'perm_ban',
+              fraudScore: 0.9,
+            },
+          ],
+          // Operational config smuggled into data: never applied.
+          siteSetting: [{ id: 'ss1', key: 'maintenance_enabled', value: 'true' }],
+          quotaPolicy: [{ id: 'q1', rank: 'member', uploadsPerDay: 1000000 }],
+        },
+      },
+      client(),
+    )
+
+    const users = await prisma.user.findMany({ orderBy: { id: 'asc' } })
+    expect(users.map((u) => u.id)).toEqual(['owner1', 'u1'])
+    expect(users[0].role).toBe('owner')
+    expect(users[1].role).toBe('member')
+    const mods = await prisma.mod.findMany()
+    expect(mods.map((m) => m.id)).toEqual(['m1'])
+    expect(mods[0].workflowStatus).toBe('DRAFT')
+    expect(mods[0].isFeatured).toBe(false)
+    expect(mods[0].translationType).toBe('unofficial')
+    expect(mods[0].downloads).toBe(0)
+    const news = await prisma.news.findMany()
+    expect(news.map((n) => n.id)).toEqual(['n1'])
+    expect(news[0].visible).toBe(false)
+    expect(news[0].isSticky).toBe(false)
+    expect((await prisma.team.findUnique({ where: { id: 't1' } }))?.isOfficial).toBe(false)
+    expect(await prisma.modFileLink.count()).toBe(1)
+    const reports = await prisma.report.findMany()
+    expect(reports.map((r) => r.id)).toEqual(['r2'])
+    expect(reports[0].status).toBe('new')
+    expect(reports[0].actionTaken).toBeNull()
+    expect(reports[0].fraudScore).toBe(0)
+    expect(
+      (await prisma.siteSetting.findUnique({ where: { key: 'maintenance_enabled' } }))?.value,
+    ).toBe('false')
+    expect(
+      (await prisma.quotaPolicy.findUnique({ where: { rank: 'member' } }))?.uploadsPerDay,
+    ).toBe(5)
+    const byKey = Object.fromEntries(report.skipped.map((s) => [`${s.table}:${s.key}`, s.reason]))
+    expect(byKey['mod:m-evil']).toBe('blocked-identity')
+    expect(byKey['mod:m-owner']).toBe('untrusted-identity-reference')
+    expect(byKey['mod:m-child']).toBe('dependency-blocked')
+    expect(byKey['game:g-artifact']).toBe('unique-collision')
+    expect(byKey['report:r1']).toBe('invalid-row')
+    expect(byKey['modFileLink:l2']).toBe('invalid-row')
+    expect(report.referenceOnlyIgnored.siteSetting).toBe(1)
+  })
+
+  it('genuine database failure rolls back the whole transaction', async () => {
+    const wrap = (target: JsonBackupRestoreClient): JsonBackupRestoreClient =>
+      new Proxy(target, {
+        get(t, prop, receiver) {
+          if (prop === '$transaction') {
+            return (fn: (tx: JsonBackupRestoreClient) => Promise<unknown>) =>
+              (t.$transaction as (f: typeof fn) => Promise<unknown>)((tx) => fn(wrap(tx)))
+          }
+          if (prop === 'mod') {
+            const delegate = Reflect.get(t, prop, receiver) as Record<string, unknown>
+            return {
+              ...delegate,
+              createMany: async () => {
+                throw new Error('simulated infrastructure failure')
+              },
+            }
+          }
+          const value = Reflect.get(t, prop, receiver)
+          return typeof value === 'function' ? value.bind(t) : value
+        },
+      }) as JsonBackupRestoreClient
+    const failing = wrap(client())
+    await expect(
+      restoreJsonBackup(
+        {
+          data: {
+            user: [{ id: 'u9', username: 'dave', email: 'dave@example.com' }],
+            game: [game({ id: 'g9', slug: 'game-nine' })],
+            mod: [mod({ id: 'm9', slug: 'mod-nine', authorId: 'u9', gameId: 'g9' })],
+          },
+        },
+        failing,
+      ),
+    ).rejects.toThrow('simulated infrastructure failure')
+    expect(await prisma.user.findUnique({ where: { id: 'u9' } })).toBeNull()
+    expect(await prisma.game.findUnique({ where: { id: 'g9' } })).toBeNull()
+  })
+})

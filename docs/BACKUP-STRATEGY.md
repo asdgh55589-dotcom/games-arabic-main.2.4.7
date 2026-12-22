@@ -141,7 +141,10 @@ Alert if no successful backup exists within 8 days (restore history) or 10 days
 ## §7 JSON fallback backup (admin-triggered, confidential)
 
 `POST /api/admin/backup` (owner-only; no download/restore endpoint)
-runs pg_dump first. Only when pg_dump fails does it fall back to a
+runs pg_dump first (plain format, `--schema=public`, unlike the
+weekly script's custom format in §3). If the `pg_dump` binary is
+missing the backup **fails** with no JSON fallback; on other pg_dump
+failures (or an empty dump) it falls back to a
 JSON dump (`src/lib/backup.ts`, payload v1.3), marked `partial` —
 data-only, no schema/enums/indexes/sequences/RLS, restore needs
 `prisma migrate deploy` first, and the partial artifact is never
@@ -190,35 +193,91 @@ schema model is classified exactly once in `src/lib/backup.ts`:
    a reviewer deliberately adds it to the allowlist.
 
 **Restore is insert-only and collision-safe** (`restoreJsonBackup`).
-The artifact is sanitized first (`sanitizeJsonBackupPayload`;
-oversized payloads are rejected, not trimmed), then rows are only
-ever INSERTed (`createMany` + `skipDuplicates`) inside **one
-transaction** — any failure rolls the whole restore back, so no
-partial state is left behind, and the skip/insert report is returned
-only after commit. Nothing is updated, upserted, merged, or resolved
-by email matching: ID, email, and username collisions (against the
-database or within the artifact) skip the incoming row and are
-reported with a reason; rows whose required parent is unavailable
-skip as `missing-parent`; optional foreign keys to unavailable
-parents are nulled. Manual runbook: prepare the target with
+The artifact (object, JSON string, or JSON/gzip bytes) is rejected
+before parsing if its decompressed JSON exceeds the strict byte cap
+(`JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes`, 64 MiB; row caps also
+apply), then sanitized and strictly row-validated: required fields,
+nullability, Prisma enum values, Int32/BigInt-int8/finite-float
+ranges, string lengths, and identity formats (email shape; username
+non-blank with no whitespace, control, or zero-width characters; no
+surrounding whitespace). An invalid row is skipped individually as
+`invalid-row` with the precise fields in the report detail — never
+coerced, field-trimmed, or allowed to roll back valid rows. Rows are
+only ever INSERTed (`createMany` + `skipDuplicates`) inside **one
+transaction** — a genuine database/infrastructure failure rolls the
+whole restore back, so no partial state is left behind, and the
+skip/insert report is returned only after commit. Validation,
+collision, and dependency skips are reported outcomes, not failures.
+Nothing is updated, upserted, merged, or resolved by email matching:
+ID, email, username, slug, and composite-unique collisions (against
+the database — pre-checked — or within the artifact) skip the
+incoming row with a reason. A parent row is available to children
+only after its insertion is verified by re-querying the inserted
+ids; a database-skipped parent is reported by its real id
+(`database-duplicate`) and its children skip as
+`dependency-blocked`, transitively, instead of attaching to a
+pre-existing row or failing a foreign key. Rows whose required
+parent exists nowhere skip as `missing-parent`; nullable foreign
+keys to unknown parents are nulled. Structural children (files,
+download links, tabs, videos, team structure, ticket messages,
+histories) may only attach to a parent inserted by the same restore,
+never to a pre-existing trusted parent; categorisation/interaction
+links to verified pre-existing non-user parents (a mod's game, a
+bookmark's mod) are allowed, except team/series affiliation and
+upload/analytics file pointers, which are nulled when they name a
+pre-existing parent. Manual runbook: prepare the target with
 `prisma migrate deploy`, preserve/re-provision the trusted Owner
 out of band, run `restoreJsonBackup` once, then review its report —
 every skip is a deliberate operator decision to resolve by hand, not
 by re-running with different semantics.
 
+**Identity attribution.** A restored row may reference a user only
+if that user row was itself inserted by the same restore (complete
+FK/reference map in `JSON_BACKUP_FOREIGN_KEYS`, including plain
+identity scalars such as `uploadAsset.userId`,
+`downloadClick.userId/fileId/linkId`, analytics userIds, and
+`modFileLink.uploadedBy`). A collided, invalid, or otherwise blocked
+artifact identity blocks every dependent row
+(`blocked-identity`), required and optional fields alike — an
+official/featured mod or sticky news item attributed to a collided
+Owner is not inserted and is never silently re-attributed by
+nulling. A direct reference to any pre-existing user, including the
+trusted Owner/Admin, likewise skips the row
+(`untrusted-identity-reference`). Consequence, deliberately: content
+belonging to accounts that already exist in the target (the
+preserved Owner above all) does **not** come back through JSON
+restore; the operator re-attributes or re-creates it by hand after
+reviewing the report. Only restore artifacts from controlled
+custody: insert-only prevents promotion/overwrite and attribution
+to existing accounts, not insertion of new member rows and their
+(unpublished, reset) content from an untrusted artifact.
+
 Privilege is never restored from an artifact: `user` rows carry only
 id/username/email/joinedAt (no role, specialRoles, tier, ban state,
-or auth linkage), and team-membership role/status, creator-request
+or auth linkage), team-membership role/status, creator-request
 review state, team `ownerId`, and mod social-scheduling state are
-stripped. Because restore is insert-only, a colliding artifact row
-cannot overwrite or re-link the existing trusted Owner — it is
-skipped and reported; a non-colliding imported user is a new member
-by schema default (including via the email-match auth fallback).
-Insert-only prevents promotion/overwrite, not insertion of new
-member rows from an untrusted artifact, so only restore artifacts
-from controlled custody. Roles are re-granted deliberately after
-restore; sessions, API keys, reset links, and OAuth links do not
-return — users sign in again and keys are re-issued.
+stripped, and privilege-adjacent trust indicators that are exported
+for reference are reset/stripped on restore
+(`JSON_BACKUP_RESTORE_FIELD_RESETS` /
+`JSON_BACKUP_RESTORE_STRIPPED_FIELDS` in `src/lib/backup.ts`, the
+authoritative list): a mod restores as an unpublished (`DRAFT`),
+unfeatured, untrending, unofficial draft with zeroed
+counters/ratings/quality and no reviewer/publication state; game/
+series/team featured and official flags and counters reset; news
+restores invisible, unsticky, non-featured with zeroed counters;
+comments restore hidden and unpinned with zeroed likes; reports
+restore as `new` with no assignee, resolution, action, fraud score,
+or repeat-offense level, and fraud signals/history reset; ticket
+status/priority/assignment reset and ticket messages are never
+internal; tier history cannot raise a tier (`toTier` reset to
+`fromTier`, trigger stripped); workflow history resets to `DRAFT`;
+custom tabs restore invisible; team achievements restore at zero
+progress; notifications restore already-read with actor/target-URL
+stripped. Legitimate content still restores in that safe state; a
+trusted operator re-publishes, re-features, re-marks official, and
+re-grants roles deliberately afterwards. Sessions, API keys, reset
+links, and OAuth links do not return — users sign in again and keys
+are re-issued.
 
 Legacy artifacts: JSON backups created before Batch 7 DID include
 session tokens, API keys, reset-token hashes, and OAuth rows (see

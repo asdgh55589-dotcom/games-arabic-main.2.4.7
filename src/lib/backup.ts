@@ -360,15 +360,23 @@ export async function createDatabaseBackup(): Promise<BackupInfo> {
  * id/username/email/joinedAt (no role, specialRoles, tier, ban state,
  * or auth linkage), team-membership role/status, creator-request
  * review state, team ownerId, and mod social-scheduling state are
- * stripped, and operational/security tables (audit log, IP bans,
+ * stripped, operational/security tables (audit log, IP bans,
  * scheduled/notification jobs, quota overrides, trust scores, user
- * actions) are excluded entirely. Restore (restoreJsonBackup, an
+ * actions) are excluded entirely, and privilege-adjacent fields that
+ * are allowlisted for reference (mod workflow/featured/official/
+ * quality/counters, team/series official, news visible/sticky,
+ * report action/fraud score, internal ticket messages, tier-history
+ * target, ...) are reset/stripped on restore — see
+ * JSON_BACKUP_RESTORE_FIELD_RESETS. Restore (restoreJsonBackup, an
  * operator-run library function — no automated endpoint) is
  * insert-only and collision-safe: it never updates, upserts, or
  * email-matches existing rows, so a colliding artifact row cannot
  * overwrite or re-link the existing trusted Owner; it is skipped and
- * reported. The operator preserves/re-provisions privileged accounts
- * out of band and re-grants roles deliberately after restore.
+ * reported, and every row referencing that blocked identity — or any
+ * pre-existing user — is skipped with it rather than attributed to
+ * the existing account. The operator preserves/re-provisions
+ * privileged accounts out of band and re-grants roles, publication,
+ * and official/featured status deliberately after restore.
  * Sessions/API keys/reset links/OAuth links likewise do not come
  * back and must be re-issued.
  *
@@ -842,8 +850,39 @@ const JSON_BACKUP_FIELD_TYPES: Record<
   ]),
 ) as Record<JsonBackupDelegate, Record<string, JsonBackupFieldType>>
 
-/** Foreign keys of exported tables, for collision/orphan-safe restore. */
-const JSON_BACKUP_FOREIGN_KEYS: Partial<
+/**
+ * COMPLETE foreign-key / identity-reference map for every restorable
+ * table, audited against prisma/schema.prisma relation scalar fields
+ * plus plain (non-relation) identity/reference scalars that carry the
+ * same attribution risk: modFileLink.uploadedBy, tierHistory.triggeredBy
+ * (stripped on restore, see below), downloadClick.fileId/linkId/userId,
+ * uploadAsset.userId/modId, and the analytics userIds
+ * (searchClick/platformView/uTMTracking). Polymorphic pointers that are
+ * not foreign keys (notification.targetId, pointsTransaction.referenceId
+ * — the latter reference-only) are not in this map; notification
+ * targetUrl is stripped on restore instead.
+ *
+ * Identity policy (restore): a row may reference a user ONLY if that
+ * user row was itself inserted by this restore. References to a
+ * blocked/collided artifact identity, or to any pre-existing user
+ * (including the trusted Owner/Admin), skip the referencing row —
+ * required and optional user fields alike, so an official/featured
+ * mod or a sticky news item attributed to a collided Owner is never
+ * inserted, and never silently re-attributed by nulling. A reference
+ * to a user that exists nowhere is missing-parent (required) or
+ * nulled (optional). The same blocked-parent rule applies to every
+ * table: a child referencing an artifact parent row that was not
+ * inserted (collision, invalid, unique conflict, dependency) is
+ * skipped as dependency-blocked, transitively, and never attaches to
+ * a pre-existing row that happens to share the id. Non-user parents
+ * that pre-exist and were NOT in the artifact may be referenced only
+ * where that is a categorisation/interaction link (verified by a
+ * targeted existence query); structural children that would attach
+ * new content to a pre-existing parent (files, links, tabs, videos,
+ * team structure, ticket messages, histories) require a parent
+ * inserted by this restore (JSON_BACKUP_INSERTED_PARENT_REQUIRED).
+ */
+export const JSON_BACKUP_FOREIGN_KEYS: Partial<
   Record<JsonBackupDelegate, Record<string, JsonBackupDelegate>>
 > = {
   creatorRequest: { userId: 'user' },
@@ -863,7 +902,7 @@ const JSON_BACKUP_FOREIGN_KEYS: Partial<
   modVersion: { modId: 'mod', createdBy: 'user' },
   endorsement: { userId: 'user', modId: 'mod' },
   modFile: { modId: 'mod', versionId: 'modVersion', parentId: 'modFile' },
-  modFileLink: { fileId: 'modFile' },
+  modFileLink: { fileId: 'modFile', uploadedBy: 'user' },
   modVideoGroup: { modId: 'mod' },
   modVideo: { groupId: 'modVideoGroup' },
   modTeamMember: { modId: 'mod' },
@@ -873,7 +912,7 @@ const JSON_BACKUP_FOREIGN_KEYS: Partial<
   teamMembership: { teamId: 'team', userId: 'user' },
   teamContactLink: { teamId: 'team' },
   teamCustomTab: { teamId: 'team' },
-  tierHistory: { userId: 'user' },
+  tierHistory: { userId: 'user', triggeredBy: 'user' },
   news: { authorId: 'user' },
   newsView: { newsId: 'news', userId: 'user' },
   newsClick: { newsId: 'news', userId: 'user' },
@@ -894,7 +933,7 @@ const JSON_BACKUP_FOREIGN_KEYS: Partial<
   reportStatusHistory: { reportId: 'report', actorId: 'user' },
   bookmark: { userId: 'user', modId: 'mod' },
   commentLike: { userId: 'user', commentId: 'modComment' },
-  downloadClick: { modId: 'mod' },
+  downloadClick: { modId: 'mod', fileId: 'modFile', linkId: 'modFileLink', userId: 'user' },
   modView: { modId: 'mod', userId: 'user' },
   commentSectionClick: { modId: 'mod', userId: 'user' },
   modRating: { modId: 'mod', userId: 'user' },
@@ -905,14 +944,26 @@ const JSON_BACKUP_FOREIGN_KEYS: Partial<
   teamPoints: { teamId: 'team' },
   pointsTransaction: { teamId: 'team' },
   savedSearch: { userId: 'user' },
+  searchClick: { userId: 'user' },
+  platformView: { userId: 'user' },
+  uTMTracking: { userId: 'user' },
   brokenImage: { modId: 'mod' },
+  uploadAsset: { userId: 'user', modId: 'mod' },
 }
 
-/** FK fields that may be nulled when the parent row is unavailable. */
-const JSON_BACKUP_OPTIONAL_FOREIGN_KEYS = new Set<string>([
+/**
+ * Nullable FK/reference fields per prisma/schema.prisma (`String?`).
+ * Every other FK field is required: a missing/null value is an
+ * invalid row, never nulled (e.g. commentLike.userId is NOT optional).
+ * Nulling on restore happens only for a nullable field whose parent
+ * exists nowhere; blocked/pre-existing identity references skip the
+ * row instead (see identity policy above).
+ */
+export const JSON_BACKUP_OPTIONAL_FOREIGN_KEYS = new Set<string>([
   'adClick.userId',
-  'commentLike.userId',
   'commentSectionClick.userId',
+  'downloadClick.fileId',
+  'downloadClick.linkId',
   'downloadClick.userId',
   'mod.categoryId',
   'mod.previousVersionId',
@@ -924,6 +975,7 @@ const JSON_BACKUP_OPTIONAL_FOREIGN_KEYS = new Set<string>([
   'modComment.userId',
   'modFile.parentId',
   'modFile.versionId',
+  'modFileLink.uploadedBy',
   'modRequest.acceptedBy',
   'modRequest.modId',
   'modView.userId',
@@ -931,22 +983,420 @@ const JSON_BACKUP_OPTIONAL_FOREIGN_KEYS = new Set<string>([
   'newsClick.userId',
   'newsView.userId',
   'notification.actorId',
+  'platformView.userId',
   'report.assignedToId',
   'report.reporterId',
   'report.targetCommentId',
   'report.targetModId',
   'report.targetUserId',
   'reportStatusHistory.actorId',
+  'searchClick.userId',
   'teamMembership.userId',
   'ticket.assignedTo',
+  'tierHistory.triggeredBy',
+  'uploadAsset.modId',
+  'uTMTracking.userId',
 ])
+
+/**
+ * Structural children that may only attach to a parent inserted by
+ * this restore. Attaching an untrusted download link/tab/message to
+ * a pre-existing trusted parent is not a verified-safe existence.
+ */
+const JSON_BACKUP_INSERTED_PARENT_REQUIRED = new Set<string>([
+  'modFile.modId',
+  'modFileLink.fileId',
+  'modVideoGroup.modId',
+  'modVideo.groupId',
+  'modTeamMember.modId',
+  'modContactLink.modId',
+  'modCustomTab.modId',
+  'notificationLog.notificationId',
+  'reportFraudSignal.reportId',
+  'reportStatusHistory.reportId',
+  'teamContactLink.teamId',
+  'teamCustomTab.teamId',
+  'teamMembership.teamId',
+  'ticketMessage.ticketId',
+  'ticketTag.ticketId',
+  'workflowEntry.modId',
+  'modVersion.modId',
+])
+
+/**
+ * Affiliation pointers nulled when they name a pre-existing parent
+ * that was not restored: a restored draft mod must not claim an
+ * existing official team/series, and an upload/analytics row must
+ * not attach itself to an existing mod/file/link. Blocked artifact
+ * parents still skip the row (dependency-blocked), never null.
+ */
+const JSON_BACKUP_PREEXISTING_PARENT_NULLED = new Set<string>([
+  'downloadClick.fileId',
+  'downloadClick.linkId',
+  'mod.seriesId',
+  'mod.teamId',
+  'uploadAsset.modId',
+])
+
+/**
+ * Required scalar fields per table (non-nullable, no schema default),
+ * derived from prisma/schema.prisma and intersected with the field
+ * allowlist. A restore row missing one — or carrying null/a wrong
+ * type for any allowlisted field — is skipped individually as
+ * invalid-row with the precise fields in the report detail; values
+ * are never coerced and one bad row never rolls back the restore.
+ * Genuine database/infrastructure failures still roll back the whole
+ * transaction. `id` is additionally required on every restorable
+ * table (creatorStorage, reference-only, is keyed by userId).
+ */
+export const JSON_BACKUP_REQUIRED_FIELDS: Partial<Record<JsonBackupDelegate, readonly string[]>> = {
+  user: fields('username email'),
+  creatorRequest: fields('userId'),
+  follow: fields('followerId followingId'),
+  game: fields(
+    'slug name tagline description bannerUrl thumbnailUrl category platform releaseYear',
+  ),
+  category: fields('name slug gameId'),
+  mod: fields(
+    'slug name summary description authorId gameId thumbnailUrl imageUrl galleryUrls version',
+    'fileSize fileFormat tags',
+  ),
+  workflowEntry: fields('modId fromStatus toStatus changedBy'),
+  modVersion: fields('modId version createdBy'),
+  endorsement: fields('userId modId'),
+  modFile: fields('modId title version fileSize fileFormat'),
+  modFileLink: fields('fileId url'),
+  modVideoGroup: fields('modId name'),
+  modVideo: fields('groupId title url'),
+  modTeamMember: fields('modId name'),
+  modContactLink: fields('modId type label url'),
+  modCustomTab: fields('modId name slug content'),
+  series: fields('slug name'),
+  team: fields('slug name'),
+  teamFollow: fields('teamId userId'),
+  teamMembership: fields('teamId name'),
+  teamContactLink: fields('teamId type label url'),
+  teamCustomTab: fields('teamId title'),
+  tierRule: fields('tier name nameEn'),
+  tierHistory: fields('userId fromTier toTier'),
+  specialRole: fields('key name nameEn'),
+  news: fields('slug title'),
+  newsView: fields('newsId'),
+  newsClick: fields('newsId'),
+  modComment: fields('modId text'),
+  modRequest: fields('userId gameName platform'),
+  siteSetting: fields('key value'),
+  homepageAd: fields('url'),
+  adClick: fields('adId'),
+  notification: fields('userId type title message'),
+  notificationPreference: fields('userId'),
+  notificationLog: fields('notificationId channel status'),
+  report: fields('targetType reason'),
+  reportFraudSignal: fields('reportId signalType score description'),
+  reportStatusHistory: fields('reportId toStatus'),
+  bookmark: fields('userId modId'),
+  commentLike: fields('userId commentId'),
+  section: fields('slug name nameEn key'),
+  downloadClick: fields('modId linkUrl'),
+  modView: fields('modId'),
+  commentSectionClick: fields('modId'),
+  modRating: fields('modId userId rating'),
+  ticket: fields('subject description category userId'),
+  ticketMessage: fields('ticketId userId content'),
+  ticketTag: fields('ticketId tag'),
+  achievement: fields('name nameAr description descriptionAr icon category points'),
+  teamAchievement: fields('teamId achievementId'),
+  teamPoints: fields('teamId'),
+  pointsTransaction: fields('teamId points reason'),
+  savedSearch: fields('userId name query'),
+  searchClick: fields('query'),
+  platformView: fields('platform'),
+  brokenImage: fields('modId imageType imageUrl'),
+  imageHealthLog: fields('platform week day checked broken modsAffected'),
+  uploadAsset: fields('userId kind provider originalUrl'),
+  quotaPolicy: fields('rank'),
+  uploadUsageDaily: fields('userId date'),
+  creatorStorage: fields('userId'),
+}
+
+/** Nullable allowlisted fields per schema; null anywhere else is invalid. */
+export const JSON_BACKUP_NULLABLE_FIELDS: Partial<Record<JsonBackupDelegate, readonly string[]>> = {
+  creatorRequest: fields(
+    'experience preferredGames portfolioLinks reason portfolioUrls experienceYears',
+    'samplesCount approveNote rejectReason twitterUrl youtubeUrl websiteUrl',
+  ),
+  game: fields('logoUrl'),
+  mod: fields(
+    'trailerUrl supportUrl categoryId seriesId teamId sectionId featuredLevel featuredUntil',
+    'trendingUntil popularUntil lastDownloadDate originalSource originalAuthor submittedAt',
+    'reviewedAt publishedAt archivedAt rejectionReason reviewerId qualityRating',
+    'previousVersionId translationMethod platformGameId cusaId ppsaId titleId mediaId',
+    'supportedFormat systemFirmware gameUpdateVersion deviceModel installType cpuArch',
+    'gameVersion minAndroidVersion extrasLabel',
+  ),
+  workflowEntry: fields('reason notes'),
+  modFile: fields('versionId description alert parentId extrasLabel'),
+  modFileLink: fields('label wrappedUrl bytes mime checksum uploadedBy'),
+  modVideo: fields('thumbnail duration description channel publishedAt'),
+  modTeamMember: fields('avatarUrl contribution'),
+  team: fields('archivedAt'),
+  teamMembership: fields('userId ghostName ghostEmail ghostAvatarUrl ghostBio avatarUrl bio'),
+  tierHistory: fields('triggeredBy notes'),
+  news: fields('linkUrl expiresAt authorId'),
+  newsView: fields('userId ipAddress userAgent'),
+  newsClick: fields('userId ipAddress userAgent'),
+  modComment: fields('userId guestAvatar parentId'),
+  modRequest: fields(
+    'storeLink storeLinks translationType notes rejectionReason acceptedBy acceptedAt modId',
+  ),
+  homepageAd: fields('link startDate endDate'),
+  adClick: fields('userId ipAddress userAgent referrer'),
+  notification: fields(
+    'actorId readAt targetType targetId targetSlug targetTitle targetUrl actorUsername',
+    'actorAvatarUrl',
+  ),
+  notificationPreference: fields('quietHoursStart quietHoursEnd timezone'),
+  notificationLog: fields('errorMessage sentAt deliveredAt openedAt clickedAt'),
+  notificationTemplate: fields('parseMode richBodyTemplate'),
+  report: fields(
+    'reporterId targetModId targetCommentId targetUserId description assignedToId resolution',
+    'resolvedAt actionTaken actionAt ipAddress',
+  ),
+  reportStatusHistory: fields('fromStatus action resolution actorId'),
+  downloadClick: fields('fileId linkId userId ipAddress userAgent referrer dayBucket'),
+  modView: fields('userId ipAddress userAgent dayBucket'),
+  commentSectionClick: fields('userId userAgent'),
+  modRating: fields('comment'),
+  ticket: fields('assignedTo resolvedAt closedAt'),
+  searchClick: fields('userId ipAddress'),
+  platformView: fields('userId ipAddress'),
+  uTMTracking: fields('source medium campaign userId ipAddress'),
+  brokenImage: fields('fixedAt'),
+  imageHealthLog: fields('completedAt'),
+  uploadAsset: fields('modId wrappedUrl mime checksum'),
+}
+
+/** Prisma enum fields (the only true enums in the schema) and their values. */
+export const JSON_BACKUP_ENUM_FIELDS: Partial<
+  Record<JsonBackupDelegate, Record<string, readonly string[]>>
+> = {
+  report: {
+    targetType: ['mod', 'comment', 'user', 'team'],
+    reason: [
+      'spam',
+      'inappropriate',
+      'copyright',
+      'offensive',
+      'false_info',
+      'technical',
+      'other',
+      'dead_links',
+      'broken_files',
+      'install_issue',
+      'outdated_info',
+      'outdated_translation',
+      'version_mismatch',
+    ],
+    priority: ['low', 'medium', 'high', 'critical'],
+    status: ['new', 'under_review', 'confirmed', 'rejected', 'pending', 'resolved', 'reopened'],
+    actionTaken: ['none', 'warned', 'content_hidden', 'content_deleted', 'temp_ban', 'perm_ban'],
+  },
+  reportStatusHistory: {
+    fromStatus: ['new', 'under_review', 'confirmed', 'rejected', 'pending', 'resolved', 'reopened'],
+    toStatus: ['new', 'under_review', 'confirmed', 'rejected', 'pending', 'resolved', 'reopened'],
+    action: ['none', 'warned', 'content_hidden', 'content_deleted', 'temp_ban', 'perm_ban'],
+  },
+}
+
+/**
+ * Unique constraints beyond the primary key (single-field and
+ * composite), from prisma/schema.prisma. Restore pre-checks them
+ * against the database and within the artifact, so a slug/pair
+ * collision skips that row (unique-collision) instead of being
+ * silently dropped by the database while its children proceed.
+ * Composite tuples containing null are not unique in PostgreSQL and
+ * are not pre-checked as collisions.
+ */
+export const JSON_BACKUP_UNIQUE_CONSTRAINTS: Partial<
+  Record<JsonBackupDelegate, readonly (readonly string[])[]>
+> = {
+  user: [['username'], ['email']],
+  follow: [['followerId', 'followingId']],
+  game: [['slug']],
+  category: [['gameId', 'slug']],
+  mod: [['slug']],
+  endorsement: [['userId', 'modId']],
+  modCustomTab: [['modId', 'slug']],
+  series: [['slug']],
+  team: [['slug']],
+  teamFollow: [['teamId', 'userId']],
+  teamMembership: [['teamId', 'userId']],
+  tierRule: [['tier']],
+  specialRole: [['key']],
+  news: [['slug']],
+  notificationPreference: [['userId']],
+  notificationTemplate: [['type', 'channel']],
+  bookmark: [['userId', 'modId']],
+  commentLike: [['userId', 'commentId']],
+  section: [['slug'], ['key']],
+  downloadClick: [
+    ['modId', 'userId', 'dayBucket'],
+    ['modId', 'ipAddress', 'dayBucket'],
+  ],
+  modView: [
+    ['modId', 'userId', 'dayBucket'],
+    ['modId', 'ipAddress', 'dayBucket'],
+  ],
+  modRating: [['modId', 'userId']],
+  ticketTag: [['ticketId', 'tag']],
+  teamAchievement: [['teamId', 'achievementId']],
+  teamPoints: [['teamId']],
+  brokenImage: [['modId', 'imageUrl']],
+  siteSetting: [['key']],
+  quotaPolicy: [['rank']],
+  uploadUsageDaily: [['userId', 'date']],
+  creatorStorage: [['userId']],
+}
+
+/**
+ * Privilege-adjacent / trust-indicator fields are NEVER restored from
+ * an artifact. Export may carry them for operator reference, but
+ * restore resets every field below to the safe value shown (or
+ * strips it to null, JSON_BACKUP_RESTORE_STRIPPED_FIELDS) before
+ * insertion, so legitimate content still restores — a mod as an
+ * unpublished, unfeatured, unofficial draft; news invisible and
+ * unsticky; a report as new with no action/fraud score; a ticket
+ * message as non-internal — and a trusted operator re-grants
+ * publication, featuring, official status, and counters deliberately
+ * afterwards. Counters are reset rather than recomputed because the
+ * artifact's numbers are untrusted. Every restricted field is listed
+ * here or in the stripped set; fields absent from the allowlist
+ * (role, tier, ban state, team ownerId, membership role/status,
+ * creator-request status, social scheduling, ...) never enter at all.
+ */
+export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
+  Record<JsonBackupDelegate, Record<string, unknown>>
+> = {
+  creatorRequest: { agreeToTerms: false },
+  game: {
+    featured: false,
+    modCount: 0,
+    totalDownloads: 0,
+    totalDownloadsBaseline: 0,
+    totalEndorsements: 0,
+    totalEndorsementsBaseline: 0,
+  },
+  mod: {
+    workflowStatus: 'DRAFT',
+    isFeatured: false,
+    isTrending: false,
+    isLatest: false,
+    isLatestVersion: false,
+    featuredLevel: null,
+    featuredUntil: null,
+    trendingUntil: null,
+    popularUntil: null,
+    hiddenBadges: '',
+    dailyDownloads: 0,
+    lastDownloadDate: null,
+    translationType: 'unofficial',
+    isOriginalWork: false,
+    series: '',
+    translationTeam: '',
+    downloads: 0,
+    downloadsBaseline: 0,
+    endorsements: 0,
+    endorsementsBaseline: 0,
+    reactionFire: 0,
+    reactionSparkle: 0,
+    reactionThumbsUp: 0,
+    reactionThumbsDown: 0,
+    views: 0,
+    viewsBaseline: 0,
+    comments: 0,
+    rating: 0,
+    ratingCount: 0,
+    qualityScore: 0,
+    qualityRatingsCount: 0,
+    qualityRatingsTotal: 0,
+    qualityRating: null,
+    submittedAt: null,
+    reviewedAt: null,
+    publishedAt: null,
+    archivedAt: null,
+  },
+  workflowEntry: { fromStatus: 'DRAFT', toStatus: 'DRAFT' },
+  modVideo: { views: 0, likes: 0, commentsCount: 0 },
+  modCustomTab: { visible: false },
+  series: {
+    isFeatured: false,
+    isOfficial: false,
+    order: 0,
+    modCount: 0,
+    totalDownloads: 0,
+    totalDownloadsBaseline: 0,
+    totalEndorsements: 0,
+    totalEndorsementsBaseline: 0,
+  },
+  team: { isOfficial: false, isFeatured: false, order: 0, modCount: 0, views: 0, archivedAt: null },
+  teamCustomTab: { visible: false },
+  tierHistory: { reason: 'auto' },
+  news: {
+    type: 'ticker',
+    isSticky: false,
+    isAnimated: false,
+    visible: false,
+    order: 0,
+    views: 0,
+    clicksCount: 0,
+  },
+  modComment: {
+    likes: 0,
+    dislikes: 0,
+    isPinned: false,
+    isEdited: false,
+    isHidden: true,
+    depth: 0,
+  },
+  modRequest: { status: 'open', interestCount: 0, modId: null },
+  notification: { isRead: true },
+  report: { priority: 'medium', status: 'new', fraudScore: 0, repeatOffenseLevel: 0 },
+  reportFraudSignal: { score: 0 },
+  reportStatusHistory: { fromStatus: null, toStatus: 'new' },
+  ticket: { status: 'open', priority: 'medium' },
+  ticketMessage: { isInternal: false },
+  teamAchievement: { progress: 0 },
+  brokenImage: { status: 'detected' },
+}
+
+/** Fields stripped to null on restore (review/moderation/actor state). */
+export const JSON_BACKUP_RESTORE_STRIPPED_FIELDS: Partial<
+  Record<JsonBackupDelegate, readonly string[]>
+> = {
+  creatorRequest: fields('approveNote rejectReason'),
+  mod: fields('rejectionReason reviewerId'),
+  workflowEntry: fields('reason notes'),
+  tierHistory: fields('triggeredBy notes'),
+  modRequest: fields('rejectionReason acceptedBy acceptedAt'),
+  notification: fields('actorId actorUsername actorAvatarUrl targetUrl readAt'),
+  notificationLog: fields('errorMessage sentAt deliveredAt openedAt clickedAt'),
+  report: fields('assignedToId resolution resolvedAt actionTaken actionAt'),
+  reportStatusHistory: fields('action resolution actorId'),
+  ticket: fields('assignedTo resolvedAt closedAt'),
+  brokenImage: fields('fixedAt'),
+}
 
 /** Restore input caps: oversized artifacts are rejected, not trimmed. */
 export const JSON_BACKUP_RESTORE_LIMITS = {
+  /** Strict cap on the decompressed JSON payload, checked before parsing. */
+  maxPayloadBytes: 64 * 1024 * 1024,
   maxRowsPerTable: 100_000,
   maxTotalRows: 250_000,
   maxStringLength: 100_000,
-  maxIdentifierLength: 2_048,
+  maxIdentifierLength: 128,
+  maxSlugLength: 256,
+  maxEmailLength: 254,
+  maxUsernameLength: 64,
 } as const
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -962,6 +1412,9 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * Prisma Date/BigInt values from export are normalised to the string
  * form JSON carries; restore converts back (see restoreJsonBackup).
  */
+const INT8_MIN = BigInt('-9223372036854775808')
+const INT8_MAX = BigInt('9223372036854775807')
+
 function validateAllowlistedField(
   field: string,
   type: JsonBackupFieldType,
@@ -970,13 +1423,21 @@ function validateAllowlistedField(
   if (value === null) return { ok: true, value: null }
   switch (type) {
     case 's': {
-      if (typeof value !== 'string') return { ok: false }
-      const limit = /(^id$|Id$|email|username|slug|key$)/.test(field)
-        ? JSON_BACKUP_RESTORE_LIMITS.maxIdentifierLength
-        : JSON_BACKUP_RESTORE_LIMITS.maxStringLength
+      if (typeof value !== 'string' || value.includes('\0')) return { ok: false }
+      const limit =
+        field === 'email' || field === 'ghostEmail'
+          ? JSON_BACKUP_RESTORE_LIMITS.maxEmailLength
+          : field === 'username'
+            ? JSON_BACKUP_RESTORE_LIMITS.maxUsernameLength
+            : field === 'slug'
+              ? JSON_BACKUP_RESTORE_LIMITS.maxSlugLength
+              : /(^id$|Id$|key$)/.test(field)
+                ? JSON_BACKUP_RESTORE_LIMITS.maxIdentifierLength
+                : JSON_BACKUP_RESTORE_LIMITS.maxStringLength
       return value.length <= limit ? { ok: true, value } : { ok: false }
     }
     case 'i':
+      // PostgreSQL int4 range; non-integers and out-of-range are invalid.
       return typeof value === 'number' &&
         Number.isInteger(value) &&
         value >= -2_147_483_648 &&
@@ -995,15 +1456,37 @@ function validateAllowlistedField(
           ? { ok: false }
           : { ok: true, value: value.toISOString() }
       }
-      return typeof value === 'string' && value.length <= 64 && !Number.isNaN(Date.parse(value))
-        ? { ok: true, value: new Date(value).toISOString() }
-        : { ok: false }
+      // Strict ISO form (what JSON.stringify of a Date produces), with a
+      // real calendar date: Date.parse alone rolls 2026-02-31 into March.
+      if (
+        typeof value !== 'string' ||
+        value.length > 64 ||
+        !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(value)
+      ) {
+        return { ok: false }
+      }
+      const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+      const probe = new Date(Date.UTC(year, month - 1, day))
+      if (
+        probe.getUTCFullYear() !== year ||
+        probe.getUTCMonth() !== month - 1 ||
+        probe.getUTCDate() !== day ||
+        Number.isNaN(Date.parse(value))
+      ) {
+        return { ok: false }
+      }
+      return { ok: true, value: new Date(value).toISOString() }
     }
     case 'g': {
-      if (typeof value === 'bigint') return { ok: true, value: value.toString() }
-      return typeof value === 'string' && /^-?\d{1,19}$/.test(value)
-        ? { ok: true, value }
-        : { ok: false }
+      // PostgreSQL int8 range, checked exactly with BigInt arithmetic.
+      if (typeof value === 'bigint') {
+        return value >= INT8_MIN && value <= INT8_MAX
+          ? { ok: true, value: value.toString() }
+          : { ok: false }
+      }
+      if (typeof value !== 'string' || !/^-?\d{1,19}$/.test(value)) return { ok: false }
+      const parsed = BigInt(value)
+      return parsed >= INT8_MIN && parsed <= INT8_MAX ? { ok: true, value } : { ok: false }
     }
   }
 }
@@ -1041,6 +1524,255 @@ export function sanitizeJsonBackupRow(
   return clean
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: identity validation must reject control characters
+const ZERO_WIDTH_OR_CONTROL = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function identityFormatError(field: string, value: string): string | null {
+  if (value !== value.trim() || ZERO_WIDTH_OR_CONTROL.test(value)) {
+    return `${field}: surrounding whitespace, control, or zero-width characters`
+  }
+  if (field === 'email' || field === 'ghostEmail') {
+    return EMAIL_FORMAT.test(value) && !value.includes('..')
+      ? null
+      : `${field}: malformed email address`
+  }
+  if (field === 'username') {
+    return value.length > 0 && !/\s/.test(value) ? null : 'username: blank or contains whitespace'
+  }
+  return null
+}
+
+/**
+ * Strict row-level validation for untrusted artifacts. Unlike the
+ * export row sanitizer (trusted database rows, wrong-typed fields
+ * dropped), a restore row with ANY present-but-invalid allowlisted
+ * field — wrong type, null in a non-nullable field, missing required
+ * field, unknown Prisma enum value, out-of-range Int/BigInt/float,
+ * over-length string, malformed identity — is rejected as a whole
+ * with precise per-field reasons. Nothing is coerced or defaulted
+ * silently; the caller reports the row as an invalid-row skip and
+ * every other row proceeds.
+ */
+export function validateJsonBackupRow(
+  delegate: JsonBackupDelegate,
+  row: unknown,
+): { clean: Record<string, unknown> | null; errors: string[]; key: string } {
+  if (!isPlainRecord(row)) {
+    return { clean: null, errors: ['row: not an object'], key: '(missing id)' }
+  }
+  const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
+  const key = typeof row[keyField] === 'string' && row[keyField] ? row[keyField] : '(missing id)'
+  const errors: string[] = []
+  if (delegate === 'siteSetting') {
+    const settingKey = row.key
+    if (
+      typeof settingKey !== 'string' ||
+      !(JSON_BACKUP_SITE_SETTING_KEYS as readonly string[]).includes(settingKey)
+    ) {
+      errors.push('key: not an allowlisted SiteSetting key')
+    }
+  }
+  const nullable = new Set(JSON_BACKUP_NULLABLE_FIELDS[delegate] ?? [])
+  const required = new Set(JSON_BACKUP_REQUIRED_FIELDS[delegate] ?? [])
+  required.add(keyField)
+  const clean: Record<string, unknown> = {}
+  for (const field of JSON_BACKUP_FIELD_ALLOWLIST[delegate]) {
+    const present = field in row && row[field] !== undefined
+    if (!present) {
+      if (required.has(field)) errors.push(`${field}: required field missing`)
+      continue
+    }
+    const value = row[field]
+    if (value === null) {
+      if (nullable.has(field)) clean[field] = null
+      else errors.push(`${field}: null in non-nullable field`)
+      continue
+    }
+    const type = JSON_BACKUP_FIELD_TYPES[delegate][field]
+    const validated = validateAllowlistedField(field, type, value)
+    if (!validated.ok) {
+      errors.push(`${field}: invalid ${type === 's' ? 'string/length' : type} value`)
+      continue
+    }
+    const cleanValue = validated.value
+    if (typeof cleanValue === 'string') {
+      const enumValues = JSON_BACKUP_ENUM_FIELDS[delegate]?.[field]
+      if (enumValues && !enumValues.includes(cleanValue)) {
+        errors.push(`${field}: value not in schema enum`)
+        continue
+      }
+      if (
+        field === 'email' ||
+        field === 'ghostEmail' ||
+        field === 'username' ||
+        field === 'slug' ||
+        field === keyField ||
+        /Id$/.test(field)
+      ) {
+        const formatError =
+          field === 'email' || field === 'ghostEmail' || field === 'username'
+            ? identityFormatError(field, cleanValue)
+            : cleanValue !== cleanValue.trim() ||
+                cleanValue.length === 0 ||
+                /\s/.test(cleanValue) ||
+                ZERO_WIDTH_OR_CONTROL.test(cleanValue)
+              ? `${field}: blank or contains whitespace/control/zero-width characters`
+              : null
+        if (formatError) {
+          errors.push(formatError)
+          continue
+        }
+      }
+      if (
+        required.has(field) &&
+        cleanValue.trim().length === 0 &&
+        field !== 'galleryUrls' &&
+        field !== 'tags'
+      ) {
+        errors.push(`${field}: required string is blank`)
+        continue
+      }
+      if (field === 'slug' && /[/?#]/.test(cleanValue)) {
+        errors.push('slug: contains path/query characters')
+        continue
+      }
+      // URL-bearing fields must not carry script/data schemes into
+      // hrefs: http(s) or a plain relative path only.
+      if (
+        (field === 'url' ||
+          field.endsWith('Url') ||
+          field === 'linkUrl' ||
+          field === 'storeLink') &&
+        cleanValue.length > 0 &&
+        (cleanValue.startsWith('//') ||
+          (/^[a-z][a-z0-9+.-]*:/i.test(cleanValue) && !/^https?:\/\//i.test(cleanValue)))
+      ) {
+        errors.push(`${field}: URL scheme is not http(s) or relative`)
+        continue
+      }
+    }
+    if (typeof cleanValue === 'number' || typeof cleanValue === 'string') {
+      // Byte counts are never negative (BigInt fields arrive as strings).
+      if (
+        (field === 'bytes' || field === 'totalBytes' || field === 'maxFileBytes') &&
+        typeof cleanValue === 'string' &&
+        cleanValue.startsWith('-')
+      ) {
+        errors.push(`${field}: negative byte count`)
+        continue
+      }
+    }
+    if (typeof cleanValue === 'number') {
+      if (
+        cleanValue < 0 &&
+        /^(downloads|downloadsBaseline|endorsements|endorsementsBaseline|reactionFire|reactionSparkle|reactionThumbsUp|reactionThumbsDown|views|viewsBaseline|comments|rating|ratingCount|dailyDownloads|qualityScore|qualityRatingsCount|qualityRatingsTotal|modCount|totalDownloads|totalDownloadsBaseline|totalEndorsements|totalEndorsementsBaseline|clicksCount|likes|dislikes|depth|interestCount|progress|checked|broken|modsAffected|experienceYears|samplesCount|summaryIntervalDays|likeThreshold|fraudScore|repeatOffenseLevel)$/.test(
+          field,
+        )
+      ) {
+        errors.push(`${field}: negative counter`)
+        continue
+      }
+      // Documented schema ranges beyond the column type.
+      if (delegate === 'modRating' && field === 'rating' && (cleanValue < 1 || cleanValue > 5)) {
+        errors.push('rating: outside 1-5')
+        continue
+      }
+      if (
+        delegate === 'game' &&
+        field === 'releaseYear' &&
+        (cleanValue < 1970 || cleanValue > 2100)
+      ) {
+        errors.push('releaseYear: outside 1970-2100')
+        continue
+      }
+      if (
+        delegate === 'tierHistory' &&
+        (field === 'fromTier' || field === 'toTier') &&
+        (cleanValue < 0 || cleanValue > 5)
+      ) {
+        errors.push(`${field}: outside tier range 0-5`)
+        continue
+      }
+      if (
+        delegate === 'reportFraudSignal' &&
+        field === 'score' &&
+        (cleanValue < 0 || cleanValue > 1)
+      ) {
+        errors.push('score: outside 0.0-1.0')
+        continue
+      }
+    }
+    clean[field] = cleanValue
+  }
+  return { clean: errors.length === 0 ? clean : null, errors, key }
+}
+
+export interface JsonBackupInvalidRow {
+  table: string
+  key: string
+  detail: string
+}
+
+/**
+ * Accept an artifact as an object, a JSON string, or raw bytes
+ * (plain JSON or gzip, as written to disk). The strict byte cap
+ * (JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes, on the decompressed
+ * JSON) is enforced BEFORE parsing/processing; oversized or
+ * malformed serialized input is rejected with an error, never
+ * trimmed or partially read. Object input is measured by its
+ * serialized size.
+ */
+function parseJsonBackupInput(payload: unknown): unknown {
+  const limit = JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes
+  const reject = (message: string): never => {
+    throw new Error(`[backup] JSON restore rejected: ${message}`)
+  }
+  if (typeof payload === 'string') {
+    if (Buffer.byteLength(payload, 'utf-8') > limit) {
+      reject(`payload exceeds ${limit} bytes`)
+    }
+    try {
+      return JSON.parse(payload)
+    } catch {
+      return reject('invalid JSON')
+    }
+  }
+  if (payload instanceof Uint8Array) {
+    let bytes: Buffer = Buffer.from(payload)
+    if (bytes.length > limit && !(bytes[0] === 0x1f && bytes[1] === 0x8b)) {
+      reject(`payload exceeds ${limit} bytes`)
+    }
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      try {
+        bytes = gunzipSync(bytes, { maxOutputLength: limit + 1 })
+      } catch {
+        return reject(`gzip payload invalid or decompresses beyond ${limit} bytes`)
+      }
+    }
+    if (bytes.length > limit) reject(`payload exceeds ${limit} bytes`)
+    try {
+      return JSON.parse(bytes.toString('utf-8'))
+    } catch {
+      return reject('invalid JSON')
+    }
+  }
+  if (payload !== null && typeof payload === 'object') {
+    let serialized: string | undefined
+    try {
+      serialized = JSON.stringify(payload, (_key, value: unknown) =>
+        typeof value === 'bigint' ? value.toString() : value,
+      )
+    } catch {
+      return reject('payload is not serializable JSON (circular or unsupported value)')
+    }
+    if (serialized !== undefined && Buffer.byteLength(serialized, 'utf-8') > limit) {
+      reject(`payload exceeds ${limit} bytes`)
+    }
+  }
+  return payload
+}
+
 export interface SanitizedJsonBackupPayload {
   version: string
   timestamp?: string
@@ -1074,7 +1806,7 @@ export interface SanitizedJsonBackupPayload {
 }
 
 const JSON_BACKUP_CAVEAT =
-  'CONFIDENTIAL: this JSON fallback artifact is partial (data-only) and may contain sensitive PII and private content (emails, IP addresses, tickets, reports, unpublished content). Store and transfer it encrypted with restricted, audited access, like a pg_dump. Only allowlisted tables/fields are included; credential tables, privilege/role fields, and operational security state are excluded and must be re-issued or re-granted deliberately after restore. Operational configuration (site settings incl. maintenance mode and download trusted hosts, quotas, tier thresholds, role/template/ad/section/achievement definitions, points/usage/storage counters) is reference-only under `referenceOnly` and must NEVER be applied by a restore. There is no automated restore endpoint: restore is the operator-run, insert-only, collision-safe procedure in docs/BACKUP-STRATEGY.md §7 (restoreJsonBackup), which never updates, upserts, or email-matches existing rows. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, preserve the existing trusted Owner independently of this artifact, and run any legacy artifact through sanitizeJsonBackupPayload before importing.'
+  'CONFIDENTIAL: this JSON fallback artifact is partial (data-only) and may contain sensitive PII and private content (emails, IP addresses, tickets, reports, unpublished content). Store and transfer it encrypted with restricted, audited access, like a pg_dump. Only allowlisted tables/fields are included; credential tables, privilege/role fields, and operational security state are excluded and must be re-issued or re-granted deliberately after restore. Operational configuration (site settings incl. maintenance mode and download trusted hosts, quotas, tier thresholds, role/template/ad/section/achievement definitions, points/usage/storage counters) is reference-only under `referenceOnly` and must NEVER be applied by a restore. There is no automated restore endpoint: restore is the operator-run, insert-only, collision-safe procedure in docs/BACKUP-STRATEGY.md §7 (restoreJsonBackup), which never updates, upserts, or email-matches existing rows. Restore references a user only when that user was inserted by the same restore: rows attributed to a collided/blocked identity or to any pre-existing user (including the Owner) are skipped, privilege-adjacent trust indicators are reset to safe defaults, invalid rows skip individually with reasons, and payloads over the documented byte cap are rejected before parsing. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, preserve the existing trusted Owner independently of this artifact, and run any legacy artifact through sanitizeJsonBackupPayload before importing.'
 
 /**
  * Restore-compat guard for legacy (pre-Batch-7) and untrusted JSON
@@ -1086,11 +1818,22 @@ const JSON_BACKUP_CAVEAT =
  * moved to `referenceOnly` even when a tampered artifact places them
  * in `data` (or in a forged `referenceOnly` marked restorable), so
  * they can never become restore-eligible. Privilege fields are absent
- * from the allowlist. Oversized payloads are rejected with an error,
- * not silently trimmed. Input is not mutated.
+ * from the allowlist, and privilege-adjacent fields that are
+ * allowlisted for reference are reset/stripped by restore (see
+ * JSON_BACKUP_RESTORE_FIELD_RESETS). Rows failing strict validation
+ * (required fields, nullability, schema enums, Int32/BigInt-int8/
+ * finite-float ranges, string lengths, identity formats) are dropped
+ * whole. Oversized payloads — byte cap checked before parsing, plus
+ * row caps — are rejected with an error, not silently trimmed.
+ * Input is not mutated. Accepts an object, JSON string, or JSON/gzip
+ * bytes.
  */
-export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackupPayload {
-  const input = isPlainRecord(payload) ? payload : {}
+function sanitizeJsonBackupPayloadInternal(payload: unknown): {
+  payload: SanitizedJsonBackupPayload
+  invalidRows: JsonBackupInvalidRow[]
+} {
+  const parsed = parseJsonBackupInput(payload)
+  const input = isPlainRecord(parsed) ? parsed : {}
   const rawData = isPlainRecord(input.data) ? input.data : {}
   const rawReference = isPlainRecord(input.referenceOnly) ? input.referenceOnly : {}
   const rawReferenceData = isPlainRecord(rawReference.data) ? rawReference.data : {}
@@ -1098,6 +1841,7 @@ export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackup
   const referenceData: Record<string, Array<Record<string, unknown>>> = {}
   const tables: Record<string, number> = {}
   const referenceTables: Record<string, number> = {}
+  const invalidRows: JsonBackupInvalidRow[] = []
   let totalRows = 0
   for (const delegate of JSON_BACKUP_DELEGATES) {
     const isReference = (JSON_BACKUP_REFERENCE_ONLY_DELEGATES as readonly string[]).includes(
@@ -1126,14 +1870,26 @@ export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackup
     const cleanRows: Array<Record<string, unknown>> = []
     const seenSettingKeys = new Set<string>()
     for (const row of rows) {
-      const clean = sanitizeJsonBackupRow(delegate, row)
-      if (!clean) continue
+      // Strict row validation: an invalid row is dropped whole and
+      // reported, never field-trimmed into a partial insert.
+      const { clean, errors, key } = validateJsonBackupRow(delegate, row)
+      if (!clean) {
+        invalidRows.push({ table: delegate, key, detail: errors.join('; ') })
+        continue
+      }
       if (delegate === 'siteSetting') {
         // Duplicate keys: first wins, later duplicates are dropped so
         // a crafted artifact cannot shadow a setting by repetition.
-        const key = clean.key as string
-        if (seenSettingKeys.has(key)) continue
-        seenSettingKeys.add(key)
+        const settingKey = clean.key as string
+        if (seenSettingKeys.has(settingKey)) {
+          invalidRows.push({
+            table: delegate,
+            key,
+            detail: `key: duplicate SiteSetting key '${settingKey}' in artifact`,
+          })
+          continue
+        }
+        seenSettingKeys.add(settingKey)
       }
       cleanRows.push(clean)
     }
@@ -1154,27 +1910,34 @@ export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackup
       ? input.timestamp
       : undefined
   return {
-    version,
-    ...(timestamp ? { timestamp } : {}),
-    partial: true,
-    caveat: JSON_BACKUP_CAVEAT,
-    exportPolicy: {
-      mode: 'allowlist',
-      approvedTables: [...JSON_BACKUP_DELEGATES],
-      restorableTables: [...JSON_BACKUP_RESTORABLE_DELEGATES],
-      referenceOnlyTables: [...JSON_BACKUP_REFERENCE_ONLY_DELEGATES],
-      excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
-      siteSettingKeys: [...JSON_BACKUP_SITE_SETTING_KEYS],
-      operationalConfigRestorable: false,
-      privilegeFieldsStripped: true,
-      confidential: true,
-      sanitizedForRestore: true,
+    invalidRows,
+    payload: {
+      version,
+      ...(timestamp ? { timestamp } : {}),
+      partial: true,
+      caveat: JSON_BACKUP_CAVEAT,
+      exportPolicy: {
+        mode: 'allowlist',
+        approvedTables: [...JSON_BACKUP_DELEGATES],
+        restorableTables: [...JSON_BACKUP_RESTORABLE_DELEGATES],
+        referenceOnlyTables: [...JSON_BACKUP_REFERENCE_ONLY_DELEGATES],
+        excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
+        siteSettingKeys: [...JSON_BACKUP_SITE_SETTING_KEYS],
+        operationalConfigRestorable: false,
+        privilegeFieldsStripped: true,
+        confidential: true,
+        sanitizedForRestore: true,
+      },
+      tables,
+      data,
+      referenceOnly: { nonRestorable: true, tables: referenceTables, data: referenceData },
+      legacyAliases: { mods: 'mod', users: 'user', games: 'game', teams: 'team', series: 'series' },
     },
-    tables,
-    data,
-    referenceOnly: { nonRestorable: true, tables: referenceTables, data: referenceData },
-    legacyAliases: { mods: 'mod', users: 'user', games: 'game', teams: 'team', series: 'series' },
   }
+}
+
+export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackupPayload {
+  return sanitizeJsonBackupPayloadInternal(payload).payload
 }
 
 export interface JsonBackupRestoreSkip {
@@ -1182,17 +1945,26 @@ export interface JsonBackupRestoreSkip {
   key: string
   reason:
     | 'missing-primary-key'
+    | 'invalid-row'
     | 'duplicate-in-artifact'
     | 'id-collision'
     | 'email-collision'
     | 'username-collision'
+    | 'unique-collision'
     | 'missing-parent'
+    | 'blocked-identity'
+    | 'untrusted-identity-reference'
+    | 'dependency-blocked'
     | 'database-duplicate'
+  /** Precise field/constraint/parent behind the skip, where applicable. */
+  detail?: string
 }
 
 export interface JsonBackupRestoreReport {
   inserted: Record<string, number>
   skipped: JsonBackupRestoreSkip[]
+  /** Artifact user ids that were not inserted and block their dependents. */
+  blockedIdentities: string[]
   /** Reference-only rows present in the artifact, deliberately not applied. */
   referenceOnlyIgnored: Record<string, number>
 }
@@ -1207,7 +1979,10 @@ interface JsonBackupRestoreDelegate {
 
 export interface JsonBackupRestoreClient {
   [delegate: string]: JsonBackupRestoreDelegate | unknown
-  $transaction: <T>(fn: (tx: JsonBackupRestoreClient) => Promise<T>) => Promise<T>
+  $transaction: <T>(
+    fn: (tx: JsonBackupRestoreClient) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number },
+  ) => Promise<T>
 }
 
 /** Parents before children; reference-only tables are absent by design. */
@@ -1266,223 +2041,477 @@ const JSON_BACKUP_RESTORE_ORDER: readonly JsonBackupRestorableDelegate[] = [
   'endorsement',
 ]
 
+function uniqueTupleKey(
+  delegate: string,
+  constraint: readonly string[],
+  row: Record<string, unknown>,
+): string | null {
+  const parts: string[] = []
+  for (const field of constraint) {
+    const value = row[field]
+    if (value === null || value === undefined) return null
+    // Identity uniques are matched case-insensitively, as the app
+    // lowercases email and treats usernames case-insensitively.
+    const normalized =
+      delegate === 'user' && (field === 'email' || field === 'username')
+        ? String(value).toLowerCase()
+        : value instanceof Date
+          ? value.toISOString()
+          : String(value)
+    parts.push(normalized)
+  }
+  return `${constraint.join('+')}=${parts.join('\u0000')}`
+}
+
 /**
  * Insert-only, collision-safe JSON restore (Option A).
  *
  * This is an operator-run library function — there is NO automated
  * restore endpoint. Guarantees, all enforced here rather than by
  * runbook prose:
- * - The artifact is sanitized first; operational configuration lands
- *   in `referenceOnly` and is never read back, so quotas, tier
+ * - The artifact is byte-capped before parsing, then sanitized and
+ *   strictly row-validated; operational configuration lands in
+ *   `referenceOnly` and is never read back, so quotas, tier
  *   thresholds, trusted hosts, and maintenance mode cannot be
- *   applied from an artifact.
+ *   applied from an artifact. Invalid rows skip individually with
+ *   precise reasons; they never roll back valid rows.
  * - Rows are only ever INSERTed (`createMany` + `skipDuplicates`).
  *   Nothing is updated, upserted, merged, or resolved by email
  *   matching, so an existing row — including the trusted Owner — is
  *   never overwritten, demoted, or re-linked to another identity.
- * - ID, email, and username collisions (against the database or
- *   within the artifact) skip the incoming row and are reported.
- * - Rows whose required parent is neither in the database nor
- *   inserted by this restore are skipped and reported; optional
- *   foreign keys to unavailable parents are nulled.
- * - Everything runs in ONE transaction: any failure rolls the whole
- *   restore back, so a partial state cannot be left behind. The
- *   report is returned only after the transaction commits.
+ * - Identity attribution: a row may reference a user only if that
+ *   user was inserted by this restore. Collided/blocked artifact
+ *   identities and pre-existing users (Owner/Admin included) can
+ *   never become the target of restored child records; referencing
+ *   rows skip as blocked-identity / untrusted-identity-reference.
+ * - Blocked parents propagate transitively: children of any artifact
+ *   row that was not inserted skip as dependency-blocked instead of
+ *   attaching to a pre-existing row or failing a foreign key.
+ * - Unique constraints (slugs, pairs, ...) are pre-checked against
+ *   the database and within the artifact; a parent is marked
+ *   available only after its insertion is verified by re-querying
+ *   the inserted ids, so a database-skipped parent never unblocks
+ *   its children.
+ * - Privilege-adjacent fields are reset/stripped to safe values
+ *   (JSON_BACKUP_RESTORE_FIELD_RESETS / _STRIPPED_FIELDS): content
+ *   restores unpublished, unfeatured, unofficial, and uncounted.
+ * - Everything runs in ONE transaction: a genuine database or
+ *   infrastructure failure rolls the whole restore back, so a
+ *   partial state cannot be left behind. Validation/collision/
+ *   dependency skips are reported, not failures. The report is
+ *   returned only after the transaction commits.
  */
 export async function restoreJsonBackup(
   payload: unknown,
   client: JsonBackupRestoreClient = db as unknown as JsonBackupRestoreClient,
 ): Promise<JsonBackupRestoreReport> {
-  const sanitized = sanitizeJsonBackupPayload(payload)
+  const { payload: sanitized, invalidRows } = sanitizeJsonBackupPayloadInternal(payload)
   if (typeof client.$transaction !== 'function') {
     throw new Error('[backup] JSON restore requires a transactional client; refusing to run')
   }
-  return client.$transaction(async (tx) => {
-    const inserted: Record<string, number> = {}
-    const skipped: JsonBackupRestoreSkip[] = []
-    // IDs available as FK parents: existing rows + rows inserted here.
-    const available = new Map<string, Set<string>>()
-    const existingUsers = {
-      ids: new Set<string>(),
-      emails: new Set<string>(),
-      usernames: new Set<string>(),
-    }
-
-    for (const delegate of JSON_BACKUP_RESTORE_ORDER) {
-      const table = tx[delegate] as JsonBackupRestoreDelegate | undefined
-      if (
-        !table ||
-        typeof table.findMany !== 'function' ||
-        typeof table.createMany !== 'function'
-      ) {
-        throw new Error(`[backup] JSON restore: missing Prisma delegate '${delegate}'`)
+  return client.$transaction(
+    async (tx) => {
+      const inserted: Record<string, number> = {}
+      const skipped: JsonBackupRestoreSkip[] = []
+      const blocked = new Map<string, Set<string>>()
+      const insertedIds = new Map<string, Set<string>>()
+      const existingIds = new Map<string, Set<string>>()
+      const existingRows = new Map<string, Array<Record<string, unknown>>>()
+      const artifactIds = new Map<string, Set<string>>()
+      for (const delegate of JSON_BACKUP_DELEGATES) {
+        blocked.set(delegate, new Set())
+        insertedIds.set(delegate, new Set())
+        existingIds.set(delegate, new Set())
+        existingRows.set(delegate, [])
+        artifactIds.set(
+          delegate,
+          new Set(
+            (sanitized.data[delegate] ?? [])
+              .map((row) => row.id)
+              .filter((value): value is string => typeof value === 'string'),
+          ),
+        )
       }
-      const existing =
-        delegate === 'user'
-          ? await table.findMany({ select: { id: true, email: true, username: true } })
-          : await table.findMany({ select: { id: true } })
-      const ids = new Set<string>()
-      for (const row of existing) {
-        if (typeof row.id === 'string') ids.add(row.id)
-        if (delegate === 'user') {
-          if (typeof row.email === 'string') existingUsers.emails.add(row.email.toLowerCase())
-          if (typeof row.username === 'string') {
-            existingUsers.usernames.add(row.username.toLowerCase())
+      for (const invalid of invalidRows) {
+        const isReference = (JSON_BACKUP_REFERENCE_ONLY_DELEGATES as readonly string[]).includes(
+          invalid.table,
+        )
+        if (!isReference) {
+          skipped.push({
+            table: invalid.table,
+            key: invalid.key,
+            reason: 'invalid-row',
+            detail: invalid.detail,
+          })
+          if (invalid.key !== '(missing id)') blocked.get(invalid.table)?.add(invalid.key)
+        }
+      }
+
+      // Targeted existence/unique lookups only: artifact ids, referenced
+      // parent ids, and unique-constraint values — never a full-table scan
+      // and never a guess. A parent is "available" only when this query
+      // verified it exists or this restore verifiably inserted it.
+      const referencedIds = new Map<string, Set<string>>()
+      for (const delegate of JSON_BACKUP_RESTORABLE_DELEGATES) {
+        for (const row of sanitized.data[delegate] ?? []) {
+          for (const [field, parent] of Object.entries(JSON_BACKUP_FOREIGN_KEYS[delegate] ?? {})) {
+            const value = row[field]
+            if (typeof value !== 'string') continue
+            if (!referencedIds.has(parent)) referencedIds.set(parent, new Set())
+            referencedIds.get(parent)?.add(value)
           }
         }
       }
-      if (delegate === 'user') existingUsers.ids = ids
-      available.set(delegate, ids)
-    }
-    // Reference-only parents (section, homepageAd, achievement, ...)
-    // may already exist in the target; they are looked up, never written.
-    for (const delegate of JSON_BACKUP_REFERENCE_ONLY_DELEGATES) {
-      const table = tx[delegate] as JsonBackupRestoreDelegate | undefined
-      if (!table || typeof table.findMany !== 'function') continue
-      const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
-      const existing = await table.findMany({ select: { [keyField]: true } })
-      available.set(
-        delegate,
-        new Set(
-          existing
-            .map((row) => row[keyField])
-            .filter((value): value is string => typeof value === 'string'),
-        ),
-      )
-    }
-
-    for (const delegate of JSON_BACKUP_RESTORE_ORDER) {
-      const rows = sanitized.data[delegate] ?? []
-      if (rows.length === 0) {
-        inserted[delegate] = 0
-        continue
-      }
-      const table = tx[delegate] as JsonBackupRestoreDelegate
-      const foreignKeys = JSON_BACKUP_FOREIGN_KEYS[delegate] ?? {}
-      const seenIds = new Set<string>()
-      const seenEmails = new Set<string>()
-      const seenUsernames = new Set<string>()
-      const toInsert: Array<Record<string, unknown>> = []
-
-      for (const row of rows) {
-        const id = row.id
-        if (typeof id !== 'string' || id.length === 0) {
-          skipped.push({ table: delegate, key: '(missing id)', reason: 'missing-primary-key' })
-          continue
+      const fetchExisting = async (delegate: JsonBackupDelegate): Promise<void> => {
+        const table = tx[delegate] as JsonBackupRestoreDelegate | undefined
+        const isRestorable = (JSON_BACKUP_RESTORABLE_DELEGATES as readonly string[]).includes(
+          delegate,
+        )
+        if (!table || typeof table.findMany !== 'function') {
+          if (isRestorable) {
+            throw new Error(`[backup] JSON restore: missing Prisma delegate '${delegate}'`)
+          }
+          return
         }
-        if (seenIds.has(id)) {
-          skipped.push({ table: delegate, key: id, reason: 'duplicate-in-artifact' })
-          continue
+        if (isRestorable && typeof table.createMany !== 'function') {
+          throw new Error(`[backup] JSON restore: missing Prisma delegate '${delegate}'`)
         }
-        seenIds.add(id)
-        if (available.get(delegate)?.has(id)) {
-          skipped.push({ table: delegate, key: id, reason: 'id-collision' })
-          continue
+        const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
+        const select: Record<string, boolean> = { [keyField]: true }
+        for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+          for (const field of constraint) select[field] = true
         }
         if (delegate === 'user') {
-          const email = typeof row.email === 'string' ? row.email.toLowerCase() : null
-          const username = typeof row.username === 'string' ? row.username.toLowerCase() : null
-          if (!email || !username) {
-            skipped.push({ table: delegate, key: id, reason: 'missing-primary-key' })
-            continue
+          select.email = true
+          select.username = true
+        }
+        const conditions: Array<{ field: string; values: unknown[]; insensitive?: boolean }> = []
+        const idValues = [
+          ...new Set([
+            ...(artifactIds.get(delegate) ?? []),
+            ...(referencedIds.get(delegate) ?? []),
+          ]),
+        ]
+        if (idValues.length > 0) conditions.push({ field: keyField, values: idValues })
+        const artifactRows = sanitized.data[delegate] ?? []
+        for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+          for (const field of constraint) {
+            const rawValues = [
+              ...new Set(
+                artifactRows
+                  .map((row) => row[field])
+                  .filter((value) => value !== null && value !== undefined),
+              ),
+            ]
+            const values =
+              JSON_BACKUP_FIELD_TYPES[delegate][field] === 'd'
+                ? rawValues.map((value) => new Date(value as string))
+                : rawValues
+            if (values.length > 0) {
+              conditions.push({
+                field,
+                values,
+                insensitive: delegate === 'user' && (field === 'email' || field === 'username'),
+              })
+            }
           }
-          if (seenEmails.has(email) || seenUsernames.has(username)) {
+        }
+        const seenRowKeys = new Set<string>()
+        for (const condition of conditions) {
+          for (let i = 0; i < condition.values.length; i += 1000) {
+            const chunk = condition.values.slice(i, i + 1000)
+            const rows = await table.findMany({
+              where: {
+                [condition.field]: condition.insensitive
+                  ? { in: chunk, mode: 'insensitive' }
+                  : { in: chunk },
+              },
+              select,
+            })
+            for (const row of rows) {
+              const rowKey = String(row[keyField])
+              if (seenRowKeys.has(rowKey)) continue
+              seenRowKeys.add(rowKey)
+              existingRows.get(delegate)?.push(row)
+              if (typeof row[keyField] === 'string') {
+                existingIds.get(delegate)?.add(row[keyField] as string)
+              }
+            }
+          }
+        }
+      }
+      for (const delegate of JSON_BACKUP_DELEGATES) {
+        await fetchExisting(delegate)
+      }
+
+      const existingUniqueKeys = new Map<string, Set<string>>()
+      for (const delegate of JSON_BACKUP_DELEGATES) {
+        const keys = new Set<string>()
+        for (const row of existingRows.get(delegate) ?? []) {
+          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+            const key = uniqueTupleKey(delegate, constraint, row)
+            if (key) keys.add(key)
+          }
+        }
+        existingUniqueKeys.set(delegate, keys)
+      }
+      const existingUserIds = existingIds.get('user') as Set<string>
+
+      for (const delegate of JSON_BACKUP_RESTORE_ORDER) {
+        const rows = sanitized.data[delegate] ?? []
+        const table = tx[delegate] as JsonBackupRestoreDelegate
+        const foreignKeys = JSON_BACKUP_FOREIGN_KEYS[delegate] ?? {}
+        const selfField = Object.entries(foreignKeys).find(([, parent]) => parent === delegate)?.[0]
+        const seenQueuedIds = new Set<string>()
+        const seenQueuedUniqueKeys = new Set<string>()
+        const candidates: Array<Record<string, unknown>> = []
+
+        const skipRow = (
+          id: string,
+          reason: JsonBackupRestoreSkip['reason'],
+          detail?: string,
+        ): void => {
+          skipped.push({ table: delegate, key: id, reason, ...(detail ? { detail } : {}) })
+          blocked.get(delegate)?.add(id)
+        }
+
+        for (const row of rows) {
+          const id = row.id as string
+          if (seenQueuedIds.has(id)) {
             skipped.push({ table: delegate, key: id, reason: 'duplicate-in-artifact' })
             continue
           }
-          seenEmails.add(email)
-          seenUsernames.add(username)
-          if (existingUsers.emails.has(email)) {
-            skipped.push({ table: delegate, key: id, reason: 'email-collision' })
+          if (existingIds.get(delegate)?.has(id)) {
+            skipRow(id, 'id-collision', 'id already exists in target database')
             continue
           }
-          if (existingUsers.usernames.has(username)) {
-            skipped.push({ table: delegate, key: id, reason: 'username-collision' })
-            continue
-          }
-        }
-        const insertRow: Record<string, unknown> = { ...row }
-        let missingParent: string | null = null
-        for (const [field, parent] of Object.entries(foreignKeys)) {
-          const value = insertRow[field]
-          if (value === null || value === undefined) continue
-          if (typeof value !== 'string' || !available.get(parent)?.has(value)) {
-            if (JSON_BACKUP_OPTIONAL_FOREIGN_KEYS.has(`${delegate}.${field}`)) {
-              insertRow[field] = null
-            } else {
-              missingParent = field
+          // Unique pre-checks (slugs, identity, pairs) before insertion.
+          let uniqueConflict: string | null = null
+          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+            const key = uniqueTupleKey(delegate, constraint, row)
+            if (!key) continue
+            if (existingUniqueKeys.get(delegate)?.has(key)) {
+              uniqueConflict = `${constraint.join('+')} already exists in target database`
+              break
+            }
+            if (seenQueuedUniqueKeys.has(key)) {
+              uniqueConflict = `${constraint.join('+')} duplicated within artifact`
               break
             }
           }
-        }
-        if (missingParent) {
-          skipped.push({ table: delegate, key: id, reason: 'missing-parent' })
-          continue
-        }
-        // Convert JSON string forms back to Prisma types.
-        for (const [field, value] of Object.entries(insertRow)) {
-          const type = JSON_BACKUP_FIELD_TYPES[delegate][field]
-          if (value === null || value === undefined) continue
-          if (type === 'd' && typeof value === 'string') insertRow[field] = new Date(value)
-          if (type === 'g' && typeof value === 'string') insertRow[field] = BigInt(value)
-        }
-        toInsert.push(insertRow)
-      }
+          if (uniqueConflict) {
+            if (delegate === 'user' && uniqueConflict.startsWith('email')) {
+              skipRow(id, 'email-collision', uniqueConflict)
+            } else if (delegate === 'user' && uniqueConflict.startsWith('username')) {
+              skipRow(id, 'username-collision', uniqueConflict)
+            } else if (uniqueConflict.includes('duplicated within artifact')) {
+              skipped.push({
+                table: delegate,
+                key: id,
+                reason: 'duplicate-in-artifact',
+                detail: uniqueConflict,
+              })
+              blocked.get(delegate)?.add(id)
+            } else {
+              skipRow(id, 'unique-collision', uniqueConflict)
+            }
+            continue
+          }
 
-      // Self-referencing rows (mod.previousVersionId, modFile.parentId,
-      // modComment.parentId) must follow their parent within the batch.
-      const selfField = Object.entries(foreignKeys).find(([, parent]) => parent === delegate)?.[0]
-      let ordered = toInsert
-      if (selfField) {
-        const batchIds = new Set(toInsert.map((row) => row.id as string))
-        const placed = new Set<string>()
-        ordered = []
-        let progressed = true
-        const remaining = [...toInsert]
-        while (remaining.length > 0 && progressed) {
-          progressed = false
-          for (let i = remaining.length - 1; i >= 0; i -= 1) {
-            const parentId = remaining[i][selfField]
-            if (typeof parentId !== 'string' || !batchIds.has(parentId) || placed.has(parentId)) {
-              ordered.push(remaining[i])
-              placed.add(remaining[i].id as string)
-              remaining.splice(i, 1)
-              progressed = true
+          const insertRow: Record<string, unknown> = { ...row }
+          // Privilege-adjacent state is reset/stripped before any
+          // dependency decision, so stripped actor/reviewer references
+          // neither restore nor block the content row itself.
+          for (const field of JSON_BACKUP_RESTORE_STRIPPED_FIELDS[delegate] ?? []) {
+            if (field in insertRow) insertRow[field] = null
+          }
+          for (const [field, value] of Object.entries(
+            JSON_BACKUP_RESTORE_FIELD_RESETS[delegate] ?? {},
+          )) {
+            insertRow[field] = value
+          }
+          if (delegate === 'tierHistory') insertRow.toTier = insertRow.fromTier
+
+          let skipReason: JsonBackupRestoreSkip['reason'] | null = null
+          let skipDetail: string | undefined
+          for (const [field, parent] of Object.entries(foreignKeys)) {
+            if (field === selfField) continue // resolved in the self-reference pass
+            const value = insertRow[field]
+            if (value === null || value === undefined) continue
+            const parentId = value as string
+            const optional = JSON_BACKUP_OPTIONAL_FOREIGN_KEYS.has(`${delegate}.${field}`)
+            if (parent === 'user') {
+              if (insertedIds.get('user')?.has(parentId)) continue
+              if (blocked.get('user')?.has(parentId) || artifactIds.get('user')?.has(parentId)) {
+                skipReason = 'blocked-identity'
+                skipDetail = `${field} references artifact user '${parentId}' that was not inserted`
+              } else if (existingUserIds.has(parentId)) {
+                skipReason = 'untrusted-identity-reference'
+                skipDetail = `${field} references pre-existing user '${parentId}' not restored by this artifact`
+              } else if (optional) {
+                insertRow[field] = null
+              } else {
+                skipReason = 'missing-parent'
+                skipDetail = `${field} references unknown user '${parentId}'`
+              }
+              if (skipReason) break
+              continue
+            }
+            if (insertedIds.get(parent)?.has(parentId)) continue
+            if (blocked.get(parent)?.has(parentId) || artifactIds.get(parent)?.has(parentId)) {
+              skipReason = 'dependency-blocked'
+              skipDetail = `${field} references ${parent} '${parentId}' that was not inserted`
+              break
+            }
+            if (existingIds.get(parent)?.has(parentId)) {
+              if (JSON_BACKUP_INSERTED_PARENT_REQUIRED.has(`${delegate}.${field}`)) {
+                skipReason = 'dependency-blocked'
+                skipDetail = `${field} references pre-existing ${parent} '${parentId}'; structural children require a parent inserted by this restore`
+                break
+              }
+              if (JSON_BACKUP_PREEXISTING_PARENT_NULLED.has(`${delegate}.${field}`)) {
+                insertRow[field] = null
+              }
+              continue
+            }
+            if (optional) {
+              insertRow[field] = null
+            } else {
+              skipReason = 'missing-parent'
+              skipDetail = `${field} references unknown ${parent} '${parentId}'`
+              break
+            }
+          }
+          if (skipReason) {
+            skipRow(id, skipReason, skipDetail)
+            continue
+          }
+          // Convert JSON string forms back to Prisma types.
+          for (const [field, value] of Object.entries(insertRow)) {
+            const type = JSON_BACKUP_FIELD_TYPES[delegate][field]
+            if (value === null || value === undefined) continue
+            if (type === 'd' && typeof value === 'string') insertRow[field] = new Date(value)
+            if (type === 'g' && typeof value === 'string') insertRow[field] = BigInt(value)
+          }
+          candidates.push(insertRow)
+          seenQueuedIds.add(id)
+          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+            const key = uniqueTupleKey(delegate, constraint, row)
+            if (key) seenQueuedUniqueKeys.add(key)
+          }
+        }
+
+        // Self-references (mod.previousVersionId, modFile.parentId,
+        // modComment.parentId): a parent in this batch must itself be a
+        // surviving candidate and be inserted first; a blocked artifact
+        // parent blocks the child; a verified pre-existing parent is
+        // kept; an unknown parent is nulled (all self fields optional).
+        let ordered = candidates
+        if (selfField) {
+          let survivors = [...candidates]
+          let changed = true
+          while (changed) {
+            changed = false
+            const survivorIds = new Set(survivors.map((row) => row.id as string))
+            survivors = survivors.filter((row) => {
+              const parentId = row[selfField]
+              if (typeof parentId !== 'string') return true
+              if (survivorIds.has(parentId)) return true
+              if (
+                blocked.get(delegate)?.has(parentId) ||
+                artifactIds.get(delegate)?.has(parentId)
+              ) {
+                skipRow(
+                  row.id as string,
+                  'dependency-blocked',
+                  `${selfField} references ${delegate} '${parentId}' that was not inserted`,
+                )
+                changed = true
+                return false
+              }
+              if (existingIds.get(delegate)?.has(parentId)) return true
+              row[selfField] = null
+              return true
+            })
+          }
+          const placed = new Set<string>()
+          const survivorIdSet = new Set(survivors.map((row) => row.id as string))
+          ordered = []
+          const remaining = [...survivors]
+          let progressed = true
+          while (remaining.length > 0 && progressed) {
+            progressed = false
+            for (let i = remaining.length - 1; i >= 0; i -= 1) {
+              const parentId = remaining[i][selfField]
+              if (
+                typeof parentId !== 'string' ||
+                !survivorIdSet.has(parentId) ||
+                placed.has(parentId)
+              ) {
+                ordered.push(remaining[i])
+                placed.add(remaining[i].id as string)
+                remaining.splice(i, 1)
+                progressed = true
+              }
+            }
+          }
+          for (const row of remaining) {
+            skipRow(
+              row.id as string,
+              'dependency-blocked',
+              `${selfField} forms a cycle within the artifact`,
+            )
+          }
+        }
+
+        let verifiedCount = 0
+        if (ordered.length > 0) {
+          // Chunked so a large table cannot exceed PostgreSQL's
+          // bind-parameter limit in a single INSERT.
+          for (let i = 0; i < ordered.length; i += 1000) {
+            await table.createMany({ data: ordered.slice(i, i + 1000), skipDuplicates: true })
+          }
+          // Availability is earned only by verified insertion: re-query
+          // the exact ids. A row the database skipped (a unique
+          // constraint the pre-check could not see, e.g. a concurrent
+          // insert) is reported by its real id and blocks its children.
+          const verified = new Set<string>()
+          const orderedIds = ordered.map((row) => row.id as string)
+          for (let i = 0; i < orderedIds.length; i += 1000) {
+            const found = await table.findMany({
+              where: { id: { in: orderedIds.slice(i, i + 1000) } },
+              select: { id: true },
+            })
+            for (const row of found) {
+              if (typeof row.id === 'string') verified.add(row.id)
+            }
+          }
+          for (const row of ordered) {
+            const id = row.id as string
+            if (verified.has(id) && !existingIds.get(delegate)?.has(id)) {
+              insertedIds.get(delegate)?.add(id)
+              verifiedCount += 1
+            } else {
+              skipRow(id, 'database-duplicate', 'row was skipped by the database on insert')
             }
           }
         }
-        for (const row of remaining) {
-          skipped.push({ table: delegate, key: row.id as string, reason: 'missing-parent' })
-        }
+        inserted[delegate] = verifiedCount
       }
 
-      let count = 0
-      if (ordered.length > 0) {
-        const result = await table.createMany({ data: ordered, skipDuplicates: true })
-        count = result.count
-        if (count < ordered.length) {
-          // Unique constraints beyond id/email/username (slugs, pairs)
-          // were skipped by the database, never overwritten.
-          for (let i = 0; i < ordered.length - count; i += 1) {
-            skipped.push({
-              table: delegate,
-              key: '(unique constraint)',
-              reason: 'database-duplicate',
-            })
-          }
-        }
-        const ids = available.get(delegate) as Set<string>
-        for (const row of ordered) ids.add(row.id as string)
+      return {
+        inserted,
+        skipped,
+        blockedIdentities: [...(blocked.get('user') ?? [])].filter(
+          (id) => !insertedIds.get('user')?.has(id),
+        ),
+        referenceOnlyIgnored: { ...sanitized.referenceOnly.tables },
       }
-      inserted[delegate] = count
-    }
-
-    return {
-      inserted,
-      skipped,
-      referenceOnlyIgnored: { ...sanitized.referenceOnly.tables },
-    }
-  })
+    },
+    // Operator-run bulk restore: allow a long single transaction so a
+    // large artifact is not rolled back by the interactive default.
+    { maxWait: 10_000, timeout: 120_000 },
+  )
 }
 
 async function createJsonBackup(filepath: string): Promise<void> {
@@ -1500,20 +2529,20 @@ async function createJsonBackup(filepath: string): Promise<void> {
     { findMany: (args?: unknown) => Promise<unknown[]> }
   >
 
-  // users: minimal identity fields only — never role/privilege or
-  // credential material (see allowlist policy above).
+  // Every delegate is queried with an explicit select of exactly its
+  // allowlisted fields — never a full-row fetch — so credential or
+  // privilege columns are not even read into memory on export, and
+  // allowlist/schema drift fails loudly instead of leaking.
   const results = await Promise.all(
     JSON_BACKUP_DELEGATES.map((delegate) => {
       const table = client[delegate]
       if (!table || typeof table.findMany !== 'function') {
         throw new Error(`[backup] JSON fallback: missing Prisma delegate '${delegate}'`)
       }
-      if (delegate === 'user') {
-        return table.findMany({
-          select: { id: true, username: true, email: true, joinedAt: true },
-        })
-      }
-      return table.findMany()
+      const select = Object.fromEntries(
+        JSON_BACKUP_FIELD_ALLOWLIST[delegate].map((field) => [field, true]),
+      )
+      return table.findMany({ select })
     }),
   )
 
