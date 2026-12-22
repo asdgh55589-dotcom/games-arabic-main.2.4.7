@@ -137,3 +137,39 @@ extend retention or take an immediate off-site `pg_dump`.
 
 Alert if no successful backup exists within 8 days (restore history) or 10 days
 (pg_dump). This catches silent failures in both layers.
+
+## §7 JSON fallback backup (admin-triggered, credential-free)
+
+`POST /api/admin/backup` (owner-only; no download/restore endpoint) runs
+pg_dump first. Only when pg_dump fails does it fall back to a JSON dump
+(`src/lib/backup.ts`), marked `partial` — data-only, no schema/enums/
+indexes/sequences/RLS, restore needs `prisma migrate deploy` first, and
+the partial artifact is never uploaded to S3/R2.
+
+Safe-export policy (Batch 7 Scope A): the JSON artifact is plain gzip
+with no encryption, so credential material is excluded by default and
+never even queried — `session` (raw ledger tokens), `apiKey` (legacy
+raw key + hash), `passwordResetToken`, `emailVerificationToken`,
+`oAuthAccount`, `teamInvitation`, `socialTelegramBot`,
+`telegramDestination`, `staffPageAccess`. Sensitive fields are also
+scrubbed from exported rows (including nested Json), and `user` rows
+keep a minimal allowlist. After a JSON restore, sessions, API keys,
+reset links, and OAuth links do not return: users sign in again and
+keys are re-issued. Full-fidelity restore remains pg_dump/PITR.
+
+Legacy artifacts: JSON backups created before Batch 7 DID include
+session tokens, API keys, reset-token hashes, and OAuth rows. Treat
+any pre-Batch-7 `db-backup-*.sql.gz` that is JSON-partial as a secret:
+delete it or move it to encrypted storage, and consider invalidating
+sessions / rotating API keys if one was ever copied outside the
+backup directory. Before importing any legacy JSON artifact by hand,
+run the payload through `sanitizeJsonBackupPayload`
+(`src/lib/backup.ts`) so credentials cannot be reintroduced.
+
+Artifact handling: local files land in `BACKUP_DIR` (mode 0700, files
+0600, `/backups/` gitignored) with daily/weekly/monthly retention
+pruning (`cleanupOldBackups`, cron `backup-cleanup`); completed
+pg_dump artifacts may upload to the optional S3/R2 bucket (no
+automatic bucket lifecycle — configure one; see §3). pg_dump artifacts
+contain the full database including credentials and must be handled
+as secrets end to end.

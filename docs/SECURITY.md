@@ -228,3 +228,16 @@ tracked security gap. Owner decision (2026-12-21): do not introduce a
 paid external scanning service yet; revisit provisioning a remote
 scanning API (or explicit risk acceptance) before marketing scanning
 as a control.
+
+## Backup artifacts
+
+- pg_dump backups contain the full database, credentials included:
+  treat every artifact (local `BACKUP_DIR`, S3/R2 bucket) as a secret.
+  `/api/admin/backup` is owner-only and has no download/restore
+  endpoint; restore is a manual operator procedure.
+- The JSON fallback backup is credential-free by policy (Batch 7
+  Scope A): session/API-key/reset-token/OAuth and other credential
+  tables are excluded, sensitive fields scrubbed. Pre-Batch-7 JSON
+  artifacts DID contain credential material — delete or encrypt them
+  and sanitize (`sanitizeJsonBackupPayload`) before any manual import.
+  Details: `docs/BACKUP-STRATEGY.md` §7.

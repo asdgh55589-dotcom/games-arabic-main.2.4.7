@@ -337,19 +337,136 @@ export async function createDatabaseBackup(): Promise<BackupInfo> {
  * environments without pg_dump still need *something*, but it is now
  * explicitly degraded: status 'partial', never 'completed'.
  *
- * Coverage: ALL Prisma models (before: only 5 — mods, users, games,
- * teams, series). Data-only dump: schema, enums, indexes, pg_trgm
- * extensions, sequences, and RLS policies are pg_dump-only and are NOT
- * captured here — restore requires a matching `prisma migrate deploy`.
+ * Coverage: the content delegates below. Data-only dump: schema, enums,
+ * indexes, pg_trgm extensions, sequences, and RLS policies are
+ * pg_dump-only and are NOT captured here — restore requires a matching
+ * `prisma migrate deploy`.
+ *
+ * SAFE-EXPORT POLICY (Batch 7 Scope A): credential material is NEVER
+ * exported by default. The JSON artifact is a plain gzip file with no
+ * encryption, so anything in it must be safe to hold outside the DB:
+ *  - Whole credential/authz tables are excluded (never even queried):
+ *    sessions (raw ledger tokens), API keys (legacy raw `key` +
+ *    `keyHash`), password-reset and email-verification token hashes,
+ *    OAuth account linkage, team-invitation token hashes, Telegram bot
+ *    tokens / destination verification tokens, staff page access.
+ *  - Sensitive fields are scrubbed from every exported row (including
+ *    nested Json payloads) as defense-in-depth against schema drift.
+ *  - `user` rows keep a minimal field allowlist.
+ * After a JSON restore, sessions/API keys/reset links/OAuth links do
+ * not come back: users sign in again and keys are re-issued. That is
+ * the intended trade-off; a full-fidelity restore is pg_dump's job,
+ * and pg_dump artifacts must be treated as secrets.
  *
  * Prisma delegate keys = model name with first letter lowercased
  * (e.g. OAuthAccount → oAuthAccount, UTMTracking → uTMTracking).
  */
+export const JSON_BACKUP_EXCLUDED_DELEGATES = [
+  'session',
+  'apiKey',
+  'passwordResetToken',
+  'emailVerificationToken',
+  'oAuthAccount',
+  'teamInvitation',
+  'socialTelegramBot',
+  'telegramDestination',
+  'staffPageAccess',
+] as const
+
+/**
+ * Field names that must never appear in a JSON backup, at any depth.
+ * Exact names cover fields whose name alone is not obviously sensitive
+ * (e.g. `storageKey` is a provider delete-capability hash, `supabaseId`
+ * links a row to the external auth identity).
+ */
+const JSON_BACKUP_SENSITIVE_FIELDS = new Set([
+  'password',
+  'securitykey',
+  'totpsecret',
+  'webauthncredentials',
+  'recoverycodes',
+  'recoverycodesused',
+  'supabaseid',
+  'token',
+  'tokenhash',
+  'tokenenc',
+  'keyhash',
+  'storagekey',
+  'provideraccountid',
+])
+
+const JSON_BACKUP_SENSITIVE_FIELD_PATTERN =
+  /(token|secret|passwd|password|credential|totp|webauthn|recovery_?codes?|security_?key|api_?key|private_?key|key_?hash)/i
+
+function isSensitiveBackupField(field: string): boolean {
+  return (
+    JSON_BACKUP_SENSITIVE_FIELDS.has(field.toLowerCase()) ||
+    JSON_BACKUP_SENSITIVE_FIELD_PATTERN.test(field)
+  )
+}
+
+/**
+ * Recursively strip sensitive fields from a row / nested Json value.
+ * Dates and other non-plain values pass through untouched. A key/value
+ * row (e.g. SiteSetting) whose key names a secret loses its value.
+ */
+export function sanitizeJsonBackupValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => sanitizeJsonBackupValue(item))
+  if (!value || typeof value !== 'object') return value
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return value
+
+  const row = value as Record<string, unknown>
+  const keyNamesSecret =
+    typeof row.key === 'string' && JSON_BACKUP_SENSITIVE_FIELD_PATTERN.test(row.key)
+  const clean: Record<string, unknown> = {}
+  for (const [field, fieldValue] of Object.entries(row)) {
+    if (isSensitiveBackupField(field)) continue
+    if (field === 'value' && keyNamesSecret) continue
+    clean[field] = sanitizeJsonBackupValue(fieldValue)
+  }
+  return clean
+}
+
+export interface JsonBackupPayload {
+  version?: string
+  partial?: boolean
+  tables?: Record<string, number>
+  data?: Record<string, unknown[]>
+  [key: string]: unknown
+}
+
+/**
+ * Restore-compat guard for legacy (pre-Batch-7) JSON artifacts, which
+ * DID contain sessions/API keys/reset tokens/OAuth rows: strip excluded
+ * tables and sensitive fields before any manual import so a restore
+ * cannot reintroduce credentials. Returns a new payload; input is not
+ * mutated. There is no automated JSON restore endpoint — whoever
+ * imports an artifact by hand must run it through this first.
+ */
+export function sanitizeJsonBackupPayload<T extends JsonBackupPayload>(payload: T): T {
+  const excluded = new Set<string>(JSON_BACKUP_EXCLUDED_DELEGATES)
+  const data: Record<string, unknown[]> = {}
+  const tables: Record<string, number> = {}
+  for (const [table, rows] of Object.entries(payload.data ?? {})) {
+    if (excluded.has(table) || !Array.isArray(rows)) continue
+    data[table] = rows.map((row) => sanitizeJsonBackupValue(row))
+    tables[table] = data[table].length
+  }
+  return {
+    ...payload,
+    tables,
+    data,
+    exportPolicy: {
+      excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
+      sanitizedForRestore: true,
+    },
+  }
+}
+
 export const JSON_BACKUP_DELEGATES = [
   'user',
   'creatorRequest',
-  'oAuthAccount',
-  'apiKey',
   'follow',
   'game',
   'category',
@@ -414,16 +531,23 @@ export const JSON_BACKUP_DELEGATES = [
   'uTMTracking',
   'brokenImage',
   'imageHealthLog',
-  'session',
   'uploadAsset',
   'quotaPolicy',
   'quotaOverride',
   'uploadUsageDaily',
   'creatorStorage',
-  'passwordResetToken',
 ] as const
 
 async function createJsonBackup(filepath: string): Promise<void> {
+  // Fail closed if the export list ever regains an excluded delegate.
+  const excluded = new Set<string>(JSON_BACKUP_EXCLUDED_DELEGATES)
+  const overlap = JSON_BACKUP_DELEGATES.filter((delegate) => excluded.has(delegate))
+  if (overlap.length > 0) {
+    throw new Error(
+      `[backup] JSON fallback: credential delegates must never be exported: ${overlap.join(', ')}`,
+    )
+  }
+
   const client = db as unknown as Record<
     string,
     { findMany: (args?: unknown) => Promise<unknown[]> }
@@ -449,17 +573,23 @@ async function createJsonBackup(filepath: string): Promise<void> {
   const tables: Record<string, number> = {}
   const data: Record<string, unknown[]> = {}
   JSON_BACKUP_DELEGATES.forEach((delegate, i) => {
-    const rows = (results[i] ?? []) as unknown[]
+    // Defense-in-depth: even an allowlisted delegate's rows are scrubbed,
+    // so a future sensitive column cannot leak by schema drift alone.
+    const rows = ((results[i] ?? []) as unknown[]).map((row) => sanitizeJsonBackupValue(row))
     tables[delegate] = rows.length
     data[delegate] = rows
   })
 
   const payload = {
-    version: '1.0',
+    version: '1.1',
     timestamp: new Date().toISOString(),
     partial: true,
     caveat:
-      'JSON fallback is data-only (partial). Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`.',
+      'JSON fallback is data-only (partial) and credential-free by policy: sessions, API keys, reset/verification tokens, OAuth links, and other credential tables/fields are excluded and must be re-issued after restore. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, and run legacy artifacts through sanitizeJsonBackupPayload before importing.',
+    exportPolicy: {
+      excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
+      sensitiveFieldsScrubbed: true,
+    },
     tables,
     data,
     // Back-compat aliases for the pre-SA-3 5-table shape:

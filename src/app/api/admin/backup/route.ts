@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
-import { fail, internalError, ok } from '@/lib/api-response'
-import { requireOwner } from '@/lib/auth'
+import { fail, forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
+import { AuthError, requireOwner } from '@/lib/auth'
 import {
   cleanupOldBackups,
   createDatabaseBackup,
@@ -9,6 +9,20 @@ import {
   listBackups,
 } from '@/lib/backup'
 import { logger } from '@/lib/logger'
+
+/**
+ * Backup artifacts can contain the full database (pg_dump), so every
+ * handler here is owner-only. There is deliberately no download or
+ * restore endpoint: artifacts stay on disk / in the backup bucket and
+ * restore is a manual, operator-run procedure (docs/BACKUP-STRATEGY.md).
+ * Auth failures surface as 401/403, never masked as 500.
+ */
+function authFailure(err: unknown) {
+  if (err instanceof AuthError) {
+    return err.status === 401 ? unauthorized('Unauthorized') : forbidden('Forbidden')
+  }
+  return null
+}
 
 // GET /api/admin/backup — قائمة النسخ الاحتياطية
 export async function GET() {
@@ -25,6 +39,8 @@ export async function GET() {
       lastBackup: backups[0] || null,
     })
   } catch (err) {
+    const auth = authFailure(err)
+    if (auth) return auth
     logger.error('[admin/backup] GET failed:', err)
     return internalError('فشل في تحميل النسخ الاحتياطية')
   }
@@ -46,6 +62,8 @@ export async function POST(req: NextRequest) {
 
     return ok(backup)
   } catch (err) {
+    const auth = authFailure(err)
+    if (auth) return auth
     logger.error('[admin/backup] POST failed:', err)
     return internalError('فشل في إنشاء النسخة الاحتياطية')
   }
@@ -70,6 +88,8 @@ export async function DELETE(req: NextRequest) {
 
     return ok({ deleted: true })
   } catch (err) {
+    const auth = authFailure(err)
+    if (auth) return auth
     logger.error('[admin/backup] DELETE failed:', err)
     return internalError('فشل في حذف النسخة الاحتياطية')
   }
