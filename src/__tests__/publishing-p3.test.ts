@@ -55,7 +55,7 @@ jest.mock('node:child_process', () => {
 
 const mockSession = jest.fn()
 const mockModerator = jest.fn()
-const mockStudio = jest.fn()
+const mockStudio: jest.Mock = jest.fn(async () => ({ user: { id: 'c1', role: 'creator' }, error: null }))
 jest.mock('@/lib/auth', () => ({
   getSession: (...a: unknown[]) => mockSession(...a),
   requireModerator: (...a: unknown[]) => mockModerator(...a),

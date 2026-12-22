@@ -22,7 +22,7 @@ jest.mock('@/lib/error-reporting', () => ({ reportError: jest.fn() }))
 
 // upload-image route pulls the real auth chain (module-level JWT check)
 jest.mock('@/lib/auth', () => ({
-  requireCreatorStudio: jest.fn(),
+  requireCreatorStudio: jest.fn(async () => ({ user: { id: 'c1', role: 'creator' }, error: null })),
   requireModerator: jest.fn(),
   getSession: jest.fn(),
 }))

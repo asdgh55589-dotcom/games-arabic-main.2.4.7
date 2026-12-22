@@ -241,37 +241,45 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 
 ### PR #108 focused security review (2026-12-22)
 
-19 mutating handlers with no detected auth guard, route by route:
-intentionally public tracking (rate-limited, bot/dedup where applicable):
+19 mutating handlers with no named auth guard, route by route:
+intentionally public tracking (rate-limited, bot/dedup):
 `POST /api/ads/[id]/click`, `POST /api/mods/[slug]/comment-click`,
 `POST /api/mods/[slug]/view`, `POST /api/news/[id]/click`,
-`POST /api/news/[id]/view`, `POST /api/platforms/[slug]/view`,
-`POST /api/search/track`, `POST /api/utm/track`; public metadata fetch
-(rate-limited, provider/id allowlist): `POST /api/youtube/metadata` and its
-re-export `POST /api/video/metadata`; credential-bound auth entry points:
-`POST /api/auth/mfa/login` + `POST /api/auth/mfa/recovery` (signed MFA
-challenge token + TOTP/recovery code + lockout/rate-limit),
-`POST /api/auth/reset-password` (single-use hashed token, rate-limited);
+`POST /api/news/[id]/view`; public beacons/entry points:
+`POST /api/telemetry/edge-error` (rate/size capped, secret-stripped),
+`POST /api/auth/send-verification-email` (rate-limited; residual
+enumeration/spam oracle — generic response recommended);
 disabled 410 stubs: `POST /api/auth/login-identifier`,
-`POST /api/auth/register-ledger`, `POST /api/auth/telegram/callback`,
-`POST /api/mods/[slug]/download`; bootstrap-only
-`POST /api/admin/setup` (refuses when an owner exists, credentials only from
-env, rate-limited); false positive `POST /api/creator-requests`
-(`resolveUserWithHeal` + member/onboarding checks). No genuinely missing
-authorization found among the 19.
+`POST /api/auth/register-ledger`, `POST /api/auth/telegram`,
+`POST /api/auth/telegram/callback`, `POST /api/mods/[slug]/download`;
+protected by another mechanism: `POST /api/admin/setup` (proxy staff gate
++ owner-exists refusal + env-only credentials; bootstrap effectively
+unreachable unauthenticated — do not exempt from proxy),
+`POST /api/auth/reset-password` and `POST /api/auth/verify-email`
+(single-use hashed tokens), `POST /api/auth/telegram/webhook`
+(timing-safe webhook secret, fail-closed), `POST /api/creator-requests`
+(`resolveUserWithHeal` -> requireAuth + member/onboarding checks);
+**genuinely missing authorization (fixed in this review):**
+`POST /api/youtube/metadata` + alias `POST /api/video/metadata` let anyone
+spawn yt-dlp/write cache while only admin/creator mod forms call them —
+now `requireCreatorStudio`. Also fixed: platform-view arbitrary-slug row
+pollution (known-key allowlist), youtube malformed-JSON/unbounded URL,
+creator-requests wrong-type/unbounded fields, admin scheduler
+invalid-date/status.
 
-Validation: the audit's 7-none/79-weak counts were signal-based (ASSUMED);
-re-derived body-consuming handlers without zod/manual signals are all
-admin-guarded (scheduler, tickets, sessions, backup, comments, mods,
-users), so risk is corruption/500/resource abuse by privileged users, not
-unauthorized writes or privilege escalation. Fixed in this review:
-platform-view arbitrary-slug row pollution (known-key allowlist),
-youtube/video metadata malformed-JSON 500 + unbounded URL,
-creator-requests wrong-type 500 + unbounded text fields, admin scheduler
-invalid-date/status corruption. Remaining weak clusters to prioritize next:
-admin tickets (unbounded subject/tags/assignee), admin sessions
-(token/sessionId/all typing), storage upload-image magic bytes (P2 above).
-Public `siteSetting` allowlist verified key-by-key: all 19 keys are
-branding/SEO/analytics-ID/social-URL public values; internal keys
-(setup_completed, maintenance_*, download.*) excluded; exact key list now
-pinned by test.
+Validation re-derived: 99 zod, 112 body-consuming without zod =
+7 none / 76 weak / 29 strong-manual (84 param-only handlers excluded).
+The 7 none (all moderator/admin-guarded; corruption/500 risk, not
+unauthorized writes): `PUT admin/ads/[id]`,
+`POST admin/mods/[id]/generate-post`, `POST admin/reports/[id]/reject`,
+`PUT admin/series/[id]`, `PUT admin/tier-rules/[tier]`,
+`POST admin/users/[id]/tier/revoke`, `POST admin/users/inactive/alert`
+(negative daysThreshold = unbounded user scan + giant alert email).
+Weak P1 priorities next: profile username/avatar/banner, admin sessions
+`all` truthiness (deletes all sessions), notifications/send broadcast
+bounds, teams/mods bulk array caps, tickets status/assignee enums,
+video-cache fail-open wipe, upload-image magic bytes.
+Public `siteSetting` allowlist verified key-by-key: all 19 keys public
+(branding/SEO/analytics-ID/social); internal keys excluded; exact list
+pinned by test. Residual: `GET /api/admin/settings` all rows to
+moderator+ (pre-existing, outside PR).

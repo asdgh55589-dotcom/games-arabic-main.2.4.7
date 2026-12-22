@@ -15,6 +15,7 @@ jest.mock('@/lib/rate-limit', () => ({
 jest.mock('@/lib/auth', () => ({
   getUserIdFromRequestCookies: jest.fn(async () => null),
   requireAdmin: jest.fn(async () => ({ id: 'admin-1', role: 'admin' })),
+  requireCreatorStudio: jest.fn(async () => ({ user: { id: 'c1', role: 'creator' }, error: null })),
 }))
 jest.mock('@/lib/resolve-with-heal', () => ({
   resolveUserWithHeal: jest.fn(async () => ({
