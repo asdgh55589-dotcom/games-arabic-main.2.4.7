@@ -158,3 +158,83 @@ Baseline: main `81041fb0` (PRs #102/#103/#104 merged).
 
 ## Batch 5 (2026-12-22)
 Fresh API audit: 377 route files, 520 handlers (GET 225, POST 172, PUT 32, PATCH 32, DELETE 59), 235 mutating files, 63 files referencing zod (61 mutating), 174 mutating files without a zod reference (many use manual validation; per-route review continues). High-risk fixes: maintenance PUT bounded boolean/title/message + parallel upserts; admin role PUT bounded string role (malformed JSON no longer 500s); files bulk-delete zod ids, dedupe, single findMany replacing up to 50 findUnique calls (N+1). Oversized modules: docs/mod-form-docs 1647 lines, social/publish-multi 893, template-lifecycle 855 — split only with behavior tests, not in this batch. Security: CSRF telemetry review 2026-12-25 and tv_missing 7-day zero condition unchanged, no enforcement activated.
+
+## Batch 6 (2026-12-22, branch chore/technical-debt-remediation-batch-6, base f31e5ded)
+
+Comprehensive final audit + only verified low-risk fixes. No UI, schema,
+dependency, removal, production-env, or CSRF/tv enforcement changes.
+
+### Implemented in this batch
+
+1. **P2 settings leak (fixed):** `GET /api/settings/bootstrap` returned
+   ALL `siteSetting` rows unfiltered to any authenticated user, bypassing
+   `filterPublicSettings` (used by public `GET /api/settings`). Now applies
+   the same allowlist. Consumer check: the sole caller
+   (`src/views/settings.tsx`) reads `profile`/`notifications` only and
+   never reads `payload.settings`, so no consumer loses data. Regression
+   test in `src/__tests__/batch6-validation.test.ts`.
+2. **Docs truth:** `docs/SECURITY.md` CSRF Bearer bullet described the
+   pre-Batch-4 fall-through to cookie auth; corrected to the verified
+   current behavior (Edge passes Bearer on presence, `getSession` fails
+   closed on a present-but-invalid Authorization header since Batch 4).
+   This audit report is the other half of the docs item.
+3. **Zod cluster — admin special-roles:** `POST /api/admin/special-roles`
+   and `PUT /api/admin/special-roles/[key]` previously passed body fields
+   straight to Prisma with no validation (wrong types/malformed JSON =
+   500). Shared schemas in `src/app/api/admin/special-roles/schema.ts`
+   preserve the contract exactly (POST defaults Star/#6b7280/'', empty
+   `nameEn` allowed, unknown fields ignored; PUT partial update, absent
+   fields untouched, empty strings stored); malformed payloads now
+   return 422 `VALIDATION_ERROR` and write nothing. Tests cover valid,
+   malformed-JSON, wrong-type, missing-required and oversized cases.
+4. **Broadcast template hoist (smallest evidenced DB fix):**
+   `sendNotification` fetched the same in_app `notificationTemplate`
+   (`findFirst`) and compiled both Handlebars templates once PER
+   RECIPIENT. `loadNotificationContentRenderer` now fetches+compiles
+   once per batch (lazily, on first actual send, so all-skipped/
+   deduplicated batches still do no template query) and renders
+   per-recipient variables; missing/failed template still falls back
+   per recipient. `renderNotificationContent` keeps its signature for
+   the drain path. Tests assert one `findFirst` for 3 recipients with
+   personalized titles, and one fetch + fallback when no template.
+   The dashboard two-aggregate merge was the alternative; the hoist was
+   chosen because it removes an N+1 on the P1 broadcast path, while the
+   dashboard merge only saves one already-parallel query.
+
+### Audit findings, prioritized (VERIFIED = re-checked in code this batch; ASSUMED = audit-supplied, not independently re-proven here)
+
+| Pri | Finding | Verdict |
+|---|---|---|
+| P1 | Broadcast notifications still write per recipient (notification + job + log creates in a loop, `src/lib/notifications/service.ts`); template N+1 fixed above, write fan-out remains — batching needs dedup/preference semantics review + load evidence | VERIFIED (loop read in code) |
+| P1 | Comments list loads ALL root ids then sorts/paginates in JS (`src/lib/comments/repository.ts` `listVisibleComments`: unbounded root-index `findMany`, `orderRoots` JS sort, cursor = findIndex) — move ordering/cursor into SQL with pinned-first semantics preserved | VERIFIED |
+| P1 | Analytics routes aggregate in JS over fetched rows (`src/app/api/admin/analytics/*`) instead of DB `groupBy`/aggregate | ASSUMED (routes exist; per-route row volumes not re-measured) |
+| P1 | `syncModRelations` (`src/lib/mod-relations.ts`, called from creator mods create/update) can diverge from the mod row it syncs (separate writes, no single transaction guarantee reviewed) | ASSUMED (call sites verified; divergence mode not reproduced) |
+| P1 | Query fan-out hotspots remain (homepage fan-out is cached per `src/lib/home-cache.ts`; admin dashboard fires 12 parallel queries incl. two separate `mod.aggregate` sums that could merge into one) | VERIFIED for dashboard; ASSUMED elsewhere |
+| P1 | Cron `promote-tiers` (`src/app/api/cron/promote-tiers`) cost/scan shape not re-audited this batch | ASSUMED |
+| P2 | CSRF Origin enforcement still creator-only (`src/proxy.ts`); other cookie mutations rely on `SameSite=Lax`. Log-only `csrf_would_block` window governs phase 2 | VERIFIED — enforcement verdict **PENDING 2026-12-25 log review**; NOT activated in this batch |
+| P2 | tv-less role cookies still accepted everywhere (stale tv rejected); `tv_missing` log-only window governs phase 4 | VERIFIED — enforcement verdict **PENDING 2026-12-25 / 7-day-zero check**; NOT activated in this batch |
+| P2 | Upload malware scanning gap: `scanUploadForViruses` rejects only the EICAR test signature, returns `scanned: false`; no ClamAV/remote scanner (owner decision 2026-12-21: no paid scanner yet) | VERIFIED (`src/lib/upload-validation.ts`, `docs/SECURITY.md`) |
+| P2 | Internet Archive relay has no stub/fallback when IA is unconfigured/down | ASSUMED |
+| P2 | `POST /api/storage/upload-image`: declared-MIME allowlist only (no magic-byte check), 60MB cap, whole file buffered before FreeImage upload | VERIFIED |
+| P2 | Weak/no validation clusters remain beyond special-roles: admin scheduler, tickets, tier-rules etc. (manual validation of varying strength) | ASSUMED (special-roles was the verified instance fixed here) |
+| P3 | API surface: 377 route files, 526 handlers (520 `export async function` + 5 `export const GET` + 1 re-exported POST), 296 mutating handlers / 236 mutating files | VERIFIED (recounted this batch) |
+| P3 | Validation coverage: zod `safeParse` in 99 mutating handlers (audit count); manual validation strong 106 / weak 79 / none 7 (audit classification) | ASSUMED (classification not re-derived; safeParse occurrences spot-counted at 109 incl. non-mutating) |
+| P3 | Auth guards on 277/296 mutating handlers; the rest by-design (cron secret, webhooks, public tracking/auth entry points) | ASSUMED |
+| P3 | knip "unused" reports are false positives (official-ui kit, `@uppy/locales`, `sharp` runtime, CSS-first Tailwind, `pino-pretty`); unused-but-kept features stay per earlier owner defaults | VERIFIED in Batch 2/3, unchanged |
+| P3 | `any` burn-down: ~306 remaining (audit count; method-dependent — spot counts this batch: 266 typed-`any` patterns / 353 word occurrences, non-test) | ASSUMED |
+| P3 | Endpoint smoke test behind deployment SSO could not be run from this environment; preview behavior of merged batches is therefore not smoke-verified here | ASSUMED (SSO smoke) |
+
+### Remaining order of work (next batches, owner-gated where noted)
+
+1. 2026-12-25: review `csrf_would_block` + `tv_missing` telemetry;
+   only then decide CSRF phase 2 (admin) / tv phase 4 enforcement.
+2. Comments root ordering/cursor into SQL (P1, behavior tests first).
+3. Broadcast write batching design (createMany + job/log fan-out) with
+   dedup/preference parity tests; analytics JS aggregation per route.
+4. Next zod clusters one at a time (scheduler, tickets, tier-rules),
+   contract-preserving with malformed-422 tests, as done here.
+5. Upload hardening decision: magic bytes on upload-image; scanner
+   provisioning or explicit risk acceptance (owner).
+6. `syncModRelations` transactional review; cron promote-tiers scan;
+   dashboard aggregate merge (trivial, ride along with any dashboard
+   touch). No dependency removals — knip list is false positives.

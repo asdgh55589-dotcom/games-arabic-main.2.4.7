@@ -26,10 +26,17 @@ paste secret values here or anywhere in the repo.
   mutations (admin, auth, profile, comments, notifications, storage, ...)
   have no Origin check; their only CSRF defense is `SameSite=Lax` on the
   role cookie.
-- Bearer presence is accepted by the CSRF check WITHOUT verification: any
-  `Authorization: Bearer ...` header passes `validateCsrf`, and `getSession`
-  falls through to cookie auth when the bearer is not a valid API key. The
-  exemption is therefore not bound to a verified credential.
+- A Bearer credential passes the Edge CSRF check on presence alone
+  (the Edge proxy cannot verify API keys), but since Batch 4
+  `getSession` fails closed when an Authorization header is present
+  but is not a valid API key — it no longer falls through to
+  Supabase/cookie auth. The CSRF exemption is therefore bound to a
+  verified credential for routes authenticating through
+  `getSession`/the auth guards; a bogus Bearer credential plus a
+  valid cookie gets no session. Cookie-only clients send no
+  Authorization header and are unaffected. (This bullet previously
+  described the pre-Batch-4 fall-through; corrected in Batch 6 after
+  re-verifying `src/lib/csrf.ts` + `src/lib/auth.ts`.)
 - Token-version (`tv`): a signed, unexpired role cookie with NO `tv` claim
   is accepted everywhere, including the strict admin gates in the proxy and
   both `getSession` paths, so session invalidation (logout elsewhere,

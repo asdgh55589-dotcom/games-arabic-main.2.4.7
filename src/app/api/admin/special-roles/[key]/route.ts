@@ -1,13 +1,16 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok } from '@/lib/api-response'
+import { fail, internalError, ok } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { specialRoleUpdateSchema } from '../schema'
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   try {
     await requireAdmin()
     const { key } = await params
-    const body = await request.json()
+    const parsed = specialRoleUpdateSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const body = parsed.data
     const role = await db.specialRole.update({
       where: { key },
       data: {

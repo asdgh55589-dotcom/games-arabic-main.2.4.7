@@ -2,6 +2,7 @@ import { internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+import { filterPublicSettings } from '@/lib/public-settings'
 
 export async function GET() {
   try {
@@ -64,11 +65,12 @@ export async function GET() {
       db.siteSetting.findMany(),
     ])
 
-    const settings: Record<string, string> = {}
-
-    for (const row of settingsRows) {
-      settings[row.key] = row.value
-    }
+    // Batch 6 (P2): authenticated is not admin — apply the same public
+    // allowlist as GET /api/settings so internal siteSetting rows (setup
+    // flags, maintenance, download.* etc.) never leave the server. The
+    // sole consumer (src/views/settings.tsx) reads profile/notifications
+    // only and does not read payload.settings at all.
+    const settings = filterPublicSettings(settingsRows, {})
 
     console.timeEnd('[settings-bootstrap]')
 
