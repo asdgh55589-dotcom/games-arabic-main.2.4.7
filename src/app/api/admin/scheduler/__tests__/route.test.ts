@@ -215,23 +215,15 @@ describe('POST /api/admin/scheduler — validation failure', () => {
     expect(res.status).toBe(422)
   })
 
-  it('does NOT reject an unparseable date at validation time — known gap', async () => {
-    // `new Date('not-a-date')` = Invalid Date، ومقارنة Invalid Date <= now
-    // تُرجع false، فيمرّ الفحص. النتيجة في الإنتاج 500 من Prisma لا 422.
-    // موثّق كما هو السلوك، لا مُغطّى كتغطية للسلوك الصحيح.
-    mockCreate.mockResolvedValue(job())
-
+  it('rejects an unparseable date with 422 (Batch 6 security review)', async () => {
     const res = await POST(
       req('http://localhost/api/admin/scheduler', 'POST', {
         type: 'publish_mod',
         scheduledAt: 'not-a-date',
       }),
     )
-
-    expect(res.status).toBe(200)
-    const scheduledAt = (mockCreate.mock.calls[0][0] as { data: { scheduledAt: Date } }).data
-      .scheduledAt
-    expect(Number.isNaN(scheduledAt.getTime())).toBe(true)
+    expect(res.status).toBe(422)
+    expect(mockCreate).not.toHaveBeenCalled()
   })
 })
 
@@ -456,7 +448,7 @@ describe('/api/admin/scheduler — failure handling', () => {
     expect(res.status).toBe(500)
   })
 
-  it('returns 500 for a malformed JSON body on PATCH', async () => {
+  it('returns 422 for a malformed JSON body on PATCH (Batch 6 security review)', async () => {
     const res = await PATCH(
       new NextRequest('http://localhost/api/admin/scheduler', {
         method: 'PATCH',
@@ -465,7 +457,7 @@ describe('/api/admin/scheduler — failure handling', () => {
       }),
     )
 
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(422)
     expect(mockUpdate).not.toHaveBeenCalled()
   })
 })

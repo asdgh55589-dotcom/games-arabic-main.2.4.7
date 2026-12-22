@@ -238,3 +238,40 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 6. `syncModRelations` transactional review; cron promote-tiers scan;
    dashboard aggregate merge (trivial, ride along with any dashboard
    touch). No dependency removals — knip list is false positives.
+
+### PR #108 focused security review (2026-12-22)
+
+19 mutating handlers with no detected auth guard, route by route:
+intentionally public tracking (rate-limited, bot/dedup where applicable):
+`POST /api/ads/[id]/click`, `POST /api/mods/[slug]/comment-click`,
+`POST /api/mods/[slug]/view`, `POST /api/news/[id]/click`,
+`POST /api/news/[id]/view`, `POST /api/platforms/[slug]/view`,
+`POST /api/search/track`, `POST /api/utm/track`; public metadata fetch
+(rate-limited, provider/id allowlist): `POST /api/youtube/metadata` and its
+re-export `POST /api/video/metadata`; credential-bound auth entry points:
+`POST /api/auth/mfa/login` + `POST /api/auth/mfa/recovery` (signed MFA
+challenge token + TOTP/recovery code + lockout/rate-limit),
+`POST /api/auth/reset-password` (single-use hashed token, rate-limited);
+disabled 410 stubs: `POST /api/auth/login-identifier`,
+`POST /api/auth/register-ledger`, `POST /api/auth/telegram/callback`,
+`POST /api/mods/[slug]/download`; bootstrap-only
+`POST /api/admin/setup` (refuses when an owner exists, credentials only from
+env, rate-limited); false positive `POST /api/creator-requests`
+(`resolveUserWithHeal` + member/onboarding checks). No genuinely missing
+authorization found among the 19.
+
+Validation: the audit's 7-none/79-weak counts were signal-based (ASSUMED);
+re-derived body-consuming handlers without zod/manual signals are all
+admin-guarded (scheduler, tickets, sessions, backup, comments, mods,
+users), so risk is corruption/500/resource abuse by privileged users, not
+unauthorized writes or privilege escalation. Fixed in this review:
+platform-view arbitrary-slug row pollution (known-key allowlist),
+youtube/video metadata malformed-JSON 500 + unbounded URL,
+creator-requests wrong-type 500 + unbounded text fields, admin scheduler
+invalid-date/status corruption. Remaining weak clusters to prioritize next:
+admin tickets (unbounded subject/tags/assignee), admin sessions
+(token/sessionId/all typing), storage upload-image magic bytes (P2 above).
+Public `siteSetting` allowlist verified key-by-key: all 19 keys are
+branding/SEO/analytics-ID/social-URL public values; internal keys
+(setup_completed, maintenance_*, download.*) excluded; exact key list now
+pinned by test.

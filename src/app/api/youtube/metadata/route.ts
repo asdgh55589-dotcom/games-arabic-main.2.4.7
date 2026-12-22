@@ -354,9 +354,10 @@ export async function POST(req: NextRequest) {
       return rateLimited()
     }
 
-    const { url } = await req.json()
+    const body = await req.json().catch(() => null)
+    const url = body?.url
 
-    if (!url || typeof url !== 'string') {
+    if (!url || typeof url !== 'string' || url.length > 2048) {
       return validationFail({ url: 'URL مطلوب' })
     }
 

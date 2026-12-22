@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { internalError, ok } from '@/lib/api-response'
 import { getUserIdFromRequestCookies } from '@/lib/auth'
+import { PLATFORM_KEYS } from '@/lib/constants'
 import { getClientIP } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       // rate limit fail-open
     }
     const { slug } = await params
-    if (!slug || slug.length > 50) {
+    // Only known platform keys may create analytics rows; arbitrary slugs
+    // would let anonymous callers pollute platformView with junk values.
+    if (!slug || !PLATFORM_KEYS.includes(slug)) {
       return ok({ tracked: false })
     }
 
