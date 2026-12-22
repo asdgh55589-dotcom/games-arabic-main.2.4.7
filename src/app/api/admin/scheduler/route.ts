@@ -84,15 +84,15 @@ export async function POST(req: NextRequest) {
   try {
     await requireAdmin()
 
-    const body = await req.json()
-    const { type, modId, scheduledAt, payload } = body
+    const body = await req.json().catch(() => null)
+    const { type, modId, scheduledAt, payload } = body ?? {}
 
-    if (!type || !scheduledAt) {
+    if (typeof type !== 'string' || !type || typeof scheduledAt !== 'string' || !scheduledAt) {
       return fail('VALIDATION_ERROR', 'نوع المهمة ووقت التنفيذ مطلوبان', 422)
     }
 
     const scheduledDate = new Date(scheduledAt)
-    if (scheduledDate <= new Date()) {
+    if (Number.isNaN(scheduledDate.getTime()) || scheduledDate <= new Date()) {
       return fail('VALIDATION_ERROR', 'يجب أن يكون الوقت في المستقبل', 422)
     }
 
@@ -119,10 +119,10 @@ export async function PATCH(req: NextRequest) {
   try {
     await requireAdmin()
 
-    const body = await req.json()
-    const { id, scheduledAt, payload, status } = body
+    const body = await req.json().catch(() => null)
+    const { id, scheduledAt, payload, status } = body ?? {}
 
-    if (!id) {
+    if (typeof id !== 'string' || !id) {
       return fail('VALIDATION_ERROR', 'معرف المهمة مطلوب', 422)
     }
 
@@ -133,6 +133,13 @@ export async function PATCH(req: NextRequest) {
 
     if (job.status !== 'pending' && status !== 'failed') {
       return fail('VALIDATION_ERROR', 'لا يمكن تعديل مهمة غير معلقة', 422)
+    }
+
+    if (status !== undefined && !['pending', 'running', 'completed', 'failed'].includes(status)) {
+      return fail('VALIDATION_ERROR', 'حالة المهمة غير صالحة', 422)
+    }
+    if (scheduledAt !== undefined && Number.isNaN(new Date(scheduledAt).getTime())) {
+      return fail('VALIDATION_ERROR', 'وقت التنفيذ غير صالح', 422)
     }
 
     const updated = await db.scheduledJob.update({

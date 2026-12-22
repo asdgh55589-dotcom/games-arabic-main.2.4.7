@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
       return validationFail('لديك طلب قيد المراجعة بالفعل')
     }
 
-    const body = await req.json()
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== 'object') return validationFail('بيانات غير صالحة')
     const {
       experience,
       preferredGames,
@@ -68,17 +69,20 @@ export async function POST(req: NextRequest) {
       agreeToTerms?: boolean
     }
 
-    if (!experience?.trim() || !reason?.trim()) {
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+    const experienceS = str(experience)
+    const reasonS = str(reason)
+    if (!experienceS?.trim() || !reasonS?.trim()) {
       return validationFail('الخبرة وسبب الرغبة مطلوبان')
     }
 
-    const reasonLen = reason.trim().length
+    const reasonLen = reasonS.trim().length
     if (reasonLen < 100 || reasonLen > 1000) {
       return validationFail('نبذة الدافع يجب أن تكون بين 100 و1000 حرف')
     }
 
     // المسار: ناشر أو معرّب (افتراضي معرّب للتوافق)
-    const cleanTrack = track?.trim() || 'translator'
+    const cleanTrack = str(track)?.trim() || 'translator'
     if (!['publisher', 'translator'].includes(cleanTrack)) {
       return validationFail('المسار المختار غير صحيح')
     }
@@ -92,7 +96,7 @@ export async function POST(req: NextRequest) {
         return false
       }
     }
-    const portfolioList = (portfolioUrls || '')
+    const portfolioList = (str(portfolioUrls) || '')
       .split(/[\n,]+/)
       .map((s) => s.trim())
       .filter(Boolean)
@@ -132,9 +136,9 @@ export async function POST(req: NextRequest) {
     let cleanYoutube: string | null = null
     let cleanWebsite: string | null = null
     try {
-      cleanTwitter = validateOptionalUrl(twitterUrl, 'تويتر')
-      cleanYoutube = validateOptionalUrl(youtubeUrl, 'يوتيوب')
-      cleanWebsite = validateOptionalUrl(websiteUrl, 'الموقع')
+      cleanTwitter = validateOptionalUrl(str(twitterUrl), 'تويتر')
+      cleanYoutube = validateOptionalUrl(str(youtubeUrl), 'يوتيوب')
+      cleanWebsite = validateOptionalUrl(str(websiteUrl), 'الموقع')
     } catch (e) {
       return validationFail((e as Error).message)
     }
@@ -142,10 +146,10 @@ export async function POST(req: NextRequest) {
     const created = await db.creatorRequest.create({
       data: {
         userId: user.id,
-        experience: experience.trim(),
-        preferredGames: preferredGames?.trim() || null,
-        portfolioLinks: portfolioLinks?.trim() || null,
-        reason: reason.trim(),
+        experience: experienceS.trim().slice(0, 5000),
+        preferredGames: str(preferredGames)?.trim().slice(0, 2000) || null,
+        portfolioLinks: str(portfolioLinks)?.trim().slice(0, 5000) || null,
+        reason: reasonS.trim(),
         twitterUrl: cleanTwitter,
         youtubeUrl: cleanYoutube,
         websiteUrl: cleanWebsite,

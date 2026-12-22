@@ -17,7 +17,10 @@ import {
   isChannelEnabled,
   type NotificationContentSource,
 } from './pipeline'
-import { renderNotificationContent } from './template-renderer'
+import {
+  loadNotificationContentRenderer,
+  type NotificationContentRenderer,
+} from './template-renderer'
 import { type NotificationEvent, NotificationType } from './types'
 
 /**
@@ -88,6 +91,12 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
     for (const row of recent) recentByUser.set(row.userId, true)
   }
 
+  // Batch 6: template fetch+compile hoisted out of the recipient loop
+  // (was one findFirst + two Handlebars compiles per recipient). Loaded
+  // lazily on first actual send so an all-skipped/deduplicated batch
+  // still performs no template query, exactly as before.
+  let renderContent: NotificationContentRenderer | null = null
+
   for (const recipient of recipients) {
     const preferences = preferencesByUser.get(recipient.userId) ?? null
 
@@ -134,7 +143,8 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
     )
 
     // عرض المحتوى من القالب (in_app) مع fallback
-    const content = await renderNotificationContent(event.type, 'in_app', variables, {
+    renderContent ??= await loadNotificationContentRenderer(event.type, 'in_app')
+    const content = renderContent(variables, {
       title: event.title,
       message: event.message,
     })

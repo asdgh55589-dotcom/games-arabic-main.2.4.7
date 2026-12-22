@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok } from '@/lib/api-response'
+import { fail, internalError, ok } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { specialRoleCreateSchema } from './schema'
 
 export async function GET() {
   try {
@@ -16,7 +17,9 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     await requireAdmin()
-    const body = await request.json()
+    const parsed = specialRoleCreateSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const body = parsed.data
     const role = await db.specialRole.create({
       data: {
         key: body.key,

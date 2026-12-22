@@ -1,9 +1,23 @@
 import type { NextRequest } from 'next/server'
-import { forbidden, internalError, notFound, ok } from '@/lib/api-response'
+import { z } from 'zod'
+import { fail, forbidden, internalError, notFound, ok } from '@/lib/api-response'
 import { canDelete, requireModerator } from '@/lib/auth'
 import { revalidateTag } from '@/lib/cache'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
+
+const adUpdateSchema = z
+  .object({
+    type: z.string().trim().min(1).max(50).optional(),
+    url: z.string().max(10000).optional(),
+    title: z.string().max(500).optional(),
+    description: z.string().max(5000).optional(),
+    link: z.string().max(2048).nullable().optional(),
+    size: z.string().trim().min(1).max(50).optional(),
+    order: z.coerce.number().int().min(-10000).max(10000).optional(),
+    visible: z.boolean().optional(),
+  })
+  .strict()
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -14,7 +28,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
     await requireModerator()
     const { id } = await params
-    const body = await req.json()
+    const parsed = adUpdateSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const body = parsed.data
 
     const existing = await db.homepageAd.findUnique({ where: { id } })
     if (!existing) {

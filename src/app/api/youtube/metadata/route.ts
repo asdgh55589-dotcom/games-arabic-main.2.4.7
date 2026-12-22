@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import type { NextRequest } from 'next/server'
 import { after } from 'next/server'
 import { fail, internalError, ok, rateLimited, validationFail } from '@/lib/api-response'
+import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import {
@@ -349,14 +350,20 @@ export function buildVimeoMetadata(
 
 export async function POST(req: NextRequest) {
   try {
+    // Only admin/creator mod forms call this; unauthenticated callers must
+    // not spawn yt-dlp or write the metadata cache (PR #108 review).
+    const { error: authError } = await requireCreatorStudio(req)
+    if (authError) return authError
+
     const rl = await rateLimit(req, { limit: 5, window: 60, keyPrefix: 'youtube:metadata' })
     if (!rl.success) {
       return rateLimited()
     }
 
-    const { url } = await req.json()
+    const body = await req.json().catch(() => null)
+    const url = body?.url
 
-    if (!url || typeof url !== 'string') {
+    if (!url || typeof url !== 'string' || url.length > 2048) {
       return validationFail({ url: 'URL مطلوب' })
     }
 
