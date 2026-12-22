@@ -113,6 +113,12 @@ export async function getSession(opts?: { includeBanInfo?: boolean }): Promise<S
         if (apiKeyResult) {
           return apiKeyResult.user
         }
+        // Batch 4 fail-closed: a present-but-invalid Authorization header
+        // must not fall through to Supabase/cookie auth. Otherwise an
+        // unverified Bearer header could claim the CSRF token exemption
+        // while the request actually authenticates by cookie. Valid API
+        // keys are unaffected; cookie-only clients send no Authorization.
+        return null
       }
     } catch (err) {
       // headers() قد تفشل في بعض السياقات — نكمل مع الأ_other methods

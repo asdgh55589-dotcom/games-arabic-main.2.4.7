@@ -229,15 +229,43 @@ describe('getSession', () => {
     expect(mockAuthenticateApiKey).toHaveBeenCalledWith('Bearer test_api_key_12345678')
   })
 
-  it('يتجاهل API Key Authentication عندما يرجع null', async () => {
-    mockHeaderStore('Bearer test_api_key_invalid')
+  it('fail-closed: invalid Bearer does not fall through to Supabase/cookie auth', async () => {
+    mockHeaderStore('Bearer sk_live_invalid')
     mockAuthenticateApiKey.mockResolvedValue(null)
     mockSupabaseUser({ id: 'supa-1', email: 'test@example.com' })
     mockDbUser(DB_USER_ROW)
     mockCookieStore(undefined)
-    const session = await getSession()
-    expect(session).not.toBeNull()
-    expect(session!.id).toBe('user-1')
+    expect(await getSession()).toBeNull()
+  })
+
+  it('fail-closed: malformed Authorization does not fall through', async () => {
+    mockHeaderStore('Bearer not-an-api-key')
+    mockAuthenticateApiKey.mockResolvedValue(null)
+    mockSupabaseUser({ id: 'supa-1', email: 'test@example.com' })
+    mockDbUser(DB_USER_ROW)
+    mockCookieStore(undefined)
+    expect(await getSession()).toBeNull()
+  })
+
+  it('conflicting credentials: valid API key wins over cookie session', async () => {
+    mockHeaderStore('Bearer sk_live_valid')
+    mockAuthenticateApiKey.mockResolvedValue({
+      valid: true,
+      user: { ...TEST_USER, id: 'api-key-user' },
+      apiKeyId: 'key-1',
+    })
+    mockSupabaseUser({ id: 'supa-1', email: 'test@example.com' })
+    mockDbUser(DB_USER_ROW)
+    expect((await getSession())!.id).toBe('api-key-user')
+  })
+
+  it('missing Authorization still uses Supabase auth', async () => {
+    mockHeaderStore(null)
+    mockSupabaseUser({ id: 'supa-1', email: 'test@example.com' })
+    mockDbUser(DB_USER_ROW)
+    mockCookieStore(undefined)
+    expect((await getSession())!.id).toBe('user-1')
+    expect(mockAuthenticateApiKey).not.toHaveBeenCalled()
   })
 
   it('يتعامل مع فشل headers() بـ catch', async () => {
