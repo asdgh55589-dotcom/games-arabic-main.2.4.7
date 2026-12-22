@@ -119,3 +119,39 @@ knip `--dependencies`. Findings, no dependency removed in this batch:
   touched.
 - No UI/CSS/visual changes, no schema/migration changes, no production
   env or database changes in this batch.
+
+## Batch 3 (chore/technical-debt-remediation-batch-3)
+
+Baseline: main `81041fb0` (PRs #102/#103/#104 merged).
+
+- Types: Telegram client `any` 51 -> 0 via unknown/record domain types and a
+  generic `TelegramResponse<T>`; API boundaries typed (`authErrorStatus`,
+  Prisma where/update inputs, unknown narrowing in download-settings and
+  YouTube metadata). Non-test `any` word count 444 -> 370; API 82 -> 59
+  (word count includes comments; Batch 2 baseline used a narrower count).
+- Validation: audited 377 route files / 235 mutating files; files without a
+  zod reference 148 -> 144. Added zod to notifications bulk delete (bounded
+  ids, abuse cap), search/UTM tracking (contract-preserving), and admin
+  saved searches. Remaining routes validate manually or need per-route
+  contract review; do not bulk-convert blindly.
+- Pagination: 14 list routes migrated to shared `parsePagination`
+  (reports, tickets, scheduler, activity-log, news, creator comments/mods/
+  requests, admin mod-requests/notifications/tier-history, top-mods, user
+  activity/full-profile), preserving defaults/caps; previously unbounded
+  tickets/scheduler/tier-history/news now cap limit at 100 and invalid
+  values fall back instead of NaN. One manual site remains
+  (creator team activity, spec-specific limit semantics).
+- Security audit (no enforcement change in this batch): HIGH - CSRF
+  enforcement still creator-only with unverified Bearer exemption and
+  tv-missing cookies accepted (log-only `csrf_would_block`/`tv_missing`
+  window governs phases 2-4 in docs/SECURITY.md); MEDIUM - no real malware
+  scanning (EICAR only, `scanned: false`, owner decision: no paid scanner
+  yet); MEDIUM - 144 mutating files without zod reference (many manual
+  validation, review per route); LOW - unbounded bulk/tracking inputs fixed
+  above. Auth guards, upload MIME/magic-byte/quota gates, SSRF guard, and
+  cron secret checks verified present in code.
+- Dependencies: knip again reports the same 11 unused + 3 dev; all verified
+  false positives in Batch 2 (official-ui, @uppy/locales, sharp runtime,
+  CSS-first Tailwind, pino-pretty). None removed, no broad upgrades.
+- No UI/CSS/visual changes, no schema/migration changes, no production
+  env or database changes in this batch.

@@ -1,11 +1,12 @@
 import type { NextRequest } from 'next/server'
 import { internalError, ok, validationFail } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireCreatorStudio } from '@/lib/auth'
+import { parseFilterParam, RequestStatusFilterSchema } from '@/lib/creator-query'
 import { db } from '@/lib/db'
-import { rateLimitMiddleware } from '@/lib/rate-limit'
 import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
-import { parseFilterParam, RequestStatusFilterSchema } from '@/lib/creator-query'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,8 +28,10 @@ export async function GET(req: NextRequest) {
       return validationFail('الحالة غير صالحة')
     }
     const status = statusParsed.value
-    const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1)
-    const limit = Math.min(50, Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10) || 20))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 20,
+      maxLimit: 50,
+    })
 
     const where: Record<string, unknown> = {}
     if (status === 'all') {
@@ -58,10 +61,13 @@ export async function GET(req: NextRequest) {
       db.modRequest.count({ where: where as never }),
     ])
 
-    return ok({
-      requests,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
-    }, { headers: { 'Cache-Control': 'private, max-age=30' } })
+    return ok(
+      {
+        requests,
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
+      },
+      { headers: { 'Cache-Control': 'private, max-age=30' } },
+    )
   } catch (err) {
     logger.error('[creator/requests GET] failed:', err)
     reportError(err, { route: 'GET /api/creator/requests' })

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { internalError, notFound, ok } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -14,7 +15,7 @@ export const GET = withRequestLogger(async (req: NextRequest, { params }: RouteP
   try {
     const { username } = await params
     const { searchParams } = new URL(req.url)
-    const limit = Math.min(10, parseInt(searchParams.get('limit') || '10'))
+    const { limit } = parsePagination(null, searchParams.get('limit'), { limit: 10, maxLimit: 10 })
 
     const viewer = await getOptionalSession()
 

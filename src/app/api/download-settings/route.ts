@@ -21,9 +21,14 @@ function sanitizeServices(input: unknown): TrustedHostService[] | null {
   const out: TrustedHostService[] = []
   for (const item of input) {
     if (typeof item !== 'object' || item === null) return null
-    const name = typeof (item as any).name === 'string' ? (item as any).name.trim() : ''
-    const rawDomains = (item as any).domains
-    const domainsRaw: unknown[] = Array.isArray(rawDomains) ? rawDomains : String(rawDomains ?? '').split(',')
+    const name =
+      typeof (item as Record<string, unknown>).name === 'string'
+        ? ((item as Record<string, unknown>).name as string).trim()
+        : ''
+    const rawDomains = (item as Record<string, unknown>).domains
+    const domainsRaw: unknown[] = Array.isArray(rawDomains)
+      ? rawDomains
+      : String(rawDomains ?? '').split(',')
     const domains: string[] = []
     for (const d of domainsRaw) {
       const clean = String(d ?? '')
@@ -39,7 +44,9 @@ function sanitizeServices(input: unknown): TrustedHostService[] | null {
     if (!name || name.length > 80 || domains.length === 0 || domains.length > 20) return null
     // اللوجو: رابط صحيح يُقبل كما هو، وإلا يُعيَّن تلقائياً من أيقونة موقع الخدمة الرسمية.
     let logoUrl =
-      typeof (item as any).logoUrl === 'string' ? (item as any).logoUrl.trim() : ''
+      typeof (item as Record<string, unknown>).logoUrl === 'string'
+        ? ((item as Record<string, unknown>).logoUrl as string).trim()
+        : ''
     if (!/^https?:\/\/.{4,500}$/.test(logoUrl)) {
       logoUrl = brandLogoUrl(domains[0])
     }
@@ -78,7 +85,10 @@ export async function GET() {
     return res
   } catch (error) {
     reportError(error, { route: 'GET /api/download-settings' })
-    logger.error({ err: error, route: 'GET /api/download-settings' }, 'Failed to load download settings')
+    logger.error(
+      { err: error, route: 'GET /api/download-settings' },
+      'Failed to load download settings',
+    )
     return internalError('فشل تحميل إعدادات التحميل')
   }
 }
@@ -127,7 +137,10 @@ export async function PUT(req: NextRequest) {
         : forbidden('غير مصرح — هذه الصفحة للإداريين فقط')
     }
     reportError(error, { route: 'PUT /api/download-settings' })
-    logger.error({ err: error, route: 'PUT /api/download-settings' }, 'Failed to save download settings')
+    logger.error(
+      { err: error, route: 'PUT /api/download-settings' },
+      'Failed to save download settings',
+    )
     return internalError('فشل حفظ إعدادات التحميل')
   }
 }

@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { internalError, ok } from '@/lib/api-response'
 import { getUserIdFromRequestCookies } from '@/lib/auth'
 import { getClientIP } from '@/lib/counters'
@@ -19,8 +20,11 @@ export async function POST(req: NextRequest) {
     } catch {
       // rate limit fail-open
     }
-    const body = await req.json().catch(() => ({}))
-    const query = typeof body.query === 'string' ? body.query.trim() : ''
+    const parsed = z
+      .object({ query: z.string().optional() })
+      .passthrough()
+      .safeParse(await req.json().catch(() => ({})))
+    const query = parsed.success ? (parsed.data.query?.trim() ?? '') : ''
     if (!query || query.length < 2) {
       return ok({ tracked: false, reason: 'query too short' })
     }

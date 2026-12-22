@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { fail, forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
-import { requireAdmin } from '@/lib/auth'
+import { authErrorStatus, requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return ok({ success: true })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للإداريين فقط')
     logger.error('[admin/users/[id]/warn] failed:', err)

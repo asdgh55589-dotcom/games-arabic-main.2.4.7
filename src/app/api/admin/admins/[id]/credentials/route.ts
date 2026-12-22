@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
-import { hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
+import { authErrorStatus, hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { hashSecurityKey, validateSecurityKey } from '@/lib/security-key'
@@ -41,7 +41,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
           password: newPassword,
         })
         if (error) {
-          logger.error({ err: error, route: 'PUT /api/admin/admins/[id]/credentials' }, 'Supabase password update failed')
+          logger.error(
+            { err: error, route: 'PUT /api/admin/admins/[id]/credentials' },
+            'Supabase password update failed',
+          )
           return fail('INTERNAL_ERROR', 'فشل تحديث كلمة المرور', 500)
         }
         supabaseUpdated = true
@@ -116,10 +119,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return ok({ success: true, message: 'تم تحديث بيانات الاعتماد بنجاح' })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للمالك فقط')
-    logger.error({ err, route: 'PUT /api/admin/admins/[id]/credentials' }, 'Failed to update credentials')
+    logger.error(
+      { err, route: 'PUT /api/admin/admins/[id]/credentials' },
+      'Failed to update credentials',
+    )
     return internalError('فشل تحديث البيانات')
   }
 }

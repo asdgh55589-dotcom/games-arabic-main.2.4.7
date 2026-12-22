@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { getActivityLog } from '@/lib/admin/activity-log'
 import { internalError, ok } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireAdmin } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -15,8 +16,10 @@ export async function GET(request: NextRequest) {
       entity: searchParams.get('entity') || undefined,
       dateFrom: searchParams.get('dateFrom') || undefined,
       dateTo: searchParams.get('dateTo') || undefined,
-      page: parseInt(searchParams.get('page') || '1', 10),
-      limit: parseInt(searchParams.get('limit') || '50', 10),
+      ...parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+        limit: 50,
+        maxLimit: 100,
+      }),
     }
 
     const result = await getActivityLog(filters)

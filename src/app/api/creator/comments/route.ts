@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { ok, validationFail } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireCreatorStudio } from '@/lib/auth'
 import { creatorListComments } from '@/lib/comments/repository'
 import { CommentFilterSchema, parseFilterParam } from '@/lib/creator-query'
@@ -18,8 +19,10 @@ export async function GET(req: NextRequest) {
   if (limited) return limited
 
   const { searchParams } = new URL(req.url)
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
-  const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20))
+  const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+    limit: 20,
+    maxLimit: 50,
+  })
 
   const filterParsed = parseFilterParam(searchParams, 'filter', CommentFilterSchema, 'all')
   if (!filterParsed.ok) {
@@ -34,13 +37,16 @@ export async function GET(req: NextRequest) {
 
   const { comments, total } = await creatorListComments(user.id, { filter, page, limit, sort })
 
-  return ok({
-    comments,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
+  return ok(
+    {
+      comments,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
     },
-  }, { headers: { 'Cache-Control': 'private, max-age=30' } })
+    { headers: { 'Cache-Control': 'private, max-age=30' } },
+  )
 }

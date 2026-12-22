@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
-import { invalidateUserSessions, requireOwner } from '@/lib/auth'
+import { authErrorStatus, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { canAssignRole } from '@/lib/permissions'
@@ -65,7 +65,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return ok({ success: true, message: `تم تغيير الدور إلى ${newRole}` })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للمالك فقط')
     logger.error('[admins role PUT] failed:', err)

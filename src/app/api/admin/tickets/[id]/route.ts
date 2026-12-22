@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import { logAction } from '@/lib/audit'
 import { requireModerator } from '@/lib/auth'
@@ -41,7 +42,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const body = await request.json()
     const { status, priority, assignedTo, subject, description } = body
 
-    const updateData: any = {}
+    const updateData: Prisma.TicketUncheckedUpdateInput = {}
     if (status) {
       updateData.status = status
       if (status === 'resolved') updateData.resolvedAt = new Date()

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { internalError, okPaginated } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 
@@ -7,8 +8,10 @@ export async function GET(request: NextRequest) {
   try {
     await requireAdmin()
     const { searchParams } = new URL(request.url)
-    const page = parseInt(searchParams.get('page') || '1', 10)
-    const limit = parseInt(searchParams.get('limit') || '50', 10)
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 50,
+      maxLimit: 100,
+    })
     const skip = (page - 1) * limit
 
     const [history, total] = await Promise.all([

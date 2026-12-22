@@ -1,16 +1,20 @@
 import type { NextRequest } from 'next/server'
 import { setCacheControl, withETag } from '@/lib/api-cache'
 import { internalError } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
+import { logger } from '@/lib/logger'
 import { getActiveNews } from '@/lib/news-helpers'
 import { withReadObserveHeaders } from '@/lib/read-observe'
-import { logger } from '@/lib/logger'
 
 // GET /api/news?type=ticker|featured — الأخبار النشطة
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const type = searchParams.get('type') || undefined
-    const limit = Number.parseInt(searchParams.get('limit') || '20')
+    const { limit } = parsePagination(null, searchParams.get('limit'), {
+      limit: 20,
+      maxLimit: 100,
+    })
 
     const news = await getActiveNews({ type, limit })
 

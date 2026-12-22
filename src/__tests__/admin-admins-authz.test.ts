@@ -21,6 +21,10 @@ const mockHashPassword = jest.fn()
 const mockInvalidate = jest.fn()
 jest.mock('@/lib/auth', () => ({
   requireOwner: (...a: Array<unknown>) => mockRequireOwner(...a),
+  authErrorStatus: (err: unknown) =>
+    typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : 401,
   hashPassword: (...a: Array<unknown>) => mockHashPassword(...a),
   invalidateUserSessions: (...a: Array<unknown>) => mockInvalidate(...a),
 }))

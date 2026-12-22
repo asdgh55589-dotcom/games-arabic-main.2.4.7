@@ -1,9 +1,10 @@
 import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, validationFail } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireCreatorStudio } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { rateLimitMiddleware } from '@/lib/rate-limit'
 import { logger } from '@/lib/logger'
+import { rateLimitMiddleware } from '@/lib/rate-limit'
 
 const RANGES = new Set([7, 30, 90])
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url)
     const days = Number.parseInt(searchParams.get('range') || '30', 10)
-    const limit = Math.min(25, Math.max(1, Number.parseInt(searchParams.get('limit') || '10', 10)))
+    const { limit } = parsePagination(null, searchParams.get('limit'), { limit: 10, maxLimit: 25 })
     if (!RANGES.has(days)) {
       return validationFail('النطاق يجب أن يكون 7 أو 30 أو 90 يوماً')
     }
@@ -55,7 +56,13 @@ export async function GET(req: NextRequest) {
     const viewsByMod = new Map(viewGroups.map((g) => [g.modId, g._count._all]))
     const mods = await db.mod.findMany({
       where: { id: { in: dlGroups.map((g) => g.modId) } },
-      select: { id: true, name: true, slug: true, workflowStatus: true, game: { select: { name: true } } },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        workflowStatus: true,
+        game: { select: { name: true } },
+      },
     })
     const modById = new Map(mods.map((m) => [m.id, m]))
 

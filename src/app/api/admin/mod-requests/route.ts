@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -13,8 +14,10 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search')?.trim() || ''
     const sort = searchParams.get('sort') || 'createdAt'
     const direction = searchParams.get('direction') === 'asc' ? 'asc' : 'desc'
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '25', 10) || 25))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 25,
+      maxLimit: 100,
+    })
 
     const where: Record<string, unknown> = {}
     if (status && status !== 'all') (where as Record<string, unknown>).status = status
