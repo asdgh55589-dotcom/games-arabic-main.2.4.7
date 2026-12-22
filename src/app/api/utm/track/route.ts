@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { internalError, ok } from '@/lib/api-response'
 import { getUserIdFromRequestCookies } from '@/lib/auth'
 import { getClientIP } from '@/lib/counters'
@@ -19,10 +20,18 @@ export async function POST(req: NextRequest) {
     } catch {
       // rate limit fail-open
     }
-    const body = await req.json().catch(() => ({}))
-    const source = typeof body.source === 'string' ? body.source.trim().slice(0, 100) : null
-    const medium = typeof body.medium === 'string' ? body.medium.trim().slice(0, 100) : null
-    const campaign = typeof body.campaign === 'string' ? body.campaign.trim().slice(0, 100) : null
+    const parsed = z
+      .object({
+        source: z.string().optional(),
+        medium: z.string().optional(),
+        campaign: z.string().optional(),
+      })
+      .passthrough()
+      .safeParse(await req.json().catch(() => ({})))
+    const body = parsed.success ? parsed.data : {}
+    const source = body.source?.trim().slice(0, 100) || null
+    const medium = body.medium?.trim().slice(0, 100) || null
+    const campaign = body.campaign?.trim().slice(0, 100) || null
 
     if (!source && !medium && !campaign) {
       return ok({ tracked: false, reason: 'no utm params' })

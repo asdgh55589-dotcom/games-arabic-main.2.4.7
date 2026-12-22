@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -25,19 +27,25 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await requireModerator()
-    const body = await request.json()
-    const { name, query, filters, userId } = body
-
-    if (!name || !query) {
+    const parsed = z
+      .object({
+        name: z.string().trim().min(1).max(200),
+        query: z.string().trim().min(1).max(500),
+        filters: z.record(z.string(), z.unknown()).optional(),
+        userId: z.string().trim().min(1).max(128).optional(),
+      })
+      .safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
       return NextResponse.json({ error: 'الاسم والاستعلام مطلوبان' }, { status: 400 })
     }
+    const { name, query, filters, userId } = parsed.data
 
     const search = await db.savedSearch.create({
       data: {
         userId: userId || 'admin',
         name,
         query,
-        filters: filters || {},
+        filters: (filters || {}) as Prisma.InputJsonValue,
       },
     })
 

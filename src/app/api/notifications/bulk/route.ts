@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { fail, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -17,10 +18,13 @@ export async function DELETE(req: NextRequest) {
       return unauthorized()
     }
 
-    const { ids } = await req.json()
-    if (!Array.isArray(ids) || ids.length === 0) {
+    const parsed = z
+      .object({ ids: z.array(z.string().min(1).max(128)).min(1).max(100) })
+      .safeParse(await req.json().catch(() => null))
+    if (!parsed.success) {
       return validationFail('ids array required')
     }
+    const { ids } = parsed.data
 
     const deleted = await db.notification.deleteMany({
       where: {
