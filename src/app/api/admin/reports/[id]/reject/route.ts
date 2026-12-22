@@ -1,13 +1,20 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { getUseCases } from '@/application/use-cases/factory'
 import { fail, internalError, notFound, ok, validationFail } from '@/lib/api-response'
 import { logAction } from '@/lib/audit'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import { isValidTransition } from '@/lib/reports/constants'
 import { checkReporterStrikes } from '@/lib/reports/reporter-strike'
 import { recalculateTrustScore } from '@/lib/reports/trust-score'
-import { logger } from '@/lib/logger'
+
+const rejectSchema = z
+  .object({
+    resolution: z.string().trim().min(1).max(2000).optional(),
+  })
+  .strict()
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -17,8 +24,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
     const moderator = await requireModerator()
     const { id } = await params
-    const body = await req.json()
-    const { resolution } = body
+    const parsed = rejectSchema.safeParse(await req.json().catch(() => ({})))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const { resolution } = parsed.data
 
     const report = await db.report.findUnique({
       where: { id },

@@ -283,3 +283,14 @@ Public `siteSetting` allowlist verified key-by-key: all 19 keys public
 (branding/SEO/analytics-ID/social); internal keys excluded; exact list
 pinned by test. Residual: `GET /api/admin/settings` all rows to
 moderator+ (pre-existing, outside PR).
+
+Final verification follow-up (2026-12-22): `send-verification-email` now
+returns the identical generic `200 {sent:true}` whether Supabase resend
+succeeds, errors (e.g. unregistered address), or throws; only malformed
+email (422) and rate limit (429, 5 per 10 min per IP, fail-open if the
+limiter errors) differ, neither of which depends on registration state.
+Residual: response timing still includes the upstream resend call, so a
+timing side channel is not excluded; the per-IP rate limit bounds probing.
+All 7 previously-unvalidated routes now have bounded zod schemas
+(422 before any write/scan), covered by
+`batch6-seven-routes-validation.test.ts`.

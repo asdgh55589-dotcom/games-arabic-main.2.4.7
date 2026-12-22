@@ -1,9 +1,23 @@
 import type { NextRequest } from 'next/server'
-import { forbidden, internalError, notFound, ok } from '@/lib/api-response'
+import { z } from 'zod'
+import { fail, forbidden, internalError, notFound, ok } from '@/lib/api-response'
 import { canDelete, requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { slugify, syncSeriesCounts } from '@/lib/series-helpers'
 import { logger } from '@/lib/logger'
+import { slugify, syncSeriesCounts } from '@/lib/series-helpers'
+
+const seriesUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(5000).optional(),
+    bannerUrl: z.string().max(2048).optional(),
+    logoUrl: z.string().max(2048).optional(),
+    color: z.string().max(50).optional(),
+    isFeatured: z.boolean().optional(),
+    isOfficial: z.boolean().optional(),
+    order: z.number().int().min(-10000).max(10000).optional(),
+  })
+  .strict()
 
 // GET /api/admin/series/[id] — تفاصيل السلسلة
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -45,7 +59,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     await requireModerator()
     const { id } = await params
-    const body = await req.json()
+    const parsed = seriesUpdateSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const body = parsed.data
 
     const existing = await db.series.findUnique({ where: { id } })
     if (!existing) {

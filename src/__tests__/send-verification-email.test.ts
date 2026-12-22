@@ -30,10 +30,11 @@ describe('POST /api/auth/send-verification-email', () => {
     )
   })
 
-  it('returns non-ok when resend fails (caller throws the original error)', async () => {
-    mockResend.mockResolvedValue({ error: { message: 'rate limited' } })
-    const res = await POST({ json: async () => ({ email: 'user@mail.com' }) } as never)
-    expect(res.status).not.toBe(200)
+  it('returns the same generic response when resend fails (no enumeration oracle)', async () => {
+    mockResend.mockResolvedValue({ error: { message: 'user not found' } })
+    const res = await POST({ json: async () => ({ email: 'ghost@mail.com' }) } as never)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ data: { sent: true } })
   })
 
   it('validates the email', async () => {

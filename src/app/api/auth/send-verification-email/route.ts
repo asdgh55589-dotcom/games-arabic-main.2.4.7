@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server'
-import { fail, internalError, ok, rateLimited, validationFail } from '@/lib/api-response'
-import { rateLimit } from '@/lib/rate-limit'
+import { ok, rateLimited, validationFail } from '@/lib/api-response'
 import { logger } from '@/lib/logger'
+import { rateLimit } from '@/lib/rate-limit'
 import { EmailSchema } from '@/lib/schemas'
 import { createClient } from '@/lib/supabase/server'
 
@@ -33,12 +33,19 @@ export async function POST(req: NextRequest) {
       options: { emailRedirectTo: '/verify-email' },
     })
     if (error) {
-      logger.error({ err: error, route: 'POST /api/auth/send-verification-email' }, 'Verification email resend failed')
-      return fail('RESEND_FAILED', 'تعذر إرسال رسالة التحقق. حاول مرة أخرى لاحقاً.', 500)
+      // Generic response: distinguishing resend success/failure would let an
+      // unauthenticated caller probe whether an address is registered.
+      logger.error(
+        { err: error, route: 'POST /api/auth/send-verification-email' },
+        'Verification email resend failed',
+      )
     }
     return ok({ sent: true })
   } catch (err) {
-    logger.error({ err, route: 'POST /api/auth/send-verification-email' }, 'Verification email resend failed')
-    return internalError('حدث خطأ')
+    logger.error(
+      { err, route: 'POST /api/auth/send-verification-email' },
+      'Verification email resend failed',
+    )
+    return ok({ sent: true })
   }
 }
