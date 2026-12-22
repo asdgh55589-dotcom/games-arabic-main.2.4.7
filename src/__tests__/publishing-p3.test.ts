@@ -330,9 +330,9 @@ describe('admin video-cache endpoints', () => {
 describe('POST /api/admin/files/bulk-delete', () => {
   it('deletes own+any per role, caps at 50, audits', async () => {
     mockSession.mockResolvedValue({ id: 'a', username: 'admin', role: 'admin' })
-    mockAsset.findUnique
-      .mockResolvedValueOnce({ id: 'f1', userId: 'u-9', provider: 'ia', originalUrl: 'u1', storageKey: 'k1', bytes: BigInt(1) })
-      .mockResolvedValueOnce(null)
+    mockAsset.findMany.mockResolvedValue([
+      { id: 'f1', userId: 'u-9', provider: 'ia', originalUrl: 'u1', storageKey: 'k1', bytes: BigInt(1) },
+    ])
     mockDeleteAsset.mockResolvedValue({ remoteDeleted: true, unlinkedLinks: 0 })
     mockAudit.create.mockResolvedValue({})
 
@@ -358,7 +358,7 @@ describe('POST /api/admin/files/bulk-delete', () => {
 
   it('moderator cannot bulk-delete others files', async () => {
     mockSession.mockResolvedValue({ id: 'u-1', username: 'mod1', role: 'moderator' })
-    mockAsset.findUnique.mockResolvedValue({ id: 'f9', userId: 'u-2', provider: 'ia', originalUrl: 'u', storageKey: 'k', bytes: BigInt(1) })
+    mockAsset.findMany.mockResolvedValue([{ id: 'f9', userId: 'u-2', provider: 'ia', originalUrl: 'u', storageKey: 'k', bytes: BigInt(1) }])
     const res = await bulkDeletePOST(postReq('http://x/api/admin/files/bulk-delete', { fileIds: ['f9'] }))
     const json = await res.json()
     expect(json.data.deleted).toBe(0)
