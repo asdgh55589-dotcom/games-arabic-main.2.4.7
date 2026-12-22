@@ -11,10 +11,7 @@ import {
   POST as youtubePOST,
 } from '@/app/api/youtube/metadata/route'
 import { getGameHref } from '@/components/game-card'
-import {
-  checkImageDimensions,
-  getImageDimensions,
-} from '@/lib/image-dims'
+import { checkImageDimensions, getImageDimensions } from '@/lib/image-dims'
 import { fetchOEmbedData } from '@/lib/oembed'
 import { platformDisplayName } from '@/lib/platform-names'
 
@@ -33,11 +30,13 @@ const mockVideoCache = {
   upsert: jest.fn(),
 }
 jest.mock('@/lib/db', () => ({
-  db: { videoMetadataCache: {
-    findUnique: (...a: unknown[]) => mockVideoCache.findUnique(...a),
-    delete: (...a: unknown[]) => mockVideoCache.delete(...a),
-    upsert: (...a: unknown[]) => mockVideoCache.upsert(...a),
-  } },
+  db: {
+    videoMetadataCache: {
+      findUnique: (...a: unknown[]) => mockVideoCache.findUnique(...a),
+      delete: (...a: unknown[]) => mockVideoCache.delete(...a),
+      upsert: (...a: unknown[]) => mockVideoCache.upsert(...a),
+    },
+  },
 }))
 
 const { NextRequest } = jest.requireActual('next/server') as typeof import('next/server')
@@ -60,7 +59,11 @@ describe('fetchOEmbedData', () => {
     const data = await fetchOEmbedData(
       'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       10_000,
-      okFetch({ title: 'Big Buck Bunny', author_name: 'Blender', thumbnail_url: 'https://i.ytimg.com/vi/x/hq.jpg' }) as unknown as typeof fetch,
+      okFetch({
+        title: 'Big Buck Bunny',
+        author_name: 'Blender',
+        thumbnail_url: 'https://i.ytimg.com/vi/x/hq.jpg',
+      }) as unknown as typeof fetch,
     )
     expect(data).toEqual({
       title: 'Big Buck Bunny',
@@ -72,7 +75,9 @@ describe('fetchOEmbedData', () => {
 
   it('returns null on non-200', async () => {
     const fetchFn = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch
-    await expect(fetchOEmbedData('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 10_000, fetchFn)).resolves.toBeNull()
+    await expect(
+      fetchOEmbedData('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 10_000, fetchFn),
+    ).resolves.toBeNull()
   })
 
   it('returns null on missing title', async () => {
@@ -86,7 +91,9 @@ describe('fetchOEmbedData', () => {
 
   it('returns null when fetch throws (timeout/network)', async () => {
     const fetchFn = jest.fn().mockRejectedValue(new Error('timeout')) as unknown as typeof fetch
-    await expect(fetchOEmbedData('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 10_000, fetchFn)).resolves.toBeNull()
+    await expect(
+      fetchOEmbedData('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 10_000, fetchFn),
+    ).resolves.toBeNull()
   })
 })
 
@@ -154,7 +161,11 @@ describe('POST /api/youtube/metadata fallback', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: () =>
-        Promise.resolve({ title: 'Fallback Title', author_name: 'Fallback Ch', thumbnail_url: 'https://i.ytimg.com/f.jpg' }),
+        Promise.resolve({
+          title: 'Fallback Title',
+          author_name: 'Fallback Ch',
+          thumbnail_url: 'https://i.ytimg.com/f.jpg',
+        }),
     }) as unknown as typeof fetch
 
     const req = new NextRequest('http://x/api/youtube/metadata', {
