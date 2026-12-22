@@ -1,11 +1,12 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { forbidden, internalError, ok, validationFail } from '@/lib/api-response'
-import { hasRoleAtLeast } from '@/lib/roles'
 import { getSession } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { reportError } from '@/lib/error-reporting'
 import { deleteUploadAsset } from '@/lib/file-delete'
 import { logger } from '@/lib/logger'
-import { reportError } from '@/lib/error-reporting'
+import { hasRoleAtLeast } from '@/lib/roles'
 
 // POST /api/admin/files/bulk-delete — حذف جماعي (حتى 50 ملف)
 // مشرف: ملفاته فقط. admin+: أي ملفات.
@@ -17,10 +18,10 @@ export async function POST(req: NextRequest) {
       return forbidden('غير مصرح لك بحذف الملفات')
     }
 
-    const body = await req.json().catch(() => null)
-    const fileIds = Array.isArray(body?.fileIds)
-      ? (body.fileIds as unknown[]).filter((v): v is string => typeof v === 'string' && v.length > 0)
-      : []
+    const parsed = z
+      .object({ fileIds: z.array(z.string().min(1).max(100)).optional() })
+      .safeParse(await req.json().catch(() => null))
+    const fileIds = parsed.success ? [...new Set(parsed.data.fileIds ?? [])] : []
     if (fileIds.length === 0) {
       return validationFail('أرسل مصفوفة fileIds غير فارغة')
     }
@@ -33,9 +34,11 @@ export async function POST(req: NextRequest) {
     let failed = 0
     const errors: Array<{ id: string; reason: string }> = []
 
+    const assets = await db.uploadAsset.findMany({ where: { id: { in: fileIds } } })
+    const byId = new Map(assets.map((a) => [a.id, a]))
     for (const id of fileIds) {
       try {
-        const asset = await db.uploadAsset.findUnique({ where: { id } })
+        const asset = byId.get(id)
         if (!asset) {
           failed += 1
           errors.push({ id, reason: 'الملف غير موجود' })
@@ -51,7 +54,10 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         failed += 1
         // Never expose raw error text per item (may contain DB/internals) — generic reason.
-        logger.error({ err, route: 'POST /api/admin/files/bulk-delete' }, 'Bulk file delete item failed')
+        logger.error(
+          { err, route: 'POST /api/admin/files/bulk-delete' },
+          'Bulk file delete item failed',
+        )
         errors.push({ id, reason: 'فشل الحذف' })
       }
     }
@@ -63,7 +69,12 @@ export async function POST(req: NextRequest) {
           username: session.username,
           action: 'delete',
           entity: 'file',
-          details: JSON.stringify({ code: 'FILE_BULK_DELETED', deleted, failed, total: fileIds.length }),
+          details: JSON.stringify({
+            code: 'FILE_BULK_DELETED',
+            deleted,
+            failed,
+            total: fileIds.length,
+          }),
         },
       })
     } catch {
