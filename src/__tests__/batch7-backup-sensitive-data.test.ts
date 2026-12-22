@@ -5,9 +5,10 @@
  * sessions (raw ledger tokens), API keys (legacy raw `key` + `keyHash`),
  * password-reset / email-verification token hashes, OAuth account linkage,
  * team-invitation token hashes, Telegram bot tokens, or sensitive fields
- * nested inside otherwise-safe rows. Export and restore share one
- * explicit allowlist (approved tables + approved scalar fields +
- * approved SiteSetting keys); unknown/renamed/snake_case structures and
+ * nested inside otherwise-safe rows. Export uses one explicit
+ * allowlist; restore-eligible data is a strictly smaller subset —
+ * operational configuration is reference-only, never restorable
+ * (Option A). Unknown/renamed/snake_case structures and
  * privilege fields must never survive, and artifacts remain
  * confidential because allowlisted rows can contain sensitive PII.
  */
@@ -266,9 +267,16 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     // Free-form Json columns are not allowlisted at all.
     expect(payload.data.notification[0].data).toBeUndefined()
     expect(payload.data.notification[0].title).toBe('hi')
-    expect(payload.data.siteSetting).toContainEqual(
+    // SiteSetting is operational configuration: reference-only (Option A),
+    // never in restore-eligible data.
+    expect(payload.data.siteSetting).toBeUndefined()
+    expect(payload.referenceOnly.nonRestorable).toBe(true)
+    expect(payload.referenceOnly.data.siteSetting).toContainEqual(
       expect.objectContaining({ key: 'site_name', value: 'Games Arabic' }),
     )
+    expect(payload.exportPolicy.operationalConfigRestorable).toBe(false)
+    expect(payload.exportPolicy.referenceOnlyTables).toContain('siteSetting')
+    expect(payload.exportPolicy.restorableTables).not.toContain('siteSetting')
     // Policy is self-describing in the artifact, and honest about PII:
     // allowlisted rows still carry emails etc., so it is confidential.
     expect(payload.exportPolicy.mode).toBe('allowlist')
@@ -280,7 +288,7 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     expect(payload.caveat).toMatch(/sensitive PII/)
     expect(json).not.toMatch(/credential-free|safe to share/i)
     // Unknown SiteSetting keys dropped even when innocuous-looking.
-    expect(payload.data.siteSetting).toHaveLength(1)
+    expect(payload.referenceOnly.data.siteSetting).toHaveLength(1)
     // Sensitive delegates were never even queried.
     expect(delegates.session.findMany).not.toHaveBeenCalled()
     expect(delegates.apiKey.findMany).not.toHaveBeenCalled()
@@ -423,7 +431,16 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     }
     expect(serialized).not.toContain('SUPABASE-ID-mmmm')
     expect(Object.keys(clean).sort()).toEqual(
-      ['caveat', 'data', 'exportPolicy', 'legacyAliases', 'partial', 'tables', 'version'].sort(),
+      [
+        'caveat',
+        'data',
+        'exportPolicy',
+        'legacyAliases',
+        'partial',
+        'referenceOnly',
+        'tables',
+        'version',
+      ].sort(),
     )
     expect(clean.partial).toBe(true)
     expect(clean.exportPolicy.mode).toBe('allowlist')
@@ -445,7 +462,10 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     expect(clean.data.mod[0].description).toBeUndefined()
     expect(clean.data.mod[0].galleryUrls).toBeUndefined()
     expect(clean.data.notification[0].data).toBeUndefined()
-    expect(clean.data.siteSetting).toEqual([{ id: 'ss1', key: 'site_name', value: 'Games Arabic' }])
+    expect(clean.data.siteSetting).toBeUndefined()
+    expect(clean.referenceOnly.data.siteSetting).toEqual([
+      { id: 'ss1', key: 'site_name', value: 'Games Arabic' },
+    ])
     expect(clean.tables.user).toBe(1)
     expect(clean.tables.mod).toBe(1)
   })
@@ -490,9 +510,10 @@ describe('JSON backup allowlist policy (Batch 7 Scope A)', () => {
     }
     const clean = sanitizeJsonBackupPayload(tampered)
     // Identity rows survive (content restore), privilege does not: with
-    // no role field, an import creates members by schema default and an
-    // upsert-merge cannot change an existing trusted Owner's role. The
-    // email-match auth fallback therefore resolves a member, not owner.
+    // no role field, the insert-only restore creates members by schema
+    // default, and colliding rows are skipped — never upserted or
+    // email-matched onto an existing trusted Owner (restore behavior is
+    // proven in batch7-backup-restore.test.ts).
     expect(clean.data.user).toHaveLength(2)
     for (const row of clean.data.user) {
       expect(row.role).toBeUndefined()

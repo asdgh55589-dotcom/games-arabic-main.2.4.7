@@ -242,21 +242,31 @@ as a control.
 - pg_dump backups contain the full database, credentials included:
   treat every artifact (local `BACKUP_DIR`, weekly dumps, S3/R2
   bucket, Neon PITR) as a secret. `/api/admin/backup` is owner-only
-  and has no download/restore endpoint; restore is a manual operator
-  procedure.
+  and has no download/restore endpoint; there is no automated JSON
+  restore path — restore is the operator-run, insert-only procedure
+  in `docs/BACKUP-STRATEGY.md` §7.
 - The JSON fallback backup is **confidential, not safe to share**:
-  export/restore use one explicit allowlist (approved tables, scalar
-  fields, and SiteSetting keys in `src/lib/backup.ts`), so credential
-  tables, privilege/role fields, and operational security state are
-  excluded — but allowlisted rows still contain sensitive PII and
-  private content (emails, IP addresses, tickets, reports,
-  unpublished content) in plain gzip. Access-control, encrypt,
-  retain briefly, and audit access, exactly like a pg_dump.
-- Privilege is never restored from an artifact: imported users are
-  members by default (including via the email-match auth fallback),
-  and the existing trusted Owner is preserved/re-provisioned out of
-  band. Legacy or untrusted JSON is imported only as
-  `sanitizeJsonBackupPayload` output, never raw.
+  export uses one explicit allowlist (approved tables, scalar fields,
+  and SiteSetting keys in `src/lib/backup.ts`), so credential tables,
+  privilege/role fields, and operational security state are excluded
+  — but allowlisted rows still contain sensitive PII, private
+  content, and reference-only operational configuration in plain
+  gzip. Access-control, encrypt, retain briefly, and audit access,
+  exactly like a pg_dump.
+- **Operational configuration is never restorable (Option A):**
+  site settings (incl. maintenance mode, download trusted hosts),
+  quotas, tier thresholds, role/template/ad/section/achievement
+  definitions, and points/usage/storage counters are exported
+  reference-only (`referenceOnly`, `nonRestorable: true`) and the
+  restore path never applies them, wherever an artifact places them.
+- Privilege is never restored from an artifact, and restore is
+  insert-only and collision-safe: nothing is updated, upserted, or
+  email-matched, so a colliding row cannot overwrite or re-link the
+  existing trusted Owner — it is skipped and reported. Imported
+  non-colliding users are members by default; privileged accounts
+  are preserved/re-provisioned out of band. Legacy or untrusted JSON
+  is restored only through `restoreJsonBackup`, never raw and never
+  through another importer.
 - Pre-Batch-7 JSON artifacts DID contain credential material and
   privileged roles. Their inventory/remediation is a metadata-only
   proposal awaiting owner approval (no artifact accessed, deleted,

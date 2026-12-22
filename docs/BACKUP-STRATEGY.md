@@ -4,7 +4,7 @@
 > restoring a dump (`20261023000000_add_neon_extensions`); production has no
 > GIN indexes and 98 public base tables.
 
-> Last updated: 2026-10-23
+> Last updated: 2026-12-22
 
 ## §1 Overview
 
@@ -140,63 +140,100 @@ Alert if no successful backup exists within 8 days (restore history) or 10 days
 
 ## §7 JSON fallback backup (admin-triggered, confidential)
 
-`POST /api/admin/backup` (owner-only; no download/restore endpoint) runs
-pg_dump first. Only when pg_dump fails does it fall back to a JSON dump
-(`src/lib/backup.ts`), marked `partial` — data-only, no schema/enums/
-indexes/sequences/RLS, restore needs `prisma migrate deploy` first, and
-the partial artifact is never uploaded to S3/R2.
+`POST /api/admin/backup` (owner-only; no download/restore endpoint)
+runs pg_dump first. Only when pg_dump fails does it fall back to a
+JSON dump (`src/lib/backup.ts`, payload v1.3), marked `partial` —
+data-only, no schema/enums/indexes/sequences/RLS, restore needs
+`prisma migrate deploy` first, and the partial artifact is never
+uploaded to S3/R2. **There is no automated restore path**: no
+endpoint, no cron, no UI. JSON restore is an operator-run procedure
+using `restoreJsonBackup` (`src/lib/backup.ts`) against a target the
+operator chose, and the JSON artifact is not a third recovery layer
+alongside §1's two — full-fidelity restore remains pg_dump/PITR.
 
 **Confidential — not safe to share.** Allowlisted rows still contain
 sensitive PII and private content (user emails, IP addresses, user
-agents, tickets, reports, unpublished content), and the artifact is
-plain gzip with no encryption. Handle every JSON artifact exactly like
-a pg_dump: restricted access, encryption at rest and in transit, short
-retention, audited access.
+agents, tickets, reports, unpublished content) and reference-only
+operational configuration, in plain gzip with no encryption. Handle
+every JSON artifact exactly like a pg_dump: restricted access,
+encryption at rest and in transit, short retention, audited access.
 
-Allowlist policy (Batch 7 Scope A, corrected after independent
-review): export and restore share one explicit allowlist in
-`src/lib/backup.ts` — approved tables (`JSON_BACKUP_DELEGATES`),
-approved scalar fields per table (`JSON_BACKUP_FIELD_ALLOWLIST`), and
-approved `SiteSetting` keys (`JSON_BACKUP_SITE_SETTING_KEYS`: the
-public settings keys plus maintenance/download-trust keys). Everything
-else is dropped, never passed through: credential tables (`session`,
-`apiKey`, `passwordResetToken`, `emailVerificationToken`,
-`oAuthAccount`, `teamInvitation`, `socialTelegramBot`,
-`telegramDestination`, `staffPageAccess`), operational/security state
-(`auditLog`, `ipBan`, `scheduledJob`, `notificationJob`,
-`quotaOverride`, `userTrustScore`, `userAction`), unknown or renamed
-tables (including snake_case spellings), unknown top-level keys,
-unknown fields, free-form Json columns, and nested objects/arrays
-under an approved field. A new schema column is not backed up until a
-reviewer deliberately adds it to the allowlist.
+**Three data classes (Option A, owner decision — locked).** Every
+schema model is classified exactly once in `src/lib/backup.ts`:
+
+1. **Restore-eligible application data** (`data`): content and
+   identity rows from `JSON_BACKUP_RESTORABLE_DELEGATES`, allowlisted
+   scalar fields only (`JSON_BACKUP_FIELD_ALLOWLIST`), each value
+   validated against its declared schema type — wrong types are
+   dropped, never coerced.
+2. **Reference-only operational configuration** (`referenceOnly`,
+   marked `nonRestorable: true`): `siteSetting` (allowlisted keys
+   only, incl. maintenance mode and `download.trustedHosts`),
+   `quotaPolicy`, `tierRule`, `specialRole`, `notificationTemplate`,
+   `homepageAd`, `section`, `achievement`, `teamPoints`,
+   `pointsTransaction`, `uploadUsageDaily`, `creatorStorage`.
+   Exported so an operator can see what the source was configured
+   with; **restore never applies it**, even if a tampered artifact
+   moves it into `data`. Quotas, tier thresholds, trusted hosts, and
+   maintenance mode are re-decided in the target environment.
+3. **Excluded** (`JSON_BACKUP_EXCLUDED_DELEGATES`): credential tables
+   (`session`, `apiKey`, `passwordResetToken`,
+   `emailVerificationToken`, `oAuthAccount`, `teamInvitation`,
+   `socialTelegramBot`, `telegramDestination`, `staffPageAccess`),
+   operational/security state (`auditLog`, `ipBan`, `scheduledJob`,
+   `notificationJob`, `quotaOverride`, `userTrustScore`,
+   `userAction`), and every other schema model not approved above.
+   Unknown or renamed tables (including snake_case spellings),
+   unknown top-level keys, unknown fields, free-form Json columns,
+   and nested objects/arrays under an approved field are dropped,
+   never passed through. A new schema column is not backed up until
+   a reviewer deliberately adds it to the allowlist.
+
+**Restore is insert-only and collision-safe** (`restoreJsonBackup`).
+The artifact is sanitized first (`sanitizeJsonBackupPayload`;
+oversized payloads are rejected, not trimmed), then rows are only
+ever INSERTed (`createMany` + `skipDuplicates`) inside **one
+transaction** — any failure rolls the whole restore back, so no
+partial state is left behind, and the skip/insert report is returned
+only after commit. Nothing is updated, upserted, merged, or resolved
+by email matching: ID, email, and username collisions (against the
+database or within the artifact) skip the incoming row and are
+reported with a reason; rows whose required parent is unavailable
+skip as `missing-parent`; optional foreign keys to unavailable
+parents are nulled. Manual runbook: prepare the target with
+`prisma migrate deploy`, preserve/re-provision the trusted Owner
+out of band, run `restoreJsonBackup` once, then review its report —
+every skip is a deliberate operator decision to resolve by hand, not
+by re-running with different semantics.
 
 Privilege is never restored from an artifact: `user` rows carry only
 id/username/email/joinedAt (no role, specialRoles, tier, ban state,
 or auth linkage), and team-membership role/status, creator-request
 review state, team `ownerId`, and mod social-scheduling state are
-stripped. A manual import therefore cannot create or promote an
-owner/admin — including through the email-match auth fallback, which
-can only resolve the imported row as a default member — and cannot
-alter the existing trusted Owner. The operator preserves or
-re-provisions privileged accounts out of band, independently of the
-artifact, and re-grants roles deliberately after restore. Sessions,
-API keys, reset links, and OAuth links likewise do not return: users
-sign in again and keys are re-issued. Full-fidelity restore remains
-pg_dump/PITR.
+stripped. Because restore is insert-only, a colliding artifact row
+cannot overwrite or re-link the existing trusted Owner — it is
+skipped and reported; a non-colliding imported user is a new member
+by schema default (including via the email-match auth fallback).
+Insert-only prevents promotion/overwrite, not insertion of new
+member rows from an untrusted artifact, so only restore artifacts
+from controlled custody. Roles are re-granted deliberately after
+restore; sessions, API keys, reset links, and OAuth links do not
+return — users sign in again and keys are re-issued.
 
 Legacy artifacts: JSON backups created before Batch 7 DID include
-session tokens, API keys, reset-token hashes, and OAuth rows (see §8).
-Before importing any legacy or untrusted JSON artifact by hand, run
-the payload through `sanitizeJsonBackupPayload` (`src/lib/backup.ts`)
-and import only its output; never import a raw artifact.
+session tokens, API keys, reset-token hashes, and OAuth rows (see
+§8). Never import a raw artifact: `restoreJsonBackup` sanitizes
+internally, moves any operational configuration to reference-only,
+and imports insert-only; a sanitized payload fed to any other
+importer (especially an upsert) is not restore-safe.
 
 Artifact handling: local files land in `BACKUP_DIR` (default
 `<cwd>/backups`, mode 0700, files 0600, `/backups/` gitignored) as
 `db-backup-<timestamp>.sql.gz` — the same name shape as pg_dump
 artifacts; the JSON ones carry `"partial": true` inside. Retention
 pruning is `cleanupOldBackups` (cron `backup-cleanup`): daily 7 /
-weekly 4 / monthly 12 windows. Completed pg_dump artifacts may upload
-to the optional S3/R2 bucket (no automatic bucket lifecycle —
+weekly 4 / monthly 12 windows. Completed pg_dump artifacts may
+upload to the optional S3/R2 bucket (no automatic bucket lifecycle —
 configure one; see §3). pg_dump artifacts contain the full database
 including credentials and must be handled as secrets end to end.
 
@@ -235,7 +272,9 @@ Treat as **confidential secrets** until proven otherwise:
 - every pre-Batch-7 JSON partial (credential tables + privileged
   roles were exported);
 - every post-Batch-7 JSON partial (allowlisted, but still sensitive
-  PII/private content, plain gzip).
+  PII/private content and reference-only operational configuration,
+  plain gzip). A sanitized/reference copy is still confidential and
+  is not automatically restore-safe.
 
 ### Remediation proposal (owner approves each step)
 
@@ -255,14 +294,17 @@ Treat as **confidential secrets** until proven otherwise:
    weekly 4; monthly archives 12 months; Neon PITR per plan) and set
    a bucket lifecycle rule so S3/R2 copies expire instead of
    accumulating. Shorter is better for pre-Batch-7 JSON partials:
-   they have no restore value that a sanitized copy does not.
+   they have no restore value that a sanitized copy restored through
+   the insert-only, reference-only-excluding path (§7) does not.
 5. **Audit.** Log artifact creation, upload, download, restore, and
    deletion (who/when/which artifact — metadata only), and review
    bucket/console access logs for reads outside known operations.
 6. **Deletion (owner approval required, per artifact or per dated
    batch).** Delete pre-Batch-7 JSON partials once the owner confirms
    no restore need, or replace each with a `sanitizeJsonBackupPayload`
-   output stored encrypted. Never delete the only copy of a needed
+   output stored encrypted (a separate owner-approved phase involving
+   artifact contents; the replacement remains confidential, and any
+   later restore goes through the insert-only path in §7). Never delete the only copy of a needed
    restore point; verify a newer pg_dump/PITR point exists first.
 7. **Rotation (only where exposure cannot be ruled out).** If the
    inventory/access review cannot rule out that a pre-Batch-7 JSON
@@ -274,9 +316,11 @@ Treat as **confidential secrets** until proven otherwise:
    finding instead of rotating blindly. Rotation itself is an owner
    action; this proposal does not perform it.
 8. **Restore discipline going forward.** Legacy/untrusted JSON is
-   imported only as `sanitizeJsonBackupPayload` output; privileged
-   accounts are preserved/re-provisioned out of band (§7); pg_dump
-   restores go to staging first (§5).
+   restored only through `restoreJsonBackup` — sanitized,
+   reference-only operational configuration excluded, insert-only and
+   collision-safe, no automated endpoint (§7); privileged accounts
+   are preserved/re-provisioned out of band; pg_dump restores go to
+   staging first (§5).
 
 Open questions for the owner: actual `BACKUP_DIR` and bucket in
 production, whether weekly/monthly jobs have run and where their
