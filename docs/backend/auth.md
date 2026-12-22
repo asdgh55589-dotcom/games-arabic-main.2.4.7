@@ -12,6 +12,8 @@
 | Password lifecycle | `setup-password`, `change-password`, `reset-password`, `recover` (bcrypt via `bcryptjs`) |
 | Email verification | `send-verification-email`, `verify-email`, `verify-email-address` |
 | Session ledger (logout-everywhere) | `session-ledger`, `register-ledger`, `ledger-check` (+ `heal-role`) |
+
+`ledger-check` is an internal proxy-only liveness endpoint: the ledger token is accepted only from the httpOnly `ga_session_ledger` cookie header, never from a URL query parameter (Batch 7).
 | MFA / TOTP | `src/app/api/auth/mfa/**`, `src/lib/mfa-token.ts`, `src/lib/totp.ts` (`otplib`); enforcement via `MFA_ENFORCED` in the proxy |
 | Logout | `src/app/api/auth/logout` |
 
