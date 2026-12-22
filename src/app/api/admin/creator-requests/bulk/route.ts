@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
 import { approveCreatorRequest, rejectCreatorRequest } from '@/lib/creator-requests'
@@ -11,20 +12,23 @@ import { logger } from '@/lib/logger'
 export async function POST(req: NextRequest) {
   try {
     const admin = await requireAdmin()
-    const body = await req.json()
-    const { action, ids, rejectReason, approveNote } = body as {
-      action?: string
-      ids?: string[]
-      rejectReason?: string
-      approveNote?: string
-    }
-
-    if (!action || !['approve', 'reject'].includes(action)) {
+    const body = await req.json().catch(() => ({}))
+    const raw = body as { action?: unknown }
+    if (!raw.action || !['approve', 'reject'].includes(raw.action as string)) {
       return validationFail('إجراء غير صالح')
     }
-    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 50) {
+    const parsed = z
+      .looseObject({
+        action: z.enum(['approve', 'reject']),
+        ids: z.array(z.string().min(1).max(100)).min(1).max(50),
+        rejectReason: z.string().max(1000).optional(),
+        approveNote: z.string().max(1000).optional(),
+      })
+      .safeParse(body)
+    if (!parsed.success) {
       return validationFail('اختر من 1 إلى 50 طلباً')
     }
+    const { action, ids, rejectReason, approveNote } = parsed.data
     if (action === 'reject' && !rejectReason?.trim()) {
       return validationFail('يجب كتابة سبب الرفض للرفض الجماعي')
     }
