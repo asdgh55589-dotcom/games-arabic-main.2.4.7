@@ -4,15 +4,19 @@
  * bulk delete, storage stats, type filter, embed codes, mod relations,
  * dict cleanup.
  */
+
+import { POST as bulkDeletePOST } from '@/app/api/admin/files/bulk-delete/route'
+import { GET as storageStatsGET } from '@/app/api/admin/files/storage-stats/route'
+import { DELETE as videoCacheDELETE, GET as videoCacheGET } from '@/app/api/admin/video-cache/route'
+import { buildEmbedCode, POST as embedCodePOST } from '@/app/api/creator/files/embed-code/route'
 import {
   buildVimeoMetadata,
   extractVideoId,
+  extractYouTubeId,
   POST as youtubePOST,
 } from '@/app/api/youtube/metadata/route'
-import { POST as bulkDeletePOST } from '@/app/api/admin/files/bulk-delete/route'
-import { GET as storageStatsGET } from '@/app/api/admin/files/storage-stats/route'
-import { buildEmbedCode, POST as embedCodePOST } from '@/app/api/creator/files/embed-code/route'
-import { GET as videoCacheGET, DELETE as videoCacheDELETE } from '@/app/api/admin/video-cache/route'
+import { fileCategory, fileCategoryWhere } from '@/lib/file-types'
+import { stripModRelations, syncModRelations } from '@/lib/mod-relations'
 import {
   detectVideoProvider,
   extractVimeoId,
@@ -20,9 +24,6 @@ import {
   isSupportedVideoUrl,
   isVimeoUrl,
 } from '@/lib/oembed'
-import { extractYouTubeId } from '@/app/api/youtube/metadata/route'
-import { fileCategory, fileCategoryWhere } from '@/lib/file-types'
-import { stripModRelations, syncModRelations } from '@/lib/mod-relations'
 import { ar } from '@/lib/studio-i18n/ar'
 import { en } from '@/lib/studio-i18n/en'
 
@@ -34,6 +35,7 @@ jest.mock('next/server', () => {
   const actual = jest.requireActual('next/server')
   return { ...actual, after: jest.fn((fn: () => unknown) => fn()) }
 })
+
 import { after as mockAfter } from 'next/server'
 
 jest.mock('node:child_process', () => {
@@ -65,8 +67,21 @@ jest.mock('@/lib/file-delete', () => ({
   deleteUploadAsset: (...a: unknown[]) => mockDeleteAsset(...a),
 }))
 
-const mockCache = { findUnique: jest.fn(), delete: jest.fn(), upsert: jest.fn(), count: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() }
-const mockAsset = { findUnique: jest.fn(), count: jest.fn(), aggregate: jest.fn(), groupBy: jest.fn(), findMany: jest.fn() }
+const mockCache = {
+  findUnique: jest.fn(),
+  delete: jest.fn(),
+  upsert: jest.fn(),
+  count: jest.fn(),
+  findMany: jest.fn(),
+  deleteMany: jest.fn(),
+}
+const mockAsset = {
+  findUnique: jest.fn(),
+  count: jest.fn(),
+  aggregate: jest.fn(),
+  groupBy: jest.fn(),
+  findMany: jest.fn(),
+}
 const mockLink = { deleteMany: jest.fn() }
 const mockDaily = { findMany: jest.fn() }
 const mockUserDb = { findMany: jest.fn() }
@@ -135,7 +150,9 @@ describe('Vimeo URL detection', () => {
   })
 
   it('detectVideoProvider routes youtube vs vimeo', () => {
-    expect(detectVideoProvider('https://www.youtube.com/watch?v=aqz-KE-bpKQ', extractYouTubeId)).toEqual({
+    expect(
+      detectVideoProvider('https://www.youtube.com/watch?v=aqz-KE-bpKQ', extractYouTubeId),
+    ).toEqual({
       provider: 'youtube',
       id: 'aqz-KE-bpKQ',
     })
@@ -147,8 +164,14 @@ describe('Vimeo URL detection', () => {
   })
 
   it('extractVideoId (route) supports both providers', () => {
-    expect(extractVideoId('https://vimeo.com/123456789')).toEqual({ provider: 'vimeo', id: '123456789' })
-    expect(extractVideoId('https://www.youtube.com/watch?v=aqz-KE-bpKQ')).toEqual({ provider: 'youtube', id: 'aqz-KE-bpKQ' })
+    expect(extractVideoId('https://vimeo.com/123456789')).toEqual({
+      provider: 'vimeo',
+      id: '123456789',
+    })
+    expect(extractVideoId('https://www.youtube.com/watch?v=aqz-KE-bpKQ')).toEqual({
+      provider: 'youtube',
+      id: 'aqz-KE-bpKQ',
+    })
     expect(extractVideoId('https://example.com/nope')).toBeNull()
   })
 
@@ -167,7 +190,13 @@ describe('fetchVimeoOEmbedData', () => {
   it('returns title/author/thumbnail/duration', async () => {
     const fetchFn = jest.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ title: 'V', author_name: 'A', thumbnail_url: 'https://i.vimeocdn.com/t.jpg', duration: 65 }),
+      json: () =>
+        Promise.resolve({
+          title: 'V',
+          author_name: 'A',
+          thumbnail_url: 'https://i.vimeocdn.com/t.jpg',
+          duration: 65,
+        }),
     }) as unknown as typeof fetch
     const data = await fetchVimeoOEmbedData('https://vimeo.com/123456789', 10_000, fetchFn)
     expect(data).toMatchObject({ title: 'V', author_name: 'A', duration: 65, provider: 'vimeo' })
@@ -175,7 +204,9 @@ describe('fetchVimeoOEmbedData', () => {
 
   it('returns null on failure', async () => {
     const fetchFn = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch
-    await expect(fetchVimeoOEmbedData('https://vimeo.com/123456789', 10_000, fetchFn)).resolves.toBeNull()
+    await expect(
+      fetchVimeoOEmbedData('https://vimeo.com/123456789', 10_000, fetchFn),
+    ).resolves.toBeNull()
   })
 })
 
@@ -208,7 +239,13 @@ describe('POST vimeo path', () => {
     mockCache.upsert.mockResolvedValue({})
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ title: 'V', author_name: 'A', thumbnail_url: 'https://i.vimeocdn.com/t.jpg', duration: 65 }),
+      json: () =>
+        Promise.resolve({
+          title: 'V',
+          author_name: 'A',
+          thumbnail_url: 'https://i.vimeocdn.com/t.jpg',
+          duration: 65,
+        }),
     }) as unknown as typeof fetch
 
     const res = await youtubePOST(
@@ -221,7 +258,9 @@ describe('POST vimeo path', () => {
   })
 
   it('rejects unsupported URLs with Arabic 422', async () => {
-    const res = await youtubePOST(postReq('http://x/api/youtube/metadata', { url: 'https://example.com/x' }))
+    const res = await youtubePOST(
+      postReq('http://x/api/youtube/metadata', { url: 'https://example.com/x' }),
+    )
     expect(res.status).toBe(422)
     const json = await res.json()
     expect(JSON.stringify(json)).toMatch(/يوتيوب وفيميو/)
@@ -257,7 +296,9 @@ describe('video metadata cache', () => {
   it('serves fresh cache without fetching', async () => {
     mockCache.findUnique.mockResolvedValue(freshRow)
     const res = await youtubePOST(
-      postReq('http://x/api/youtube/metadata', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }),
+      postReq('http://x/api/youtube/metadata', {
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      }),
     )
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -271,7 +312,9 @@ describe('video metadata cache', () => {
       fetchedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
     })
     const res = await youtubePOST(
-      postReq('http://x/api/youtube/metadata', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }),
+      postReq('http://x/api/youtube/metadata', {
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      }),
     )
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -284,11 +327,18 @@ describe('video metadata cache', () => {
     mockCache.upsert.mockResolvedValue({})
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ title: 'O', author_name: 'C', thumbnail_url: 'https://i.ytimg.com/o.jpg' }),
+      json: () =>
+        Promise.resolve({
+          title: 'O',
+          author_name: 'C',
+          thumbnail_url: 'https://i.ytimg.com/o.jpg',
+        }),
     }) as unknown as typeof fetch
 
     const res = await youtubePOST(
-      postReq('http://x/api/youtube/metadata', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }),
+      postReq('http://x/api/youtube/metadata', {
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      }),
     )
     expect(res.status).toBe(200)
     expect(mockCache.upsert).toHaveBeenCalledWith(
@@ -302,7 +352,13 @@ describe('admin video-cache endpoints', () => {
     mockModerator.mockResolvedValue({ id: 'm', username: 'mod', role: 'moderator' })
     mockCache.count.mockResolvedValue(1)
     mockCache.findMany.mockResolvedValue([
-      { url: 'u', provider: 'youtube', videoId: 'v', fetchedAt: new Date(), expiresAt: new Date(Date.now() + 1000) },
+      {
+        url: 'u',
+        provider: 'youtube',
+        videoId: 'v',
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + 1000),
+      },
     ])
     const res = await videoCacheGET(getReq('http://x/api/admin/video-cache'))
     expect(res.status).toBe(200)
@@ -331,12 +387,21 @@ describe('POST /api/admin/files/bulk-delete', () => {
   it('deletes own+any per role, caps at 50, audits', async () => {
     mockSession.mockResolvedValue({ id: 'a', username: 'admin', role: 'admin' })
     mockAsset.findMany.mockResolvedValue([
-      { id: 'f1', userId: 'u-9', provider: 'ia', originalUrl: 'u1', storageKey: 'k1', bytes: BigInt(1) },
+      {
+        id: 'f1',
+        userId: 'u-9',
+        provider: 'ia',
+        originalUrl: 'u1',
+        storageKey: 'k1',
+        bytes: BigInt(1),
+      },
     ])
     mockDeleteAsset.mockResolvedValue({ remoteDeleted: true, unlinkedLinks: 0 })
     mockAudit.create.mockResolvedValue({})
 
-    const res = await bulkDeletePOST(postReq('http://x/api/admin/files/bulk-delete', { fileIds: ['f1', 'missing'] }))
+    const res = await bulkDeletePOST(
+      postReq('http://x/api/admin/files/bulk-delete', { fileIds: ['f1', 'missing'] }),
+    )
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data.deleted).toBe(1)
@@ -348,18 +413,33 @@ describe('POST /api/admin/files/bulk-delete', () => {
 
   it('rejects empty + oversized batches', async () => {
     mockSession.mockResolvedValue({ id: 'a', username: 'admin', role: 'admin' })
-    const empty = await bulkDeletePOST(postReq('http://x/api/admin/files/bulk-delete', { fileIds: [] }))
+    const empty = await bulkDeletePOST(
+      postReq('http://x/api/admin/files/bulk-delete', { fileIds: [] }),
+    )
     expect(empty.status).toBe(422)
     const big = await bulkDeletePOST(
-      postReq('http://x/api/admin/files/bulk-delete', { fileIds: Array.from({ length: 51 }, (_, i) => `f${i}`) }),
+      postReq('http://x/api/admin/files/bulk-delete', {
+        fileIds: Array.from({ length: 51 }, (_, i) => `f${i}`),
+      }),
     )
     expect(big.status).toBe(422)
   })
 
   it('moderator cannot bulk-delete others files', async () => {
     mockSession.mockResolvedValue({ id: 'u-1', username: 'mod1', role: 'moderator' })
-    mockAsset.findMany.mockResolvedValue([{ id: 'f9', userId: 'u-2', provider: 'ia', originalUrl: 'u', storageKey: 'k', bytes: BigInt(1) }])
-    const res = await bulkDeletePOST(postReq('http://x/api/admin/files/bulk-delete', { fileIds: ['f9'] }))
+    mockAsset.findMany.mockResolvedValue([
+      {
+        id: 'f9',
+        userId: 'u-2',
+        provider: 'ia',
+        originalUrl: 'u',
+        storageKey: 'k',
+        bytes: BigInt(1),
+      },
+    ])
+    const res = await bulkDeletePOST(
+      postReq('http://x/api/admin/files/bulk-delete', { fileIds: ['f9'] }),
+    )
     const json = await res.json()
     expect(json.data.deleted).toBe(0)
     expect(json.data.failed).toBe(1)
@@ -372,9 +452,19 @@ describe('GET /api/admin/files/storage-stats', () => {
     mockModerator.mockResolvedValue({ id: 'm', username: 'mod', role: 'moderator' })
     mockAsset.count.mockResolvedValue(10)
     mockAsset.aggregate.mockResolvedValue({ _count: 4, _sum: { bytes: BigInt(400) } })
-    mockAsset.groupBy.mockResolvedValue([{ provider: 'ia', _count: 10, _sum: { bytes: BigInt(1000) } }])
+    mockAsset.groupBy.mockResolvedValue([
+      { provider: 'ia', _count: 10, _sum: { bytes: BigInt(1000) } },
+    ])
     mockAsset.findMany.mockResolvedValue([
-      { id: 'l1', userId: 'u-1', originalUrl: 'https://x/f.zip', provider: 'ia', bytes: BigInt(900), mime: 'application/zip', createdAt: new Date() },
+      {
+        id: 'l1',
+        userId: 'u-1',
+        originalUrl: 'https://x/f.zip',
+        provider: 'ia',
+        bytes: BigInt(900),
+        mime: 'application/zip',
+        createdAt: new Date(),
+      },
     ])
     mockDaily.findMany.mockResolvedValue([{ date: '2026-09-17', count: 2, bytes: BigInt(50) }])
     mockUserDb.findMany.mockResolvedValue([{ id: 'u-1', username: 'c1' }])
@@ -417,12 +507,14 @@ describe('fileCategory', () => {
 describe('buildEmbedCode', () => {
   const img = 'https://example.com/a.png'
   it('html image → img tag', () => {
-    expect(buildEmbedCode(img, 'image/png', 'html')).toMatch(/^<img src="[^"]+" alt="[^"]+" loading="lazy">$/)
+    expect(buildEmbedCode(img, 'image/png', 'html')).toMatch(
+      /^<img src="[^"]+" alt="[^"]+" loading="lazy">$/,
+    )
   })
   it('markdown file → link', () => {
-    expect(buildEmbedCode('https://archive.org/download/i/u/f.zip', 'application/zip', 'markdown')).toBe(
-      '[f.zip](https://archive.org/download/i/u/f.zip)',
-    )
+    expect(
+      buildEmbedCode('https://archive.org/download/i/u/f.zip', 'application/zip', 'markdown'),
+    ).toBe('[f.zip](https://archive.org/download/i/u/f.zip)')
   })
   it('bbcode image → img tag', () => {
     expect(buildEmbedCode(img, 'image/png', 'bbcode')).toBe(`[img]${img}[/img]`)
@@ -434,20 +526,42 @@ describe('buildEmbedCode', () => {
 
 describe('POST /api/creator/files/embed-code', () => {
   it('returns code for own file', async () => {
-    mockStudio.mockResolvedValue({ user: { id: 'u-1', username: 'c1', role: 'creator' }, error: null })
-    mockAsset.findUnique.mockResolvedValue({ id: 'f1', userId: 'u-1', originalUrl: 'https://example.com/a.png', mime: 'image/png' })
-    const res = await embedCodePOST(postReq('http://x/api/creator/files/embed-code', { fileId: 'f1', format: 'markdown' }))
+    mockStudio.mockResolvedValue({
+      user: { id: 'u-1', username: 'c1', role: 'creator' },
+      error: null,
+    })
+    mockAsset.findUnique.mockResolvedValue({
+      id: 'f1',
+      userId: 'u-1',
+      originalUrl: 'https://example.com/a.png',
+      mime: 'image/png',
+    })
+    const res = await embedCodePOST(
+      postReq('http://x/api/creator/files/embed-code', { fileId: 'f1', format: 'markdown' }),
+    )
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data.code).toContain('https://example.com/a.png')
   })
 
   it('rejects bad format + foreign files', async () => {
-    mockStudio.mockResolvedValue({ user: { id: 'u-1', username: 'c1', role: 'creator' }, error: null })
-    const bad = await embedCodePOST(postReq('http://x/api/creator/files/embed-code', { fileId: 'f1', format: 'pdf' }))
+    mockStudio.mockResolvedValue({
+      user: { id: 'u-1', username: 'c1', role: 'creator' },
+      error: null,
+    })
+    const bad = await embedCodePOST(
+      postReq('http://x/api/creator/files/embed-code', { fileId: 'f1', format: 'pdf' }),
+    )
     expect(bad.status).toBe(422)
-    mockAsset.findUnique.mockResolvedValue({ id: 'f2', userId: 'u-2', originalUrl: 'https://example.com/b.png', mime: 'image/png' })
-    const foreign = await embedCodePOST(postReq('http://x/api/creator/files/embed-code', { fileId: 'f2', format: 'html' }))
+    mockAsset.findUnique.mockResolvedValue({
+      id: 'f2',
+      userId: 'u-2',
+      originalUrl: 'https://example.com/b.png',
+      mime: 'image/png',
+    })
+    const foreign = await embedCodePOST(
+      postReq('http://x/api/creator/files/embed-code', { fileId: 'f2', format: 'html' }),
+    )
     expect(foreign.status).toBe(404)
   })
 })
@@ -464,51 +578,92 @@ describe('stripModRelations', () => {
 
 describe('syncModRelations', () => {
   function fakeTx() {
-    const store: Record<string, unknown[]> = { modFile: [], modFileLink: [], modVideoGroup: [], modVideo: [], modTeamMember: [], modContactLink: [], modCustomTab: [] }
+    const store: Record<string, unknown[]> = {
+      modFile: [],
+      modFileLink: [],
+      modVideoGroup: [],
+      modVideo: [],
+      modTeamMember: [],
+      modContactLink: [],
+      modCustomTab: [],
+    }
     let n = 0
     return {
       store,
       modFile: {
-        deleteMany: jest.fn(async () => { store.modFile = [] }),
+        deleteMany: jest.fn(async () => {
+          store.modFile = []
+        }),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = { id: `mf-${++n}`, ...data }
           ;(store.modFile as unknown[]).push(row)
           return { id: row.id as string }
         }),
       },
-      modFileLink: { createMany: jest.fn(async ({ data }: { data: unknown[] }) => { store.modFileLink.push(...data) }) },
+      modFileLink: {
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => {
+          store.modFileLink.push(...data)
+        }),
+      },
       modVideoGroup: {
-        deleteMany: jest.fn(async () => { store.modVideoGroup = [] }),
+        deleteMany: jest.fn(async () => {
+          store.modVideoGroup = []
+        }),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = { id: `mg-${++n}`, ...data }
           ;(store.modVideoGroup as unknown[]).push(row)
           return { id: row.id as string }
         }),
       },
-      modVideo: { createMany: jest.fn(async ({ data }: { data: unknown[] }) => { store.modVideo.push(...data) }) },
+      modVideo: {
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => {
+          store.modVideo.push(...data)
+        }),
+      },
       modTeamMember: {
         deleteMany: jest.fn(),
-        createMany: jest.fn(async ({ data }: { data: unknown[] }) => { store.modTeamMember.push(...data) }),
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => {
+          store.modTeamMember.push(...data)
+        }),
       },
       modContactLink: {
         deleteMany: jest.fn(),
-        createMany: jest.fn(async ({ data }: { data: unknown[] }) => { store.modContactLink.push(...data) }),
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => {
+          store.modContactLink.push(...data)
+        }),
       },
       modCustomTab: {
         deleteMany: jest.fn(),
-        createMany: jest.fn(async ({ data }: { data: unknown[] }) => { store.modCustomTab.push(...data) }),
+        createMany: jest.fn(async ({ data }: { data: unknown[] }) => {
+          store.modCustomTab.push(...data)
+        }),
       },
     }
   }
 
   it('persists files with IA provenance + skips undefined keys', async () => {
     const tx = fakeTx()
-    await syncModRelations(tx as never, 'mod-1', {
-      files: [{ title: 'F', links: [{ url: 'https://archive.org/download/item/u/f.zip', label: 'IA' }, { url: 'https://drive.google.com/x' }] }],
-    }, { uploadedBy: 'u-1' })
+    await syncModRelations(
+      tx as never,
+      'mod-1',
+      {
+        files: [
+          {
+            title: 'F',
+            links: [
+              { url: 'https://archive.org/download/item/u/f.zip', label: 'IA' },
+              { url: 'https://drive.google.com/x' },
+            ],
+          },
+        ],
+      },
+      { uploadedBy: 'u-1' },
+    )
     expect(tx.store.modFile).toHaveLength(1)
     expect(tx.store.modFileLink).toHaveLength(2)
-    const ia = (tx.store.modFileLink as Array<Record<string, unknown>>).find((l) => l.provider === 'ia')
+    const ia = (tx.store.modFileLink as Array<Record<string, unknown>>).find(
+      (l) => l.provider === 'ia',
+    )
     expect(ia).toMatchObject({ storageKey: 'item/u/f.zip', uploadedBy: 'u-1' })
     expect(tx.modVideoGroup.deleteMany).not.toHaveBeenCalled()
   })
@@ -516,7 +671,9 @@ describe('syncModRelations', () => {
   it('persists videos/members/contacts/tabs', async () => {
     const tx = fakeTx()
     await syncModRelations(tx as never, 'mod-1', {
-      videoGroups: [{ name: 'G', videos: [{ title: 'V', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }] }],
+      videoGroups: [
+        { name: 'G', videos: [{ title: 'V', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }] },
+      ],
       teamMembers: [{ name: 'M' }],
       contactLinks: [{ url: 'https://example.com' }],
       customTabs: [{ name: 'T' }],
