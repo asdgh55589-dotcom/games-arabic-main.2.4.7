@@ -1,6 +1,6 @@
-import { parsePagination } from '@/lib/api-utils'
 import { type NextRequest, NextResponse } from 'next/server'
 import { forbidden, internalError, unauthorized } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -58,7 +58,10 @@ export async function GET(req: NextRequest) {
     const status = (error as { status?: number })?.status
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للمشرفين فقط')
-    logger.error({ err: error, route: 'GET /api/admin/notifications' }, 'Failed to load notification logs')
+    logger.error(
+      { err: error, route: 'GET /api/admin/notifications' },
+      'Failed to load notification logs',
+    )
     return internalError('فشل تحميل سجل الإشعارات')
   }
 }

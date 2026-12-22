@@ -1,6 +1,6 @@
-import { parsePagination } from '@/lib/api-utils'
 import type { NextRequest } from 'next/server'
 import { internalError, notFound, ok } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { getOptionalSession } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
