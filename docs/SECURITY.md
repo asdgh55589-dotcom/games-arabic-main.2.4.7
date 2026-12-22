@@ -15,6 +15,14 @@ paste secret values here or anywhere in the repo.
   limit on `auth/mfa/login`.
 - Machine-to-machine access uses hashed API keys (`src/lib/api-key-auth.ts`),
   never user sessions.
+- Internal proxy self-fetches carry the narrowest credential only (Batch 7):
+  the session-ledger liveness check sends the `ga_session_ledger` token as
+  that single cookie header to `/api/auth/ledger-check` — never in the URL
+  query (query strings land in platform/access logs), and the route ignores
+  any `?token=` value. The UTM tracking self-POST forwards only the
+  `ga_admin_role` cookie its attribution consumer reads, never the browser's
+  full Cookie header (Supabase session / ledger tokens stay out of the
+  tracking endpoint).
 
 ## CSRF
 

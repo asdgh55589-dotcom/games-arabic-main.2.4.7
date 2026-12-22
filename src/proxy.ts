@@ -358,6 +358,11 @@ async function proxyInner(req: NextRequest) {
     const utmCampaign = req.nextUrl.searchParams.get('utm_campaign')
     if (utmSource || utmMedium || utmCampaign) {
       const origin = req.nextUrl.origin
+      // Batch 7: forward ONLY the cookie the UTM route consumes
+      // (getUserIdFromRequestCookies reads ga_admin_role for attribution).
+      // Never forward the full Cookie header — it carries the Supabase
+      // session and ga_session_ledger tokens into a tracking endpoint.
+      const roleCookie = req.cookies.get(ROLE_COOKIE_NAME)?.value
       // Fire-and-forget — لا ننتظر، لا نحجب الطلب
       fetch(`${origin}/api/utm/track`, {
         method: 'POST',
@@ -365,7 +370,7 @@ async function proxyInner(req: NextRequest) {
           'Content-Type': 'application/json',
           'x-forwarded-for': req.headers.get('x-forwarded-for') || '',
           'user-agent': req.headers.get('user-agent') || '',
-          cookie: req.headers.get('cookie') || '',
+          ...(roleCookie ? { cookie: `${ROLE_COOKIE_NAME}=${roleCookie}` } : {}),
           'x-request-id': requestId,
         },
         body: JSON.stringify({
@@ -426,16 +431,13 @@ async function proxyInner(req: NextRequest) {
       const active = await withRedisCircuit(
         async () =>
           await Promise.race([
-            fetch(
-              `${req.nextUrl.origin}/api/auth/ledger-check?token=${encodeURIComponent(ledgerToken)}`,
-              {
-                headers: {
-                  cookie: `ga_session_ledger=${ledgerToken}`,
-                  'x-request-id': requestId,
-                },
-                cache: 'no-store',
+            fetch(`${req.nextUrl.origin}/api/auth/ledger-check`, {
+              headers: {
+                cookie: `ga_session_ledger=${ledgerToken}`,
+                'x-request-id': requestId,
               },
-            )
+              cache: 'no-store',
+            })
               .then(async (r) => {
                 if (!r.ok) return true
                 const j: any = await r.json().catch(() => null)
