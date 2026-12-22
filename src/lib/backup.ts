@@ -337,26 +337,42 @@ export async function createDatabaseBackup(): Promise<BackupInfo> {
  * environments without pg_dump still need *something*, but it is now
  * explicitly degraded: status 'partial', never 'completed'.
  *
- * Coverage: the content delegates below. Data-only dump: schema, enums,
+ * Coverage: the approved delegates below. Data-only dump: schema, enums,
  * indexes, pg_trgm extensions, sequences, and RLS policies are
  * pg_dump-only and are NOT captured here — restore requires a matching
  * `prisma migrate deploy`.
  *
- * SAFE-EXPORT POLICY (Batch 7 Scope A): credential material is NEVER
- * exported by default. The JSON artifact is a plain gzip file with no
- * encryption, so anything in it must be safe to hold outside the DB:
- *  - Whole credential/authz tables are excluded (never even queried):
- *    sessions (raw ledger tokens), API keys (legacy raw `key` +
- *    `keyHash`), password-reset and email-verification token hashes,
- *    OAuth account linkage, team-invitation token hashes, Telegram bot
- *    tokens / destination verification tokens, staff page access.
- *  - Sensitive fields are scrubbed from every exported row (including
- *    nested Json payloads) as defense-in-depth against schema drift.
- *  - `user` rows keep a minimal field allowlist.
- * After a JSON restore, sessions/API keys/reset links/OAuth links do
- * not come back: users sign in again and keys are re-issued. That is
- * the intended trade-off; a full-fidelity restore is pg_dump's job,
- * and pg_dump artifacts must be treated as secrets.
+ * ALLOWLIST POLICY (Batch 7 Scope A, corrected after independent
+ * review): export AND restore share one explicit allowlist. Only the
+ * approved tables below, only the approved scalar fields per table
+ * (JSON_BACKUP_FIELD_ALLOWLIST), and only allowlisted SiteSetting keys
+ * may enter or leave an artifact. Everything else — unknown or renamed
+ * tables (session, sessions, api_keys, oauth_accounts, ...), unknown
+ * top-level keys, unknown/snake_case fields, free-form Json columns,
+ * and nested objects/arrays under an approved field — is dropped, never
+ * passed through. Safety does not depend on recognising a sensitive
+ * field name: a future credential column is excluded until a reviewer
+ * deliberately adds it to the allowlist.
+ *
+ * Privilege is never restored from an artifact: `user` rows carry only
+ * id/username/email/joinedAt (no role, specialRoles, tier, ban state,
+ * or auth linkage), team-membership role/status, creator-request
+ * review state, team ownerId, and mod social-scheduling state are
+ * stripped, and operational/security tables (audit log, IP bans,
+ * scheduled/notification jobs, quota overrides, trust scores, user
+ * actions) are excluded entirely. A manual import therefore cannot
+ * create or promote an owner/admin (including via the email-match
+ * fallback in auth) or alter the existing trusted Owner; the operator
+ * preserves/re-provisions privileged accounts out of band and re-grants
+ * roles deliberately after restore. Sessions/API keys/reset links/OAuth
+ * links likewise do not come back and must be re-issued.
+ *
+ * CONFIDENTIAL: even allowlisted artifacts may contain sensitive PII
+ * and private content (emails, IP addresses, user agents, tickets,
+ * reports, unpublished content). The artifact is plain gzip with no
+ * encryption. Treat every JSON artifact like a pg_dump: access-control
+ * it, encrypt it at rest/in transit, retain it briefly, and audit
+ * access. It must never be described as safe to share.
  *
  * Prisma delegate keys = model name with first letter lowercased
  * (e.g. OAuthAccount → oAuthAccount, UTMTracking → uTMTracking).
@@ -371,98 +387,16 @@ export const JSON_BACKUP_EXCLUDED_DELEGATES = [
   'socialTelegramBot',
   'telegramDestination',
   'staffPageAccess',
+  // Operational / security state: re-decided by a trusted operator
+  // after restore, never taken from an artifact.
+  'auditLog',
+  'ipBan',
+  'scheduledJob',
+  'notificationJob',
+  'quotaOverride',
+  'userTrustScore',
+  'userAction',
 ] as const
-
-/**
- * Field names that must never appear in a JSON backup, at any depth.
- * Exact names cover fields whose name alone is not obviously sensitive
- * (e.g. `storageKey` is a provider delete-capability hash, `supabaseId`
- * links a row to the external auth identity).
- */
-const JSON_BACKUP_SENSITIVE_FIELDS = new Set([
-  'password',
-  'securitykey',
-  'totpsecret',
-  'webauthncredentials',
-  'recoverycodes',
-  'recoverycodesused',
-  'supabaseid',
-  'token',
-  'tokenhash',
-  'tokenenc',
-  'keyhash',
-  'storagekey',
-  'provideraccountid',
-])
-
-const JSON_BACKUP_SENSITIVE_FIELD_PATTERN =
-  /(token|secret|passwd|password|credential|totp|webauthn|recovery_?codes?|security_?key|api_?key|private_?key|key_?hash)/i
-
-function isSensitiveBackupField(field: string): boolean {
-  return (
-    JSON_BACKUP_SENSITIVE_FIELDS.has(field.toLowerCase()) ||
-    JSON_BACKUP_SENSITIVE_FIELD_PATTERN.test(field)
-  )
-}
-
-/**
- * Recursively strip sensitive fields from a row / nested Json value.
- * Dates and other non-plain values pass through untouched. A key/value
- * row (e.g. SiteSetting) whose key names a secret loses its value.
- */
-export function sanitizeJsonBackupValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => sanitizeJsonBackupValue(item))
-  if (!value || typeof value !== 'object') return value
-  const proto = Object.getPrototypeOf(value)
-  if (proto !== Object.prototype && proto !== null) return value
-
-  const row = value as Record<string, unknown>
-  const keyNamesSecret =
-    typeof row.key === 'string' && JSON_BACKUP_SENSITIVE_FIELD_PATTERN.test(row.key)
-  const clean: Record<string, unknown> = {}
-  for (const [field, fieldValue] of Object.entries(row)) {
-    if (isSensitiveBackupField(field)) continue
-    if (field === 'value' && keyNamesSecret) continue
-    clean[field] = sanitizeJsonBackupValue(fieldValue)
-  }
-  return clean
-}
-
-export interface JsonBackupPayload {
-  version?: string
-  partial?: boolean
-  tables?: Record<string, number>
-  data?: Record<string, unknown[]>
-  [key: string]: unknown
-}
-
-/**
- * Restore-compat guard for legacy (pre-Batch-7) JSON artifacts, which
- * DID contain sessions/API keys/reset tokens/OAuth rows: strip excluded
- * tables and sensitive fields before any manual import so a restore
- * cannot reintroduce credentials. Returns a new payload; input is not
- * mutated. There is no automated JSON restore endpoint — whoever
- * imports an artifact by hand must run it through this first.
- */
-export function sanitizeJsonBackupPayload<T extends JsonBackupPayload>(payload: T): T {
-  const excluded = new Set<string>(JSON_BACKUP_EXCLUDED_DELEGATES)
-  const data: Record<string, unknown[]> = {}
-  const tables: Record<string, number> = {}
-  for (const [table, rows] of Object.entries(payload.data ?? {})) {
-    if (excluded.has(table) || !Array.isArray(rows)) continue
-    data[table] = rows.map((row) => sanitizeJsonBackupValue(row))
-    tables[table] = data[table].length
-  }
-  return {
-    ...payload,
-    tables,
-    data,
-    exportPolicy: {
-      excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
-      sanitizedForRestore: true,
-    },
-  }
-}
 
 export const JSON_BACKUP_DELEGATES = [
   'user',
@@ -487,7 +421,6 @@ export const JSON_BACKUP_DELEGATES = [
   'teamMembership',
   'teamContactLink',
   'teamCustomTab',
-  'userAction',
   'tierRule',
   'tierHistory',
   'specialRole',
@@ -496,17 +429,13 @@ export const JSON_BACKUP_DELEGATES = [
   'newsClick',
   'modComment',
   'modRequest',
-  'auditLog',
   'siteSetting',
   'homepageAd',
   'adClick',
   'notification',
   'notificationPreference',
   'notificationLog',
-  'notificationJob',
   'notificationTemplate',
-  'ipBan',
-  'userTrustScore',
   'report',
   'reportFraudSignal',
   'reportStatusHistory',
@@ -516,7 +445,6 @@ export const JSON_BACKUP_DELEGATES = [
   'downloadClick',
   'modView',
   'commentSectionClick',
-  'scheduledJob',
   'modRating',
   'ticket',
   'ticketMessage',
@@ -533,10 +461,364 @@ export const JSON_BACKUP_DELEGATES = [
   'imageHealthLog',
   'uploadAsset',
   'quotaPolicy',
-  'quotaOverride',
   'uploadUsageDaily',
   'creatorStorage',
 ] as const
+
+export type JsonBackupDelegate = (typeof JSON_BACKUP_DELEGATES)[number]
+
+/**
+ * The only SiteSetting keys whose values may enter/leave an artifact:
+ * the public settings keys (src/lib/public-settings.ts) plus the
+ * maintenance and download-trust keys written by their admin routes.
+ * Any other key — known-secret-shaped or simply unknown — drops the
+ * whole row, so a secret stored under an innocuous key cannot ride
+ * along. Adding a key here is a reviewed decision.
+ */
+export const JSON_BACKUP_SITE_SETTING_KEYS = [
+  'site_name',
+  'site_description',
+  'site_logo',
+  'site_favicon',
+  'primary_color',
+  'dark_mode_default',
+  'meta_title',
+  'meta_description',
+  'og_image',
+  'robots_txt',
+  'site_url',
+  'og_locale',
+  'og_type',
+  'theme_color',
+  'google_analytics_id',
+  'google_search_console',
+  'twitter',
+  'youtube',
+  'telegram',
+  'maintenance_enabled',
+  'maintenance_title',
+  'maintenance_message',
+  'download.trustedHosts',
+  'download.warningMessage',
+] as const
+
+/**
+ * Approved scalar fields per approved table, derived from
+ * prisma/schema.prisma (scalar/enum columns only; relations and
+ * free-form Json columns are absent by construction) minus the
+ * privilege/credential fields named in the policy above (legacy
+ * contact-link fields are likewise omitted). Keep in sync
+ * with the schema deliberately: a new column is NOT backed up until it
+ * is added here after review. (Space-separated lists via `fields(...)`,
+ * keep this table reviewable in one screen per table.)
+ */
+const fields = (...parts: string[]): string[] => parts.join(' ').split(' ')
+
+export const JSON_BACKUP_FIELD_ALLOWLIST: Record<JsonBackupDelegate, readonly string[]> = {
+  user: fields('id username email joinedAt'),
+  creatorRequest: fields(
+    'id userId experience preferredGames portfolioLinks reason track portfolioUrls',
+    'experienceYears samplesCount agreeToTerms approveNote rejectReason twitterUrl',
+    'youtubeUrl websiteUrl createdAt updatedAt',
+  ),
+  follow: fields('id followerId followingId createdAt'),
+  game: fields(
+    'id slug name tagline description bannerUrl logoUrl thumbnailUrl category platform',
+    'releaseYear modCount totalDownloads totalDownloadsBaseline totalEndorsements',
+    'totalEndorsementsBaseline featured createdAt updatedAt',
+  ),
+  category: fields('id name slug gameId createdAt'),
+  mod: fields(
+    'id slug name headline summary description changelog installGuide arabicTitle',
+    'translationScope compatibility trailerUrl supportUrl authorId gameId categoryId',
+    'thumbnailUrl imageUrl galleryUrls version fileSize fileFormat downloads',
+    'downloadsBaseline endorsements endorsementsBaseline reactionFire reactionSparkle',
+    'reactionThumbsUp reactionThumbsDown views viewsBaseline comments rating ratingCount',
+    'tags series seriesId translationTeam teamId sectionId isFeatured isTrending isLatest',
+    'featuredLevel featuredUntil trendingUntil popularUntil hiddenBadges dailyDownloads',
+    'lastDownloadDate translationType isOriginalWork originalSource originalAuthor',
+    'releaseDate updatedAt createdAt workflowStatus submittedAt reviewedAt publishedAt',
+    'archivedAt rejectionReason reviewerId qualityScore qualityRatingsCount',
+    'qualityRatingsTotal qualityRating isLatestVersion previousVersionId',
+    'translationMethod platformGameId cusaId ppsaId titleId mediaId supportedFormat',
+    'systemFirmware gameUpdateVersion deviceModel installType cpuArch gameVersion',
+    'minAndroidVersion extrasLabel',
+  ),
+  workflowEntry: fields('id modId fromStatus toStatus changedBy changedAt reason notes'),
+  modVersion: fields('id modId version changelog createdAt createdBy'),
+  endorsement: fields('id userId modId value createdAt'),
+  modFile: fields(
+    'id modId versionId title description alert version releaseDate updatedAt fileSize',
+    'fileFormat order createdAt parentId extrasLabel',
+  ),
+  modFileLink: fields(
+    'id fileId url label order createdAt provider wrappedUrl bytes mime checksum',
+    'uploadedBy',
+  ),
+  modVideoGroup: fields('id modId name order createdAt'),
+  modVideo: fields(
+    'id groupId title url thumbnail duration description views likes commentsCount',
+    'channel publishedAt order createdAt',
+  ),
+  modTeamMember: fields('id modId name avatarUrl role contribution order createdAt'),
+  modContactLink: fields('id modId type label url order createdAt'),
+  modCustomTab: fields('id modId name slug content order visible createdAt updatedAt'),
+  series: fields(
+    'id slug name description bannerUrl logoUrl color isFeatured isOfficial order',
+    'modCount totalDownloads totalDownloadsBaseline totalEndorsements',
+    'totalEndorsementsBaseline createdAt updatedAt',
+  ),
+  team: fields(
+    'id slug name description logoUrl bannerUrl websiteUrl telegramUrl',
+    'isOfficial isFeatured order modCount views hiddenTabs archivedAt createdAt updatedAt',
+  ),
+  teamFollow: fields('id teamId userId createdAt'),
+  teamMembership: fields(
+    'id teamId userId name ghostName ghostEmail ghostAvatarUrl ghostBio avatarUrl bio',
+    'joinedAt',
+  ),
+  teamContactLink: fields('id teamId type label url order'),
+  teamCustomTab: fields('id teamId title content order visible'),
+  tierRule: fields(
+    'id tier name nameEn requiredMods requiredDownloads requiredRating',
+    'requiredQualityScore badge badgeColor features createdAt updatedAt',
+  ),
+  tierHistory: fields('id userId fromTier toTier reason triggeredBy notes createdAt'),
+  specialRole: fields('id key name nameEn icon color description isActive createdAt updatedAt'),
+  news: fields(
+    'id slug title summary content imageUrl linkUrl category type isSticky isAnimated',
+    'visible order views clicksCount publishAt expiresAt createdAt updatedAt authorId',
+  ),
+  newsView: fields('id newsId userId ipAddress userAgent viewedAt'),
+  newsClick: fields('id newsId userId ipAddress userAgent clickedAt'),
+  modComment: fields(
+    'id modId userId guestName guestAvatar parentId text likes dislikes isPinned isEdited',
+    'isHidden depth createdAt updatedAt',
+  ),
+  modRequest: fields(
+    'id userId gameName platform storeLink storeLinks translationType notes status',
+    'rejectionReason acceptedBy acceptedAt modId interestCount createdAt updatedAt',
+  ),
+  siteSetting: fields('id key value group updatedAt createdAt'),
+  homepageAd: fields(
+    'id type url title description link size order visible startDate endDate createdAt',
+    'updatedAt clicksCount',
+  ),
+  adClick: fields('id adId userId ipAddress userAgent referrer clickedAt'),
+  notification: fields(
+    'id userId actorId type title message isRead readAt createdAt updatedAt targetType',
+    'targetId targetSlug targetTitle targetUrl actorUsername actorAvatarUrl',
+  ),
+  notificationPreference: fields(
+    'id userId emailEnabled pushEnabled dailySummary summaryIntervalDays likeThreshold',
+    'quietHoursEnabled quietHoursStart quietHoursEnd timezone createdAt updatedAt',
+  ),
+  notificationLog: fields(
+    'id notificationId channel status errorMessage sentAt deliveredAt openedAt clickedAt',
+    'createdAt',
+  ),
+  notificationTemplate: fields(
+    'id type channel titleTemplate bodyTemplate isActive version createdAt updatedAt',
+    'parseMode richBodyTemplate',
+  ),
+  report: fields(
+    'id reporterId targetType targetModId targetCommentId targetUserId reason priority',
+    'description status assignedToId resolution resolvedAt actionTaken actionAt',
+    'fraudScore repeatOffenseLevel ipAddress createdAt updatedAt',
+  ),
+  reportFraudSignal: fields('id reportId signalType score description createdAt'),
+  reportStatusHistory: fields(
+    'id reportId fromStatus toStatus action resolution actorId createdAt',
+  ),
+  bookmark: fields('id userId modId createdAt'),
+  commentLike: fields('id userId commentId value createdAt'),
+  section: fields('id slug name nameEn key icon color order isActive createdAt updatedAt'),
+  downloadClick: fields(
+    'id modId fileId linkId linkUrl userId ipAddress userAgent referrer createdAt',
+    'dayBucket',
+  ),
+  modView: fields('id modId userId ipAddress userAgent viewedAt dayBucket'),
+  commentSectionClick: fields('id modId userId userAgent createdAt'),
+  modRating: fields('id modId userId rating comment createdAt updatedAt'),
+  ticket: fields(
+    'id subject description status priority category userId assignedTo createdAt',
+    'updatedAt resolvedAt closedAt',
+  ),
+  ticketMessage: fields('id ticketId userId content isInternal createdAt'),
+  ticketTag: fields('id ticketId tag'),
+  achievement: fields(
+    'id name nameAr description descriptionAr icon category points isActive createdAt',
+  ),
+  teamAchievement: fields('id teamId achievementId earnedAt progress'),
+  teamPoints: fields('id teamId points level lastUpdated'),
+  pointsTransaction: fields('id teamId points reason referenceType referenceId createdAt'),
+  savedSearch: fields('id userId name query createdAt'),
+  searchClick: fields('id query userId ipAddress createdAt'),
+  platformView: fields('id platform userId ipAddress createdAt'),
+  uTMTracking: fields('id source medium campaign userId ipAddress createdAt'),
+  brokenImage: fields('id modId imageType imageUrl detectedAt fixedAt status'),
+  imageHealthLog: fields(
+    'id platform week day checked broken modsAffected startedAt completedAt status',
+    'createdAt',
+  ),
+  uploadAsset: fields(
+    'id userId modId kind provider originalUrl wrappedUrl bytes mime checksum createdAt',
+  ),
+  quotaPolicy: fields('id rank uploadsPerDay maxFileBytes totalBytes updatedAt'),
+  uploadUsageDaily: fields('id userId date count bytes createdAt'),
+  creatorStorage: fields('userId totalBytes filesCount updatedAt'),
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+/**
+ * An approved field may carry only a scalar (or a flat array of
+ * scalars). Nested objects — however their keys are spelled — are
+ * dropped, so a credential cannot hide inside an approved field.
+ * Date/BigInt/Decimal values from Prisma are normalised to the
+ * string form JSON would carry.
+ */
+function sanitizeAllowlistedScalar(value: unknown): { ok: boolean; value?: unknown } {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return { ok: true, value }
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? { ok: true, value } : { ok: false }
+  if (typeof value === 'bigint') return { ok: true, value: value.toString() }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? { ok: false } : { ok: true, value: value.toISOString() }
+  }
+  if (Array.isArray(value)) {
+    const items: unknown[] = []
+    for (const item of value) {
+      if (
+        item !== null &&
+        typeof item !== 'string' &&
+        typeof item !== 'number' &&
+        typeof item !== 'boolean'
+      ) {
+        return { ok: false }
+      }
+      if (typeof item === 'number' && !Number.isFinite(item)) return { ok: false }
+      items.push(item)
+    }
+    return { ok: true, value: items }
+  }
+  // Prisma Decimal: a non-plain object whose string form is numeric.
+  if (value && typeof value === 'object' && value.constructor?.name === 'Decimal') {
+    return { ok: true, value: String(value) }
+  }
+  return { ok: false }
+}
+
+/**
+ * Reduce one row of an approved table to its allowlisted scalar
+ * fields. Returns null for rows that must not be restored/exported at
+ * all (non-object rows, SiteSetting rows with a non-allowlisted key).
+ */
+export function sanitizeJsonBackupRow(
+  delegate: JsonBackupDelegate,
+  row: unknown,
+): Record<string, unknown> | null {
+  if (!isPlainRecord(row)) return null
+  if (delegate === 'siteSetting') {
+    const key = row.key
+    if (
+      typeof key !== 'string' ||
+      !(JSON_BACKUP_SITE_SETTING_KEYS as readonly string[]).includes(key)
+    ) {
+      return null
+    }
+  }
+  const clean: Record<string, unknown> = {}
+  for (const field of JSON_BACKUP_FIELD_ALLOWLIST[delegate]) {
+    if (!(field in row)) continue
+    const sanitized = sanitizeAllowlistedScalar(row[field])
+    if (sanitized.ok) clean[field] = sanitized.value
+  }
+  return clean
+}
+
+export interface SanitizedJsonBackupPayload {
+  version: string
+  timestamp?: string
+  partial: true
+  caveat: string
+  exportPolicy: {
+    mode: 'allowlist'
+    approvedTables: string[]
+    excludedTables: string[]
+    siteSettingKeys: string[]
+    privilegeFieldsStripped: true
+    confidential: true
+    sanitizedForRestore: true
+  }
+  tables: Record<string, number>
+  data: Record<string, Array<Record<string, unknown>>>
+  legacyAliases: Record<string, string>
+}
+
+const JSON_BACKUP_CAVEAT =
+  'CONFIDENTIAL: this JSON fallback artifact is partial (data-only) and may contain sensitive PII and private content (emails, IP addresses, tickets, reports, unpublished content). Store and transfer it encrypted with restricted, audited access, like a pg_dump. Only allowlisted tables/fields are included; credential tables, privilege/role fields, and operational security state are excluded and must be re-issued or re-granted deliberately after restore. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, preserve the existing trusted Owner independently of this artifact, and run any legacy artifact through sanitizeJsonBackupPayload before importing.'
+
+/**
+ * Restore-compat guard for legacy (pre-Batch-7) and untrusted JSON
+ * artifacts. The output is built from scratch from the allowlist —
+ * the input is never spread — so unknown top-level keys, unknown or
+ * renamed tables (including snake_case credential tables), unknown
+ * fields, and nested payloads cannot survive, whatever they are
+ * called. Privilege fields are absent from the allowlist, so a
+ * tampered artifact cannot create/promote an owner or admin or alter
+ * the existing trusted Owner. Input is not mutated. There is no
+ * automated JSON restore endpoint — whoever imports an artifact by
+ * hand must run it through this first and import only its output.
+ */
+export function sanitizeJsonBackupPayload(payload: unknown): SanitizedJsonBackupPayload {
+  const input = isPlainRecord(payload) ? payload : {}
+  const rawData = isPlainRecord(input.data) ? input.data : {}
+  const data: Record<string, Array<Record<string, unknown>>> = {}
+  const tables: Record<string, number> = {}
+  for (const delegate of JSON_BACKUP_DELEGATES) {
+    const rows = rawData[delegate]
+    if (!Array.isArray(rows)) continue
+    const cleanRows: Array<Record<string, unknown>> = []
+    for (const row of rows) {
+      const clean = sanitizeJsonBackupRow(delegate, row)
+      if (clean) cleanRows.push(clean)
+    }
+    data[delegate] = cleanRows
+    tables[delegate] = cleanRows.length
+  }
+  const version =
+    typeof input.version === 'string' && /^\d+\.\d+$/.test(input.version)
+      ? input.version
+      : 'sanitized'
+  const timestamp =
+    typeof input.timestamp === 'string' && !Number.isNaN(Date.parse(input.timestamp))
+      ? input.timestamp
+      : undefined
+  return {
+    version,
+    ...(timestamp ? { timestamp } : {}),
+    partial: true,
+    caveat: JSON_BACKUP_CAVEAT,
+    exportPolicy: {
+      mode: 'allowlist',
+      approvedTables: [...JSON_BACKUP_DELEGATES],
+      excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
+      siteSettingKeys: [...JSON_BACKUP_SITE_SETTING_KEYS],
+      privilegeFieldsStripped: true,
+      confidential: true,
+      sanitizedForRestore: true,
+    },
+    tables,
+    data,
+    legacyAliases: { mods: 'mod', users: 'user', games: 'game', teams: 'team', series: 'series' },
+  }
+}
 
 async function createJsonBackup(filepath: string): Promise<void> {
   // Fail closed if the export list ever regains an excluded delegate.
@@ -553,8 +835,8 @@ async function createJsonBackup(filepath: string): Promise<void> {
     { findMany: (args?: unknown) => Promise<unknown[]> }
   >
 
-  // users: keep the pre-existing field allowlist (excludes deprecated
-  // password hash) to avoid leaking credentials into the JSON artifact.
+  // users: minimal identity fields only — never role/privilege or
+  // credential material (see allowlist policy above).
   const results = await Promise.all(
     JSON_BACKUP_DELEGATES.map((delegate) => {
       const table = client[delegate]
@@ -563,7 +845,7 @@ async function createJsonBackup(filepath: string): Promise<void> {
       }
       if (delegate === 'user') {
         return table.findMany({
-          select: { id: true, username: true, email: true, role: true, joinedAt: true },
+          select: { id: true, username: true, email: true, joinedAt: true },
         })
       }
       return table.findMany()
@@ -573,22 +855,27 @@ async function createJsonBackup(filepath: string): Promise<void> {
   const tables: Record<string, number> = {}
   const data: Record<string, unknown[]> = {}
   JSON_BACKUP_DELEGATES.forEach((delegate, i) => {
-    // Defense-in-depth: even an allowlisted delegate's rows are scrubbed,
-    // so a future sensitive column cannot leak by schema drift alone.
-    const rows = ((results[i] ?? []) as unknown[]).map((row) => sanitizeJsonBackupValue(row))
+    // Allowlist every row on the way out, exactly as on restore, so a
+    // future sensitive column cannot leak by schema drift alone.
+    const rows = ((results[i] ?? []) as unknown[])
+      .map((row) => sanitizeJsonBackupRow(delegate, row))
+      .filter((row): row is Record<string, unknown> => row !== null)
     tables[delegate] = rows.length
     data[delegate] = rows
   })
 
   const payload = {
-    version: '1.1',
+    version: '1.2',
     timestamp: new Date().toISOString(),
     partial: true,
-    caveat:
-      'JSON fallback is data-only (partial) and credential-free by policy: sessions, API keys, reset/verification tokens, OAuth links, and other credential tables/fields are excluded and must be re-issued after restore. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, and run legacy artifacts through sanitizeJsonBackupPayload before importing.',
+    caveat: JSON_BACKUP_CAVEAT,
     exportPolicy: {
+      mode: 'allowlist',
+      approvedTables: [...JSON_BACKUP_DELEGATES],
       excludedTables: [...JSON_BACKUP_EXCLUDED_DELEGATES],
-      sensitiveFieldsScrubbed: true,
+      siteSettingKeys: [...JSON_BACKUP_SITE_SETTING_KEYS],
+      privilegeFieldsStripped: true,
+      confidential: true,
     },
     tables,
     data,

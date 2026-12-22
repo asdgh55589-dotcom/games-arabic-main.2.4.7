@@ -232,12 +232,24 @@ as a control.
 ## Backup artifacts
 
 - pg_dump backups contain the full database, credentials included:
-  treat every artifact (local `BACKUP_DIR`, S3/R2 bucket) as a secret.
-  `/api/admin/backup` is owner-only and has no download/restore
-  endpoint; restore is a manual operator procedure.
-- The JSON fallback backup is credential-free by policy (Batch 7
-  Scope A): session/API-key/reset-token/OAuth and other credential
-  tables are excluded, sensitive fields scrubbed. Pre-Batch-7 JSON
-  artifacts DID contain credential material — delete or encrypt them
-  and sanitize (`sanitizeJsonBackupPayload`) before any manual import.
-  Details: `docs/BACKUP-STRATEGY.md` §7.
+  treat every artifact (local `BACKUP_DIR`, weekly dumps, S3/R2
+  bucket, Neon PITR) as a secret. `/api/admin/backup` is owner-only
+  and has no download/restore endpoint; restore is a manual operator
+  procedure.
+- The JSON fallback backup is **confidential, not safe to share**:
+  export/restore use one explicit allowlist (approved tables, scalar
+  fields, and SiteSetting keys in `src/lib/backup.ts`), so credential
+  tables, privilege/role fields, and operational security state are
+  excluded — but allowlisted rows still contain sensitive PII and
+  private content (emails, IP addresses, tickets, reports,
+  unpublished content) in plain gzip. Access-control, encrypt,
+  retain briefly, and audit access, exactly like a pg_dump.
+- Privilege is never restored from an artifact: imported users are
+  members by default (including via the email-match auth fallback),
+  and the existing trusted Owner is preserved/re-provisioned out of
+  band. Legacy or untrusted JSON is imported only as
+  `sanitizeJsonBackupPayload` output, never raw.
+- Pre-Batch-7 JSON artifacts DID contain credential material and
+  privileged roles. Their inventory/remediation is a metadata-only
+  proposal awaiting owner approval (no artifact accessed, deleted,
+  or rotated yet): `docs/BACKUP-STRATEGY.md` §8. Details: §7 there.
