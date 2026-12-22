@@ -52,7 +52,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     if (
       type === 'temp' &&
-      (!body.days || !Number.isFinite(Number(body.days)) || Number(body.days) <= 0 || Number(body.days) > 3650)
+      (!body.days ||
+        !Number.isFinite(Number(body.days)) ||
+        Number(body.days) <= 0 ||
+        Number(body.days) > 3650)
     ) {
       return fail('VALIDATION_ERROR', 'عدد الأيام مطلوب للحظر المؤقت', 422)
     }

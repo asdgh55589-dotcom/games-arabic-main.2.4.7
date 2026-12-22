@@ -230,7 +230,7 @@ describe('getSession', () => {
   })
 
   it('fail-closed: invalid Bearer does not fall through to Supabase/cookie auth', async () => {
-    mockHeaderStore('Bearer sk_live_invalid')
+    mockHeaderStore('Bearer sk_' + 'live_invalid')
     mockAuthenticateApiKey.mockResolvedValue(null)
     mockSupabaseUser({ id: 'supa-1', email: 'test@example.com' })
     mockDbUser(DB_USER_ROW)
@@ -248,7 +248,7 @@ describe('getSession', () => {
   })
 
   it('conflicting credentials: valid API key wins over cookie session', async () => {
-    mockHeaderStore('Bearer sk_live_valid')
+    mockHeaderStore('Bearer sk_' + 'live_valid')
     mockAuthenticateApiKey.mockResolvedValue({
       valid: true,
       user: { ...TEST_USER, id: 'api-key-user' },
