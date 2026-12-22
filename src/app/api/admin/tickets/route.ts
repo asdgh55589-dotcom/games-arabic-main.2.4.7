@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
+import { parsePagination } from '@/lib/api-utils'
 import { logAction } from '@/lib/audit'
 import { requireModerator } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -14,8 +15,10 @@ export async function GET(request: Request) {
     const category = searchParams.get('category')
     const assignee = searchParams.get('assignee')
     const search = searchParams.get('q')
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 20,
+      maxLimit: 100,
+    })
 
     const where: Prisma.TicketWhereInput = {}
     if (status) where.status = status

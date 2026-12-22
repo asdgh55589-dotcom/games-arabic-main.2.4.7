@@ -25,6 +25,16 @@ describe('parsePagination (batch 2 admin list routes)', () => {
       limit: 50,
     })
   })
+  it('empty and fractional values are bounded safely', () => {
+    expect(parsePagination('', '', { limit: 20, maxLimit: 50 })).toEqual({ page: 1, limit: 20 })
+    expect(parsePagination('2.9', '10.9', { limit: 20, maxLimit: 50 })).toEqual({
+      page: 2,
+      limit: 10,
+    })
+  })
+  it('huge page is clamped', () => {
+    expect(parsePagination('999999', '20', { limit: 20, maxLimit: 50 }).page).toBe(10_000)
+  })
   it('valid values pass through', () => {
     expect(parsePagination('3', '25', { limit: 50, maxLimit: 100 })).toEqual({
       page: 3,

@@ -1,6 +1,7 @@
 export const maxDuration = 60
 
 import type { NextRequest } from 'next/server'
+import { parsePagination } from '@/lib/api-utils'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
 import { forbidden, internalError, ok, validationFail } from '@/lib/api-response'
 import { requireCreatorStudio } from '@/lib/auth'
@@ -28,8 +29,10 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get('q')?.trim() || ''
   const sort = searchParams.get('sort') || 'createdAt'
   const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc'
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
-  const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20))
+  const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+    limit: 20,
+    maxLimit: 50,
+  })
 
   const where: Record<string, unknown> = { authorId: user.id }
 

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { fail, forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
+import { parsePagination } from '@/lib/api-utils'
 import { requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -24,8 +25,14 @@ export async function GET(req: NextRequest) {
     const url = req.nextUrl
     const status = url.searchParams.get('status')
     const type = url.searchParams.get('type')
-    const page = parseInt(url.searchParams.get('page') || '1', 10)
-    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
+    const { page, limit } = parsePagination(
+      url.searchParams.get('page'),
+      url.searchParams.get('limit'),
+      {
+        limit: 20,
+        maxLimit: 100,
+      },
+    )
 
     const where: Prisma.ScheduledJobWhereInput = {}
     if (status) where.status = status
