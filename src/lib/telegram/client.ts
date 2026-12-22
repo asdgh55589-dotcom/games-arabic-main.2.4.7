@@ -13,12 +13,33 @@ export interface TelegramClientOptions {
   transport?: { baseUrl?: string }
 }
 
-export interface TelegramResponse {
+export interface TelegramMessageResult {
+  message_id?: number
+  [key: string]: unknown
+}
+
+export interface TelegramResponse<T = TelegramMessageResult> {
   ok: boolean
-  result?: any
+  result?: T
   description?: string
   error_code?: number
-  [key: string]: any
+  [key: string]: unknown
+}
+
+export type TelegramParams = Record<string, unknown>
+
+export interface NormalizedTelegramResponse {
+  ok: boolean
+  messageId?: number
+  error?: string
+  description?: string
+  result?: unknown
+}
+
+function asRecord(value: unknown): TelegramParams {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as TelegramParams)
+    : {}
 }
 
 export interface SendMessageParams {
@@ -88,11 +109,9 @@ function redactToken(value: string, token: string | null): string {
 
 export class TelegramClient {
   private botToken: string | null
-  private transportBaseUrl: string
 
   constructor(botTokenOrOptions?: string | null | TelegramClientOptions) {
-    this.botToken = resolveToken(botTokenOrOptions as any)
-    this.transportBaseUrl = TELEGRAM_API.replace(/\/bot$/, '') // https://api.telegram.org
+    this.botToken = resolveToken(botTokenOrOptions)
   }
 
   get token(): string | null {
@@ -157,24 +176,30 @@ export class TelegramClient {
     return this.rawRequest(method, body)
   }
 
-  async getMe(): Promise<TelegramResponse> {
-    return this.rawRequest('getMe', {})
+  async getMe(): Promise<TelegramResponse<{ username: string; first_name: string }>> {
+    return this.rawRequest('getMe', {}) as Promise<
+      TelegramResponse<{ username: string; first_name: string }>
+    >
   }
 
-  async getChat(chatId: string): Promise<TelegramResponse> {
-    return this.rawRequest('getChat', { chat_id: chatId })
+  async getChat(chatId: string): Promise<TelegramResponse<{ title: string; id: number }>> {
+    return this.rawRequest('getChat', { chat_id: chatId }) as Promise<
+      TelegramResponse<{ title: string; id: number }>
+    >
   }
 
-  async sendMessage(...args: any[]): Promise<TelegramResponse> {
+  async sendMessage(
+    ...args: unknown[]
+  ): Promise<TelegramResponse & { result: TelegramMessageResult }> {
     let params: SendMessageParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
       params = args[0] as SendMessageParams
     } else {
-      params = { chatId: args[0], text: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0] as string, text: args[1] as string, ...asRecord(args[2]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
-    if (!chatId) return { ok: false, description: 'chatId is required' }
+    if (!chatId) return { ok: false, description: 'chatId is required', result: {} }
 
     const body: Record<string, unknown> = {
       chat_id: chatId,
@@ -192,26 +217,38 @@ export class TelegramClient {
     // Split long messages (keep parity with telegram-bot)
     if (typeof params.text === 'string' && params.text.length > 4096) {
       const chunks = splitMessage(params.text, 4096)
-      let last: TelegramResponse = { ok: true }
+      let last: TelegramResponse & { result: TelegramMessageResult } = { ok: true, result: {} }
       for (const chunk of chunks) {
-        last = await this.rawRequest('sendMessage', { ...body, text: chunk })
+        last = (await this.rawRequest('sendMessage', {
+          ...body,
+          text: chunk,
+        })) as TelegramResponse & {
+          result: TelegramMessageResult
+        }
         if (!last.ok) return last
       }
       return last
     }
 
-    return this.rawRequest('sendMessage', body)
+    return this.rawRequest('sendMessage', body) as Promise<
+      TelegramResponse & { result: TelegramMessageResult }
+    >
   }
 
-  async sendPhoto(...args: any[]): Promise<TelegramResponse> {
+  async sendPhoto(...args: unknown[]): Promise<TelegramResponse> {
     let params: SendPhotoParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
       params = args[0] as SendPhotoParams
     } else {
       if (args[2] && typeof args[2] === 'object') {
-        params = { chatId: args[0], photo: args[1], ...(args[2] ?? {}) }
+        params = { chatId: args[0] as string, photo: args[1] as string, ...asRecord(args[2]) }
       } else {
-        params = { chatId: args[0], photo: args[1], caption: args[2], ...(args[3] ?? {}) }
+        params = {
+          chatId: args[0] as string,
+          photo: args[1] as string,
+          caption: args[2] as string,
+          ...asRecord(args[3]),
+        }
       }
     }
 
@@ -231,13 +268,13 @@ export class TelegramClient {
     return this.rawRequest('sendPhoto', body)
   }
 
-  private normalizeResponse(raw: TelegramResponse): any {
+  private normalizeResponse(raw: TelegramResponse): NormalizedTelegramResponse {
     const result = raw.result
     let messageId: number | undefined
     if (Array.isArray(result)) {
-      messageId = result[0]?.message_id
+      messageId = asRecord(result[0]).message_id as number | undefined
     } else if (result && typeof result === 'object') {
-      messageId = (result as any).message_id
+      messageId = asRecord(result).message_id as number | undefined
     }
     return {
       ok: raw.ok,
@@ -248,7 +285,7 @@ export class TelegramClient {
     }
   }
 
-  private mergeOptions(body: Record<string, unknown>, options: any): void {
+  private mergeOptions(body: Record<string, unknown>, options: unknown): void {
     if (!options || typeof options !== 'object') return
     const mapping: Record<string, string> = {
       parseMode: 'parse_mode',
@@ -272,14 +309,14 @@ export class TelegramClient {
     }
   }
 
-  async sendMediaGroup(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendMediaGroup(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else if (Array.isArray(args[1])) {
-      params = { chatId: args[0], items: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], items: args[1], ...asRecord(args[2]) }
     } else {
-      params = { chatId: args[0], items: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], items: args[1], ...asRecord(args[2]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -289,24 +326,26 @@ export class TelegramClient {
     if (items.length < 2 || items.length > 10) {
       return { ok: false, error: 'Media group must contain 2-10 items' }
     }
-    const types = new Set(items.map((i: any) => i?.type))
+    const types = new Set(items.map((i) => asRecord(i).type))
     if (types.size !== 1) {
       return { ok: false, error: 'All media items must be the same type' }
     }
-    const type = items[0]?.type
+    const type = asRecord(items[0]).type
     if (type !== 'photo' && type !== 'video') {
       return { ok: false, error: 'Unsupported media type' }
     }
-    for (const item of items) {
-      if (item?.size != null || item?.fileSize != null || item?.file_size != null) {
+    for (const rawItem of items) {
+      const item = asRecord(rawItem)
+      if (item.size != null || item.fileSize != null || item.file_size != null) {
         const size = item.size ?? item.fileSize ?? item.file_size
-        if (!validateFileSize(type, size)) {
+        if (!validateFileSize(type as string, size as number)) {
           return { ok: false, error: 'File too large' }
         }
       }
     }
 
-    const media = items.map((i: any) => {
+    const media = items.map((rawItem) => {
+      const i = asRecord(rawItem)
       const entry: Record<string, unknown> = { type: i.type, media: i.media }
       if (i.caption !== undefined) entry.caption = String(i.caption).slice(0, 1024)
       return entry
@@ -321,14 +360,14 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendDocument(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendDocument(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else if (args[2] && typeof args[2] === 'object') {
-      params = { chatId: args[0], document: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], document: args[1], ...asRecord(args[2]) }
     } else {
-      params = { chatId: args[0], document: args[1], caption: args[2], ...(args[3] ?? {}) }
+      params = { chatId: args[0], document: args[1], caption: args[2], ...asRecord(args[3]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -341,16 +380,16 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendVideo(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendVideo(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else {
       const chatId = args[0]
       const video = args[1]
-      let caption: any
-      let thumbnail: any
-      let options: any
+      let caption: unknown
+      let thumbnail: unknown
+      let options: unknown
       if (typeof args[2] === 'string' || args[2] == null) {
         caption = args[2]
         if (typeof args[3] === 'string' || args[3] == null) {
@@ -362,11 +401,11 @@ export class TelegramClient {
       } else if (args[2] && typeof args[2] === 'object') {
         options = args[2]
       }
-      params = { chatId, video, caption, thumbnail, ...(options ?? {}) }
-      if (params.caption === undefined && options?.caption !== undefined)
-        params.caption = options.caption
-      if (params.thumbnail === undefined && options?.thumbnail !== undefined)
-        params.thumbnail = options.thumbnail
+      params = { chatId, video, caption, thumbnail, ...asRecord(options) }
+      if (params.caption === undefined && asRecord(options).caption !== undefined)
+        params.caption = asRecord(options).caption
+      if (params.thumbnail === undefined && asRecord(options).thumbnail !== undefined)
+        params.thumbnail = asRecord(options).thumbnail
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -374,7 +413,7 @@ export class TelegramClient {
 
     // file size validation if provided
     const size = params.size ?? params.fileSize ?? params.file_size
-    if (size != null && !validateFileSize('video', size)) {
+    if (size != null && !validateFileSize('video', size as number)) {
       return { ok: false, error: 'File too large' }
     }
 
@@ -386,14 +425,14 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendAudio(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendAudio(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else if (args[2] && typeof args[2] === 'object') {
-      params = { chatId: args[0], audio: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], audio: args[1], ...asRecord(args[2]) }
     } else {
-      params = { chatId: args[0], audio: args[1], caption: args[2], ...(args[3] ?? {}) }
+      params = { chatId: args[0], audio: args[1], caption: args[2], ...asRecord(args[3]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -406,14 +445,14 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendSticker(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendSticker(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else if (args[2] && typeof args[2] === 'object') {
-      params = { chatId: args[0], sticker: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], sticker: args[1], ...asRecord(args[2]) }
     } else {
-      params = { chatId: args[0], sticker: args[1], ...(args[2] ?? {}) }
+      params = { chatId: args[0], sticker: args[1], ...asRecord(args[2]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -425,23 +464,23 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendPoll(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendPoll(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else {
       const chatId = args[0]
       const question = args[1]
-      let optionsArray: any
-      let optionsObj: any
+      let optionsArray: unknown
+      let optionsObj: unknown
       if (Array.isArray(args[2])) {
         optionsArray = args[2]
         optionsObj = args[3]
       } else if (args[2] && typeof args[2] === 'object') {
-        optionsArray = args[2].options ?? args[2].pollOptions
+        optionsArray = asRecord(args[2]).options ?? asRecord(args[2]).pollOptions
         optionsObj = args[2]
       }
-      params = { chatId, question, options: optionsArray, ...(optionsObj ?? {}) }
+      params = { chatId, question, options: optionsArray, ...asRecord(optionsObj) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -459,15 +498,15 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendLocation(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendLocation(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else {
-      params = { chatId: args[0], latitude: args[1], longitude: args[2], ...(args[3] ?? {}) }
+      params = { chatId: args[0], latitude: args[1], longitude: args[2], ...asRecord(args[3]) }
       // support sendLocation(chatId, latitude, longitude, options) signature in task: (chatId, latitude, longitude, options)
       if (args.length === 4 && typeof args[3] === 'object')
-        params = { chatId: args[0], latitude: args[1], longitude: args[2], ...(args[3] ?? {}) }
+        params = { chatId: args[0], latitude: args[1], longitude: args[2], ...asRecord(args[3]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -483,12 +522,12 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async sendContact(...args: any[]): Promise<any> {
-    let params: any = {}
+  async sendContact(...args: unknown[]): Promise<NormalizedTelegramResponse> {
+    let params: TelegramParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-      params = args[0]
+      params = asRecord(args[0])
     } else {
-      params = { chatId: args[0], phoneNumber: args[1], firstName: args[2], ...(args[3] ?? {}) }
+      params = { chatId: args[0], phoneNumber: args[1], firstName: args[2], ...asRecord(args[3]) }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -504,12 +543,17 @@ export class TelegramClient {
     return this.normalizeResponse(raw)
   }
 
-  async editMessage(...args: any[]): Promise<TelegramResponse> {
+  async editMessage(...args: unknown[]): Promise<TelegramResponse> {
     let params: EditMessageParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
       params = args[0] as EditMessageParams
     } else {
-      params = { chatId: args[0], messageId: args[1], text: args[2], ...(args[3] ?? {}) }
+      params = {
+        chatId: args[0] as string,
+        messageId: args[1] as number,
+        text: args[2] as string,
+        ...asRecord(args[3]),
+      }
     }
 
     const chatId = params.chatId ?? params.chat_id
@@ -529,15 +573,15 @@ export class TelegramClient {
     return this.rawRequest('editMessageText', body)
   }
 
-  async deleteMessage(...args: any[]): Promise<TelegramResponse> {
+  async deleteMessage(...args: unknown[]): Promise<TelegramResponse> {
     let params: DeleteMessageParams = {}
     if (args.length === 1 && args[0] && typeof args[0] === 'object') {
       params = args[0] as DeleteMessageParams
     } else {
       if (args[1] && typeof args[1] === 'object') {
-        params = { chatId: args[0], ...(args[1] ?? {}) }
+        params = { chatId: args[0] as string, ...asRecord(args[1]) }
       } else {
-        params = { chatId: args[0], messageId: args[1] }
+        params = { chatId: args[0] as string, messageId: args[1] as number }
       }
     }
 
@@ -555,27 +599,27 @@ export class TelegramClient {
     return this.rawRequest('deleteMessage', body)
   }
 
-  static validateFileSize(...args: any[]): boolean {
+  static validateFileSize(...args: unknown[]): boolean {
     return validateFileSize(...args)
   }
 
-  validateFileSize(...args: any[]): boolean {
+  validateFileSize(...args: unknown[]): boolean {
     return validateFileSize(...args)
   }
 
-  static checkFileSize(...args: any[]): { ok: boolean; error?: string } {
+  static checkFileSize(...args: unknown[]): { ok: boolean; error?: string } {
     return checkFileSize(...args)
   }
 
-  checkFileSize(...args: any[]): { ok: boolean; error?: string } {
+  checkFileSize(...args: unknown[]): { ok: boolean; error?: string } {
     return checkFileSize(...args)
   }
 
-  static isFileSizeValid(...args: any[]): boolean {
+  static isFileSizeValid(...args: unknown[]): boolean {
     return validateFileSize(...args)
   }
 
-  isFileSizeValid(...args: any[]): boolean {
+  isFileSizeValid(...args: unknown[]): boolean {
     return validateFileSize(...args)
   }
 }
@@ -597,11 +641,11 @@ function splitMessage(text: string, maxLength: number): string[] {
   return chunks
 }
 
-export function validateFileSize(...args: any[]): boolean {
-  let type: any
-  let size: any
+export function validateFileSize(...args: unknown[]): boolean {
+  let type: unknown
+  let size: unknown
   if (args.length === 1 && args[0] && typeof args[0] === 'object') {
-    const obj = args[0]
+    const obj = asRecord(args[0])
     type = obj.type ?? obj.mediaType ?? obj.kind
     size = obj.size ?? obj.fileSize ?? obj.file_size ?? obj.bytes
   } else if (typeof args[0] === 'number') {
@@ -620,7 +664,7 @@ export function validateFileSize(...args: any[]): boolean {
   return n <= max
 }
 
-export function checkFileSize(...args: any[]): { ok: boolean; error?: string } {
+export function checkFileSize(...args: unknown[]): { ok: boolean; error?: string } {
   return validateFileSize(...args) ? { ok: true } : { ok: false, error: 'File too large' }
 }
 
