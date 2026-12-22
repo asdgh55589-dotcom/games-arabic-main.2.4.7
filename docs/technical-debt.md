@@ -155,3 +155,6 @@ Baseline: main `81041fb0` (PRs #102/#103/#104 merged).
   CSS-first Tailwind, pino-pretty). None removed, no broad upgrades.
 - No UI/CSS/visual changes, no schema/migration changes, no production
   env or database changes in this batch.
+
+## Batch 5 (2026-12-22)
+Fresh API audit: 377 route files, 520 handlers (GET 225, POST 172, PUT 32, PATCH 32, DELETE 59), 235 mutating files, 63 files referencing zod (61 mutating), 174 mutating files without a zod reference (many use manual validation; per-route review continues). High-risk fixes: maintenance PUT bounded boolean/title/message + parallel upserts; admin role PUT bounded string role (malformed JSON no longer 500s); files bulk-delete zod ids, dedupe, single findMany replacing up to 50 findUnique calls (N+1). Oversized modules: docs/mod-form-docs 1647 lines, social/publish-multi 893, template-lifecycle 855 — split only with behavior tests, not in this batch. Security: CSRF telemetry review 2026-12-25 and tv_missing 7-day zero condition unchanged, no enforcement activated.

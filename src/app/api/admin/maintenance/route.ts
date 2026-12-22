@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
-import { internalError, ok } from '@/lib/api-response'
+import { z } from 'zod'
+import { fail, internalError, ok } from '@/lib/api-response'
 import { requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
@@ -49,31 +50,36 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     await requireOwner()
-    const body = await req.json()
-    const { enabled, title, message } = body as {
-      enabled?: boolean
-      title?: string
-      message?: string
-    }
+    const parsed = z
+      .object({
+        enabled: z.boolean().optional(),
+        title: z.string().max(200).optional(),
+        message: z.string().max(2000).optional(),
+      })
+      .safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'بيانات غير صالحة', 422)
+    const { enabled, title, message } = parsed.data
 
     // Upsert كل إعداد
     const updates = [
       { key: MAINTENANCE_ENABLED_KEY, value: enabled ? 'true' : 'false' },
-      ...(title !== undefined ? [{ key: MAINTENANCE_TITLE_KEY, value: String(title) }] : []),
-      ...(message !== undefined ? [{ key: MAINTENANCE_MESSAGE_KEY, value: String(message) }] : []),
+      ...(title !== undefined ? [{ key: MAINTENANCE_TITLE_KEY, value: title }] : []),
+      ...(message !== undefined ? [{ key: MAINTENANCE_MESSAGE_KEY, value: message }] : []),
     ]
 
-    for (const update of updates) {
-      await db.siteSetting.upsert({
-        where: { key: `${MAINTENANCE_GROUP}_${update.key}` },
-        create: {
-          key: `${MAINTENANCE_GROUP}_${update.key}`,
-          value: update.value,
-          group: MAINTENANCE_GROUP,
-        },
-        update: { value: update.value },
-      })
-    }
+    await Promise.all(
+      updates.map((update) =>
+        db.siteSetting.upsert({
+          where: { key: `${MAINTENANCE_GROUP}_${update.key}` },
+          create: {
+            key: `${MAINTENANCE_GROUP}_${update.key}`,
+            value: update.value,
+            group: MAINTENANCE_GROUP,
+          },
+          update: { value: update.value },
+        }),
+      ),
+    )
 
     // إعادة القراءة بعد التحديث
     const settings = await getMaintenanceSettings()

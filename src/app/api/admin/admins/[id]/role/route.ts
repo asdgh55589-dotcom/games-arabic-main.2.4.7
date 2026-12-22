@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
 import { authErrorStatus, invalidateUserSessions, requireOwner } from '@/lib/auth'
@@ -16,8 +17,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const currentUser = await requireOwner()
     const { id } = await params
-    const body = await req.json()
-    const newRole = body.newRole || body.role
+    const parsed = z
+      .object({ newRole: z.string().max(50).optional(), role: z.string().max(50).optional() })
+      .safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return fail('VALIDATION_ERROR', 'الدور غير صالح', 422)
+    const newRole = parsed.data.newRole || parsed.data.role
 
     if (!newRole) {
       return fail('VALIDATION_ERROR', 'الدور الجديد مطلوب', 400)
