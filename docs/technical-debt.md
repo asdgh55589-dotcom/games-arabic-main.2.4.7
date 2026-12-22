@@ -285,12 +285,17 @@ pinned by test. Residual: `GET /api/admin/settings` all rows to
 moderator+ (pre-existing, outside PR).
 
 Final verification follow-up (2026-12-22): `send-verification-email` now
-returns the identical generic `200 {sent:true}` whether Supabase resend
-succeeds, errors (e.g. unregistered address), or throws; only malformed
-email (422) and rate limit (429, 5 per 10 min per IP, fail-open if the
-limiter errors) differ, neither of which depends on registration state.
-Residual: response timing still includes the upstream resend call, so a
-timing side channel is not excluded; the per-IP rate limit bounds probing.
+returns the identical generic `200 {accepted:true}` (accepted, not sent —
+delivery is not claimed) whether Supabase resend succeeds, errors (e.g.
+unregistered address), or throws; only malformed email (422) and rate
+limit (429) differ, neither of which depends on registration state. Caps:
+5 per 10 min per IP plus 3 per hour per recipient (hashed identifier, so
+rotating IPs cannot flood one inbox; attempts count for any address).
+Upstream failures are logged (`verification_email_resend_failed`) and
+reported to Sentry via reportError (deduped, no email attached). A 400ms
+minimum response floor blunts timing differences. Residual: upstream
+latency above the floor can still vary, so a timing side channel is
+reduced, not excluded; limiter fail-open on Redis/memory errors remains.
 All 7 previously-unvalidated routes now have bounded zod schemas
 (422 before any write/scan), covered by
 `batch6-seven-routes-validation.test.ts`.

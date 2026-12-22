@@ -17,6 +17,9 @@ interface RateLimitOptions {
   limit: number
   window: number
   keyPrefix?: string
+  // Optional non-IP identity (e.g. recipient email). Hashed before use, so
+  // the raw value never lands in Redis/memory keys. Defaults to client IP.
+  identifier?: string
 }
 // Exported so callers that forward a result to rateLimitHeaders() can name the
 // type instead of re-declaring a narrower copy (a copy missing `success` does
@@ -29,8 +32,8 @@ export interface RateLimitResult {
 }
 
 export async function rateLimit(req: Request, options: RateLimitOptions): Promise<RateLimitResult> {
-  const ip = getClientIP(req)
-  const key = `${options.keyPrefix || 'default'}:${await hashRedisIdentifier(ip)}`
+  const identity = options.identifier ?? getClientIP(req)
+  const key = `${options.keyPrefix || 'default'}:${await hashRedisIdentifier(identity)}`
   const now = Date.now()
   const windowMs = options.window * 1000
 
