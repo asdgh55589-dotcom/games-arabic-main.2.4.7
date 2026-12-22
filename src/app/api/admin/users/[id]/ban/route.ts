@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { getUseCases } from '@/application/use-cases/factory'
 import { fail, forbidden, internalError, notFound, ok, validationFail } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const currentUser = await requireAdmin()
     const { id } = await params
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
 
     const target = await db.user.findUnique({
       where: { id },
@@ -38,7 +39,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return fail('VALIDATION_ERROR', 'نوع الحظر غير صالح', 422)
     }
     const type: 'temp' | 'perm' = typeRaw
-    if (type === 'temp' && (!body.days || Number(body.days) <= 0)) {
+    const parsed = z
+      .looseObject({
+        days: z.union([z.number(), z.string()]).optional(),
+        reason: z.string().max(1000).optional(),
+        banIp: z.boolean().optional(),
+        ipAddress: z.string().max(45).optional(),
+      })
+      .safeParse(body)
+    if (!parsed.success) {
+      return fail('VALIDATION_ERROR', 'بيانات الحظر غير صالحة', 422)
+    }
+    if (
+      type === 'temp' &&
+      (!body.days ||
+        !Number.isFinite(Number(body.days)) ||
+        Number(body.days) <= 0 ||
+        Number(body.days) > 3650)
+    ) {
       return fail('VALIDATION_ERROR', 'عدد الأيام مطلوب للحظر المؤقت', 422)
     }
     let bannedUntil: Date | null = null

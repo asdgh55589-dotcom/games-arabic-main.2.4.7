@@ -64,8 +64,7 @@ from this module - never hand-roll role literals.
 - `src/lib/csrf.ts` `validateCsrf` - origin checks (`ALLOWED_ORIGINS`,
   `NEXT_PUBLIC_SITE_URL`/`APP_URL`); enforced in the proxy ONLY for unsafe
   methods on `/api/creator/*`. Other cookie-authenticated mutations rely on
-  `SameSite=Lax` alone, and any Bearer header passes the CSRF check without
-  verification. A role cookie with no `tv` claim is accepted everywhere
+  `SameSite=Lax` alone, and any Bearer header passes the Edge CSRF check on presence, but `getSession` fails closed on a present-but-invalid Authorization header (Batch 4). A role cookie with no `tv` claim is accepted everywhere
   (stale `tv` is rejected); see `docs/SECURITY.md` known gaps and rollout.
 
 ## API keys (machine-to-machine)

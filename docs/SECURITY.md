@@ -52,15 +52,31 @@ previous phase accepted until its own enforcement phase:
   runs from its production deploy.
 - Phase 2 - CSRF enforcement for `/api/admin/*` unsafe methods, plus
   `getSession` fail-closed when an Authorization header is present but
-  invalid. Owner manually tests a few admin actions. Status: not started.
+  invalid. Status: Bearer fail-closed done in Batch 4
+  (security/technical-remediation-batch-4); admin Origin enforcement NOT
+  started - it remains gated on the 2026-12-25 log-window review
+  (`csrf_would_block` zero for `/api/admin/*` for 7 days apart from
+  reviewed exempt traffic). Staged plan: (a) review Dec 25 telemetry,
+  classifying `origin_missing` / `origin_mismatch` / `referer_only` /
+  `bearer_unverified` per route; (b) known legitimate non-browser clients
+  to exempt or verify server-side before enforcing: API-key clients
+  (verified in `getSession`), cron shared-secret routes including
+  `/api/admin/scheduled-publish/check` (admin path, cron credential),
+  telegram webhook/bridge (own secret/HMAC), internal proxy self-POSTs
+  (telemetry/utm); (c) enforce Origin in proxy for `/api/admin/*` unsafe
+  methods with that exemption list; (d) owner manually tests a few admin
+  actions; (e) monitor `csrf_would_block`/403 rate for 7 days.
 - Phase 3 - CSRF enforcement for the remaining cookie routes with an
   explicit exemption list (telegram webhook/bridge, cron, internal proxy
   self-POSTs); in-route check for the storage relay; convert the
   badges/recalculate GET mutation to POST. Status: not started.
 - Phase 4 - tv enforcement: reject tv-missing cookies after the log-only
-  window shows `tv_missing` at zero for 7 days. Affected users see a
-  one-time forced re-login (live Supabase sessions heal silently).
-  Status: not started.
+  window shows `tv_missing` at zero for 7 days. Status: not started;
+  Batch 4 did not enforce (seven-day zero condition not yet verified -
+  Dec 25 check). Legacy impact when enforced: holders of pre-Phase-1
+  tv-less role cookies (7-day lifetime, so a shrinking population) get a
+  one-time forced re-login; live Supabase sessions heal silently via
+  heal-role; no API-client impact.
 - Phase 5 - cleanup: drop the Referer fallback if logs show zero use,
   migrate cron GET jobs to POST, final docs wording. Status: not started.
 

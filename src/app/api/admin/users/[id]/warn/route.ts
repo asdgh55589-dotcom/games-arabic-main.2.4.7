@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import { fail, forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
 import { authErrorStatus, requireAdmin } from '@/lib/auth'
@@ -29,8 +30,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return fail('FORBIDDEN', 'لا يمكن تحذير نفسك', 403)
     }
 
-    const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
-    if (!reason || reason.length < 5) {
+    const parsed = z.looseObject({ reason: z.string().trim().min(5).max(1000) }).safeParse(body)
+    const reason = parsed.success ? parsed.data.reason : ''
+    if (!reason) {
       return fail('VALIDATION_ERROR', 'سبب التحذير مطلوب (5 أحرف على الأقل)', 400)
     }
 
