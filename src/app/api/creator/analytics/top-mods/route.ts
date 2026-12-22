@@ -1,3 +1,4 @@
+import { parsePagination } from '@/lib/api-utils'
 import type { NextRequest } from 'next/server'
 import { forbidden, internalError, ok, validationFail } from '@/lib/api-response'
 import { requireCreatorStudio } from '@/lib/auth'
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url)
     const days = Number.parseInt(searchParams.get('range') || '30', 10)
-    const limit = Math.min(25, Math.max(1, Number.parseInt(searchParams.get('limit') || '10', 10)))
+    const { limit } = parsePagination(null, searchParams.get('limit'), { limit: 10, maxLimit: 25 })
     if (!RANGES.has(days)) {
       return validationFail('النطاق يجب أن يكون 7 أو 30 أو 90 يوماً')
     }

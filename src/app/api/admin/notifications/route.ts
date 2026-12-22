@@ -1,3 +1,4 @@
+import { parsePagination } from '@/lib/api-utils'
 import { type NextRequest, NextResponse } from 'next/server'
 import { forbidden, internalError, unauthorized } from '@/lib/api-response'
 import { requireModerator } from '@/lib/auth'
@@ -9,8 +10,10 @@ export async function GET(req: NextRequest) {
     await requireModerator()
 
     const { searchParams } = new URL(req.url)
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20))
+    const { page, limit } = parsePagination(searchParams.get('page'), searchParams.get('limit'), {
+      limit: 20,
+      maxLimit: 100,
+    })
     const channel = searchParams.get('channel') || undefined
     const status = searchParams.get('status') || undefined
     const type = searchParams.get('type') || undefined
