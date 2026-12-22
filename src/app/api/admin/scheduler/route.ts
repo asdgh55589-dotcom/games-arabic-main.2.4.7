@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { fail, forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
 import { requireAdmin } from '@/lib/auth'
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     const page = parseInt(url.searchParams.get('page') || '1', 10)
     const limit = parseInt(url.searchParams.get('limit') || '20', 10)
 
-    const where: any = {}
+    const where: Prisma.ScheduledJobWhereInput = {}
     if (status) where.status = status
     if (type) where.type = type
 

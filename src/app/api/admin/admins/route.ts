@@ -9,7 +9,7 @@ import {
   validationFail,
 } from '@/lib/api-response'
 import { logAction, logUserAction } from '@/lib/audit'
-import { hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
+import { authErrorStatus, hashPassword, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { canAssignRole } from '@/lib/permissions'
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
 
     return ok({ user, message: 'تم إنشاء العضو بنجاح' })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) {
       return unauthorized('سجّل الدخول أولاً')
     }
@@ -164,7 +164,7 @@ export async function GET(req: NextRequest) {
     })
     return ok(users)
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) {
       return unauthorized('سجّل الدخول أولاً')
     }

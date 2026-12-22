@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server'
-import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { ADMIN_PAGES_FLAT } from '@/lib/admin-pages'
+import { fail, forbidden, internalError, notFound, ok, unauthorized } from '@/lib/api-response'
 import { logUserAction } from '@/lib/audit'
-import { invalidateUserSessions, requireOwner } from '@/lib/auth'
+import { authErrorStatus, invalidateUserSessions, requireOwner } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 
@@ -28,11 +28,14 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const { id } = await params
     const target = await db.user.findUnique({ where: { id }, select: { id: true, role: true } })
     if (!target) return notFound('المستخدم غير موجود')
-    const rows = await db.staffPageAccess.findMany({ where: { userId: id }, select: { page: true } })
+    const rows = await db.staffPageAccess.findMany({
+      where: { userId: id },
+      select: { page: true },
+    })
     const pages = rows.map((r) => r.page).filter((k) => VALID_KEYS.has(k))
     return ok({ pages: pages.length > 0 ? pages : null, role: target.role })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للإداريين فقط')
     logger.error('[admin user pages GET] failed:', err)
@@ -62,7 +65,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const body = await req.json().catch(() => null)
     const pages = sanitizePages(body?.pages)
     if (!pages || pages.length === 0) {
-      return fail('VALIDATION_ERROR', 'اختر صفحة واحدة على الأقل (أو احذف التخصيص للعودة للافتراضي)', 400)
+      return fail(
+        'VALIDATION_ERROR',
+        'اختر صفحة واحدة على الأقل (أو احذف التخصيص للعودة للافتراضي)',
+        400,
+      )
     }
 
     await db.$transaction([
@@ -83,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return ok({ success: true, pages, message: 'تم الحفظ — سيحتاج المستخدم لتسجيل الدخول مجدداً' })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للإداريين فقط')
     logger.error('[admin user pages PUT] failed:', err)
@@ -115,7 +122,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
 
     return ok({ success: true, pages: null })
   } catch (err) {
-    const status = (err as any)?.status
+    const status = authErrorStatus(err)
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للإداريين فقط')
     logger.error('[admin user pages DELETE] failed:', err)

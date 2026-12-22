@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import { logAction } from '@/lib/audit'
 import { requireModerator } from '@/lib/auth'
@@ -47,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
 
     // Update ticket timestamp and optionally status
-    const updateData: any = { updatedAt: new Date() }
+    const updateData: Prisma.TicketUpdateInput = { updatedAt: new Date() }
     if (newStatus) {
       updateData.status = newStatus
       if (newStatus === 'resolved') updateData.resolvedAt = new Date()

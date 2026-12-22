@@ -3,13 +3,13 @@ import type { NextRequest } from 'next/server'
 import { after } from 'next/server'
 import { fail, internalError, ok, rateLimited, validationFail } from '@/lib/api-response'
 import { db } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import {
   detectVideoProvider,
   fetchOEmbedData,
   fetchVimeoOEmbedData,
   type VideoProvider,
 } from '@/lib/oembed'
-import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rate-limit'
 
 // ===== P3: metadata cache (24h fresh, 7d TTL, stale-while-revalidate) =====
@@ -64,9 +64,17 @@ export function classifyYtDlpError(raw: unknown): ClassifiedVideoError {
     return { code: 'VIDEO_PRIVATE', message: 'هذا الفيديو خاص ولا يمكن الوصول إليه', status: 422 }
   }
   if (t.includes('sign in to confirm your age') || /age[-_ ]?restricted/.test(t)) {
-    return { code: 'VIDEO_AGE_RESTRICTED', message: 'هذا الفيديو مقيّد بالعمر ولا يمكن جلب بياناته', status: 422 }
+    return {
+      code: 'VIDEO_AGE_RESTRICTED',
+      message: 'هذا الفيديو مقيّد بالعمر ولا يمكن جلب بياناته',
+      status: 422,
+    }
   }
-  if (t.includes('video unavailable') || t.includes('has been removed') || t.includes('has been deleted')) {
+  if (
+    t.includes('video unavailable') ||
+    t.includes('has been removed') ||
+    t.includes('has been deleted')
+  ) {
     return { code: 'VIDEO_UNAVAILABLE', message: 'الفيديو غير متاح أو تم حذفه', status: 422 }
   }
   if (t.includes('http error 404') || t.includes('not found')) {
@@ -79,9 +87,17 @@ export function classifyYtDlpError(raw: unknown): ClassifiedVideoError {
     return { code: 'VIDEO_TIMEOUT', message: 'انتهت مهلة الاتصال، حاول مرة أخرى', status: 504 }
   }
   if ((raw as NodeJS.ErrnoException)?.code === 'ENOENT' || t.includes('enoent')) {
-    return { code: 'BINARY_NOT_FOUND', message: 'yt-dlp غير مثبّت على الخادم — تواصل مع الإدارة', status: 500 }
+    return {
+      code: 'BINARY_NOT_FOUND',
+      message: 'yt-dlp غير مثبّت على الخادم — تواصل مع الإدارة',
+      status: 500,
+    }
   }
-  return { code: 'VIDEO_FETCH_FAILED', message: 'تعذّر جلب بيانات الفيديو — تحقق من الرابط وحاول مجددًا', status: 500 }
+  return {
+    code: 'VIDEO_FETCH_FAILED',
+    message: 'تعذّر جلب بيانات الفيديو — تحقق من الرابط وحاول مجددًا',
+    status: 500,
+  }
 }
 
 export function extractYouTubeId(url: string): string | null {
@@ -159,14 +175,43 @@ function resolvePublishedAt(timestamp: unknown, uploadDate: unknown): string | n
   return null
 }
 
+interface YtDlpThumbnail {
+  url?: unknown
+  preference?: unknown
+  width?: unknown
+}
+
+interface YtDlpMetadata {
+  title?: unknown
+  fulltitle?: unknown
+  channel?: unknown
+  uploader?: unknown
+  thumbnail?: unknown
+  thumbnails?: unknown
+  duration_string?: unknown
+  duration?: unknown
+  view_count?: unknown
+  like_count?: unknown
+  comment_count?: unknown
+  description?: unknown
+  timestamp?: unknown
+  upload_date?: unknown
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
 /** اختيار أعلى دقة متاحة من الصور المصغّرة. */
-function pickBestThumbnail(data: any, videoId: string): string {
+function pickBestThumbnail(data: YtDlpMetadata, videoId: string): string {
   if (typeof data.thumbnail === 'string' && data.thumbnail) return data.thumbnail
   if (Array.isArray(data.thumbnails) && data.thumbnails.length > 0) {
     // yt-dlp يرتّبها تصاعدياً بالجودة عادةً — نختار الأخيرة ذات الرابط الصالح
-    const withUrl = data.thumbnails.filter((t: any) => typeof t?.url === 'string')
+    const withUrl = (data.thumbnails as YtDlpThumbnail[]).filter(
+      (t): t is YtDlpThumbnail & { url: string } => typeof t?.url === 'string',
+    )
     const best = withUrl
-      .sort((a: any, b: any) => (a.preference ?? a.width ?? 0) - (b.preference ?? b.width ?? 0))
+      .sort((a, b) => Number(a.preference ?? a.width ?? 0) - Number(b.preference ?? b.width ?? 0))
       .pop()
     if (best?.url) return best.url
   }
@@ -177,7 +222,7 @@ function pickBestThumbnail(data: any, videoId: string): string {
  * تشغيل yt-dlp لجلب بيانات الفيديو كـ JSON دون تنزيل الفيديو نفسه.
  * timeout للحماية من التعليق.
  */
-function runYtDlp(youtubeUrl: string, timeoutMs = 25_000): Promise<any> {
+function runYtDlp(youtubeUrl: string, timeoutMs = 25_000): Promise<YtDlpMetadata> {
   return new Promise((resolve, reject) => {
     const args = [
       '--skip-download',
@@ -227,7 +272,7 @@ function runYtDlp(youtubeUrl: string, timeoutMs = 25_000): Promise<any> {
         return
       }
       try {
-        resolve(JSON.parse(stdout))
+        resolve(JSON.parse(stdout) as YtDlpMetadata)
       } catch {
         reject(new Error('تعذّر تحليل مخرجات yt-dlp'))
       }
@@ -236,14 +281,14 @@ function runYtDlp(youtubeUrl: string, timeoutMs = 25_000): Promise<any> {
 }
 
 /** بناء البيانات النهائية من مخرجات yt-dlp. */
-function buildMetadata(data: any, videoId: string, youtubeUrl: string): VideoMetadata {
+function buildMetadata(data: YtDlpMetadata, videoId: string, youtubeUrl: string): VideoMetadata {
   const description: string = typeof data.description === 'string' ? data.description : ''
 
   return {
-    title: data.title || data.fulltitle || '',
-    channel: data.channel || data.uploader || '',
+    title: asString(data.title) || asString(data.fulltitle),
+    channel: asString(data.channel) || asString(data.uploader),
     thumbnail: pickBestThumbnail(data, videoId),
-    duration: data.duration_string || formatDuration(Number(data.duration) || 0),
+    duration: asString(data.duration_string) || formatDuration(Number(data.duration) || 0),
     views: Number(data.view_count) || 0,
     likes: Number(data.like_count) || 0,
     commentsCount: Number(data.comment_count) || 0,
