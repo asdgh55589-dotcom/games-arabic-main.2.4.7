@@ -36,7 +36,8 @@ export function parsePagination(
   defaults: { page?: number; limit?: number; maxLimit?: number } = {},
 ): { page: number; limit: number } {
   const page = parseIntParam(pageStr, defaults.page ?? 1)
-  const limit = parseIntParam(limitStr, defaults.limit ?? 24)
+  const parsedLimit = parseIntParam(limitStr, defaults.limit ?? 24)
+  const limit = parsedLimit === 0 ? (defaults.limit ?? 24) : parsedLimit
   const maxLimit = defaults.maxLimit ?? 100
   return {
     page: clamp(page, 1, 10_000),

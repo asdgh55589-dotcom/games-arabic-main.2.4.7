@@ -8,6 +8,7 @@ describe('parsePagination (batch 2 admin list routes)', () => {
     })
   })
   it('clamps limit to max and page/limit to at least 1', () => {
+    expect(parsePagination('0', '0', { limit: 50, maxLimit: 100 }).limit).toBe(50)
     expect(parsePagination('0', '500', { limit: 50, maxLimit: 100 })).toEqual({
       page: 1,
       limit: 100,

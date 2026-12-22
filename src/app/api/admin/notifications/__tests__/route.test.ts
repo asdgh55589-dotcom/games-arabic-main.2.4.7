@@ -176,7 +176,7 @@ describe('GET /api/admin/notifications — pagination input validation', () => {
     expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 10 }))
   })
 
-  it('does not clamp an absurdly large page — it forwards a huge but non-negative skip', async () => {
+  it('clamps an absurdly large page to the shared pagination cap', async () => {
     // ملاحظة سلوكية لا خطأ: لا يوجد حدّ أعلى للصفحة، فـ skip يمرّ كما هو إلى
     // Prisma. Postgres يقبل OFFSET كبيراً ويعيد صفوفاً فارغة، فلا انهيار —
     // لكنه يمرّر قيمة بلا سقف إلى الاستعلام. مُوثّق للعلم، لا لتغيير السلوك هنا.
@@ -184,7 +184,7 @@ describe('GET /api/admin/notifications — pagination input validation', () => {
       await get('http://localhost/api/admin/notifications?page=99999999999&limit=20')
     ).json()
 
-    expect(body.data.pagination.page).toBe(99_999_999_999)
+    expect(body.data.pagination.page).toBe(10_000)
     const skip = mockFindMany.mock.calls[0][0].skip
     expect(skip).toBeGreaterThanOrEqual(0)
   })
