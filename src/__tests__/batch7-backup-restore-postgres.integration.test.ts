@@ -23,6 +23,11 @@ import { PrismaClient } from '@prisma/client'
 import { type JsonBackupRestoreClient, restoreJsonBackup } from '@/lib/backup'
 
 const testUrl = process.env.BACKUP_RESTORE_PG_TEST_URL
+// CI sets BACKUP_RESTORE_PG_REQUIRED=1: a missing URL there must fail
+// loudly, never silently skip the whole PostgreSQL suite green.
+if (!testUrl && process.env.BACKUP_RESTORE_PG_REQUIRED === '1') {
+  throw new Error('BACKUP_RESTORE_PG_TEST_URL is required but not set; refusing to skip')
+}
 const describePg = testUrl ? describe : describe.skip
 
 describePg('JSON backup restore — throwaway PostgreSQL', () => {
@@ -317,5 +322,174 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
     expect(a.inserted.mod + b.inserted.mod).toBe(1)
     const winnerSlug = games[0].slug
     expect(mods[0].id).toBe(winnerSlug === 'race-a' ? 'm-race-a' : 'm-race-b')
+  })
+
+  it('realistic guest comments restore; duplicate identity cannot resurrect', async () => {
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u20', username: 'erin', email: 'erin@example.com' },
+            { id: 'u-dup20', username: 'impostor', email: 'owner@example.com' },
+            { id: 'u-dup20', username: 'frank', email: 'frank@example.com' },
+          ],
+          game: [game({ id: 'g20', slug: 'game-twenty' })],
+          mod: [
+            mod({ id: 'm20', slug: 'mod-twenty', authorId: 'u20', gameId: 'g20' }),
+            mod({ id: 'm-dup20', slug: 'mod-dup20', authorId: 'u-dup20', gameId: 'g20' }),
+          ],
+          // Exactly as a real export carries them: guestName present
+          // (non-nullable in PostgreSQL), guestAvatar, parent chain.
+          modComment: [
+            {
+              id: 'c20',
+              modId: 'm20',
+              userId: null,
+              guestName: 'Real Guest',
+              guestAvatar: 'https://example.com/a.png',
+              parentId: null,
+              text: 'guest comment',
+              likes: 42,
+              isPinned: true,
+            },
+            {
+              id: 'c21',
+              modId: 'm20',
+              userId: 'u20',
+              guestName: 'owner',
+              guestAvatar: null,
+              parentId: 'c20',
+              text: 'reply',
+            },
+          ],
+        },
+      },
+      client(),
+    )
+    const comments = await prisma.modComment.findMany({
+      where: { id: { in: ['c20', 'c21'] } },
+      orderBy: { id: 'asc' },
+    })
+    expect(comments).toHaveLength(2)
+    expect(comments[0].guestName).toBe('زائر')
+    expect(comments[0].guestAvatar).toBeNull()
+    expect(comments[0].likes).toBe(0)
+    expect(comments[0].isPinned).toBe(false)
+    expect(comments[1].parentId).toBe('c20')
+    expect(await prisma.user.findUnique({ where: { id: 'u-dup20' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-dup20' } })).toBeNull()
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'u-dup20', reason: 'duplicate-in-artifact' }),
+    )
+  })
+
+  it('concurrent self-reference parents: children attach only to the winning restore', async () => {
+    const artifact = (suffix: string) => ({
+      data: {
+        user: [
+          {
+            id: `u-race2-${suffix}`,
+            username: `racer2-${suffix}`,
+            email: `racer2-${suffix}@example.com`,
+          },
+        ],
+        game: [game({ id: `g-race2-${suffix}`, slug: `race2-${suffix}` })],
+        mod: [
+          mod({
+            id: `m-race2-root-${suffix}`,
+            slug: `race2-root-${suffix}`,
+            authorId: `u-race2-${suffix}`,
+            gameId: `g-race2-${suffix}`,
+          }),
+          mod({
+            id: 'm-race2-parent',
+            slug: `race2-parent-${suffix}`,
+            authorId: `u-race2-${suffix}`,
+            gameId: `g-race2-${suffix}`,
+          }),
+          mod({
+            id: `m-race2-child-${suffix}`,
+            slug: `race2-child-${suffix}`,
+            authorId: `u-race2-${suffix}`,
+            gameId: `g-race2-${suffix}`,
+            previousVersionId: 'm-race2-parent',
+          }),
+        ],
+        modFile: [
+          {
+            id: 'f-race2-parent',
+            modId: `m-race2-root-${suffix}`,
+            title: 'F',
+            version: '1',
+            fileSize: '1',
+            fileFormat: 'zip',
+          },
+          {
+            id: `f-race2-child-${suffix}`,
+            modId: `m-race2-root-${suffix}`,
+            parentId: 'f-race2-parent',
+            title: 'F2',
+            version: '1',
+            fileSize: '1',
+            fileFormat: 'zip',
+          },
+        ],
+        modComment: [
+          {
+            id: 'c-race2-parent',
+            modId: `m-race2-root-${suffix}`,
+            userId: `u-race2-${suffix}`,
+            guestName: 'Guest',
+            text: 'parent',
+          },
+          {
+            id: `c-race2-child-${suffix}`,
+            modId: `m-race2-root-${suffix}`,
+            userId: `u-race2-${suffix}`,
+            guestName: 'Guest',
+            parentId: 'c-race2-parent',
+            text: 'child',
+          },
+        ],
+      },
+    })
+    const [a, b] = await Promise.all([
+      restoreJsonBackup(artifact('a'), client()),
+      restoreJsonBackup(artifact('b'), client()),
+    ])
+    const parentMods = await prisma.mod.findMany({ where: { id: 'm-race2-parent' } })
+    expect(parentMods).toHaveLength(1)
+    const winner = parentMods[0].slug.endsWith('-a') ? 'a' : 'b'
+    const childMods = await prisma.mod.findMany({
+      where: { id: { in: ['m-race2-child-a', 'm-race2-child-b'] } },
+    })
+    expect(childMods.map((m) => m.id)).toEqual([`m-race2-child-${winner}`])
+    expect(childMods[0].previousVersionId).toBe('m-race2-parent')
+    const parentFiles = await prisma.modFile.findMany({ where: { id: 'f-race2-parent' } })
+    expect(parentFiles).toHaveLength(1)
+    expect(parentFiles[0].modId).toBe(`m-race2-root-${winner}`)
+    const childFiles = await prisma.modFile.findMany({
+      where: { id: { in: ['f-race2-child-a', 'f-race2-child-b'] } },
+    })
+    expect(childFiles.map((f) => f.id)).toEqual([`f-race2-child-${winner}`])
+    const parentComments = await prisma.modComment.findMany({
+      where: { id: 'c-race2-parent' },
+    })
+    expect(parentComments).toHaveLength(1)
+    expect(parentComments[0].modId).toBe(`m-race2-root-${winner}`)
+    const childComments = await prisma.modComment.findMany({
+      where: { id: { in: ['c-race2-child-a', 'c-race2-child-b'] } },
+    })
+    expect(childComments.map((c) => c.id)).toEqual([`c-race2-child-${winner}`])
+    // The losing restore reports its children blocked, not adopted.
+    const loser = winner === 'a' ? b : a
+    const loserSuffix = winner === 'a' ? 'b' : 'a'
+    expect(loser.skipped).toContainEqual(
+      expect.objectContaining({
+        table: 'mod',
+        key: `m-race2-child-${loserSuffix}`,
+        reason: 'dependency-blocked',
+      }),
+    )
   })
 })

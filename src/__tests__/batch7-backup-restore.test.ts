@@ -982,7 +982,7 @@ describe('JSON backup restore — post-review hardening', () => {
     expect(f1?.parentId).toBeNull()
     expect(store.modFile.find((f) => f.id === 'f2')?.parentId).toBeNull()
     expect(store.modComment.find((c) => c.id === 'c1')?.parentId).toBeNull()
-    expect(store.modComment.find((c) => c.id === 'c1')?.guestName).toBeNull()
+    expect(store.modComment.find((c) => c.id === 'c1')?.guestName).toBe('زائر')
     expect(store.modComment.find((c) => c.id === 'c2')?.parentId).toBeNull()
     expect(store.modComment.some((c) => c.id === 'c3')).toBe(false)
     expect(store.endorsement ?? []).toEqual([])
@@ -1118,5 +1118,201 @@ describe('JSON backup restore — post-review hardening', () => {
     expect(sizes.length).toBeGreaterThan(1)
     // mod has ~86 allowlisted fields: chunk x fields < 65,535.
     for (const size of sizes) expect(size).toBeLessThanOrEqual(348)
+  })
+})
+
+describe('JSON backup restore — fourth remediation', () => {
+  const gameRow = (overrides: Row = {}): Row => ({
+    id: 'g1',
+    slug: 'game-one',
+    name: 'Game One',
+    tagline: 't',
+    description: 'd',
+    bannerUrl: 'https://example.com/b.png',
+    thumbnailUrl: 'https://example.com/t.png',
+    category: 'rpg',
+    platform: 'pc',
+    releaseYear: 2024,
+    ...overrides,
+  })
+
+  it('duplicate-ID resurrection: blocked or invalid first row cannot be replaced by a clean second row', async () => {
+    const { client, store } = makeClient({ user: [{ ...OWNER }] })
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            // Blocked: collides with the Owner email.
+            { id: 'u-dup', username: 'impostor', email: 'owner@example.com' },
+            // Clean payload, same id: must not resurrect the identity.
+            { id: 'u-dup', username: 'alice', email: 'alice@example.com' },
+            // Invalid first row, clean second row, same id.
+            { id: 'u-inv', username: 'bad name', email: 'not-an-email' },
+            { id: 'u-inv', username: 'bob', email: 'bob@example.com' },
+            { id: 'u1', username: 'carol', email: 'carol@example.com' },
+            // Same email as an earlier blocked row, different id.
+            { id: 'u-mail', username: 'dave', email: 'owner@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [
+            validMod({ id: 'm-blocked', slug: 'dup-slug', authorId: 'u-dup' }),
+            // Same slug as the blocked mod, clean author: duplicate.
+            validMod({ id: 'm-clean', slug: 'dup-slug', authorId: 'u1' }),
+            validMod({ id: 'm-ok', slug: 'ok-slug', authorId: 'u1' }),
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.user.map((u) => u.id).sort()).toEqual(['owner1', 'u1'])
+    expect(store.mod.map((m) => m.id)).toEqual(['m-ok'])
+    const dup = report.skipped.filter((x) => x.reason === 'duplicate-in-artifact')
+    expect(dup.map((x) => `${x.table}:${x.key}`).sort()).toEqual([
+      'mod:m-clean',
+      'user:u-dup',
+      'user:u-inv',
+    ])
+    expect(report.blockedIdentities).toContain('u-dup')
+    expect(report.blockedIdentities).toContain('u-inv')
+  })
+
+  it('duplicate-ID order reversed: clean first row wins, later conflicting row is the duplicate', async () => {
+    const { client, store } = makeClient({ user: [{ ...OWNER }] })
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-dup', username: 'alice', email: 'alice@example.com' },
+            { id: 'u-dup', username: 'owner', email: 'owner@example.com' },
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.user.find((u) => u.id === 'u-dup')?.email).toBe('alice@example.com')
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'u-dup', reason: 'duplicate-in-artifact' }),
+    )
+  })
+
+  it('self-reference concurrency: concurrent same-ID parent is not adopted by its child', async () => {
+    const { client, store } = makeClient()
+    const modDelegate = client.mod as unknown as Record<string, unknown>
+    const originalCreate = modDelegate.createManyAndReturn as (a: {
+      data: Row[]
+      skipDuplicates: boolean
+    }) => Promise<Row[]>
+    modDelegate.createManyAndReturn = async ({ data, skipDuplicates }) => {
+      const mine = data.filter((r) => r.id !== 'm-parent')
+      if (data.some((r) => r.id === 'm-parent')) {
+        // Concurrent transaction wins the parent id with other content.
+        ;(store.mod ??= []).push({ id: 'm-parent', slug: 'concurrent', authorId: 'someone' })
+      }
+      return originalCreate({ data: mine, skipDuplicates })
+    }
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          mod: [
+            validMod({ id: 'm-parent', slug: 'parent' }),
+            validMod({ id: 'm-child', slug: 'child', previousVersionId: 'm-parent' }),
+            validMod({ id: 'm-root', slug: 'root' }),
+          ],
+          modComment: [
+            { id: 'c-parent', modId: 'm-root', userId: 'u1', text: 'parent', guestName: 'Alice' },
+            {
+              id: 'c-child',
+              modId: 'm-root',
+              userId: 'u1',
+              parentId: 'c-parent',
+              text: 'child',
+              guestName: 'Bob',
+            },
+          ],
+        },
+      },
+      client,
+    )
+    // Child of the concurrent parent blocks; unrelated root restores;
+    // legitimate guest comments restore with the schema-default name.
+    expect(store.mod.map((m) => m.id).sort()).toEqual(['m-parent', 'm-root'])
+    expect(store.mod.find((m) => m.id === 'm-parent')?.slug).toBe('concurrent')
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm-child', reason: 'dependency-blocked' }),
+    )
+    expect(store.modComment.map((c) => c.id).sort()).toEqual(['c-child', 'c-parent'])
+    expect(store.modComment.every((c) => c.guestName === 'زائر')).toBe(true)
+    expect(store.modComment.find((c) => c.id === 'c-child')?.parentId).toBe('c-parent')
+  })
+
+  it('legitimate rows are not rejected: notification types, queued log, list URLs, contact values', async () => {
+    const { client, store } = makeClient()
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          mod: [validMod({ galleryUrls: 'https://e/a.png, https://e/b.png' })],
+          team: [{ id: 't1', slug: 'team', name: 'Team', hiddenTabs: 'stats,mods' }],
+          teamContactLink: [
+            {
+              id: 'tc1',
+              teamId: 't1',
+              type: 'mail',
+              label: 'Mail',
+              url: 'mailto:team@example.com',
+            },
+            { id: 'tc2', teamId: 't1', type: 'whatsapp', label: 'WA', url: '+20 100 123 4567' },
+            {
+              id: 'tc3',
+              teamId: 't1',
+              type: 'facebook',
+              label: 'F',
+              url: 'https://facebook.com/x',
+            },
+            { id: 'tc4', teamId: 't1', type: 'email', label: 'E', url: 'team@example.com' },
+          ],
+          creatorRequest: [
+            {
+              id: 'cr1',
+              userId: 'u1',
+              track: 'translator',
+              portfolioUrls: 'https://e/a\nhttps://e/b',
+              portfolioLinks: 'https://e/a, https://e/b',
+            },
+          ],
+          notification: [
+            { id: 'n1', userId: 'u1', type: 'system_announcement', title: 't', message: 'm' },
+            { id: 'n2', userId: 'u1', type: 'follow', title: 't', message: 'm' },
+          ],
+          notificationLog: [
+            { id: 'nl1', notificationId: 'n1', channel: 'email', status: 'queued' },
+          ],
+        },
+      },
+      client,
+    )
+    expect(report.skipped.filter((x) => x.reason === 'invalid-row')).toEqual([])
+    expect(store.mod).toHaveLength(1)
+    expect(store.team[0].hiddenTabs).toBe('')
+    expect(store.teamContactLink.map((c) => c.id).sort()).toEqual(['tc1', 'tc2', 'tc3', 'tc4'])
+    expect(store.creatorRequest).toHaveLength(1)
+    expect(store.notification).toHaveLength(2)
+    expect(store.notificationLog[0].status).toBe('pending')
+  })
+
+  it('byte cap: sparse arrays, escaped strings, and invalid Dates cannot undercount', () => {
+    const sparse: unknown[] = new Array(20_000_000)
+    expect(() => sanitizeJsonBackupPayload({ data: { user: sparse } })).toThrow(/exceeds/)
+    expect(() =>
+      sanitizeJsonBackupPayload({
+        data: { user: [{ id: 'u1', username: '"'.repeat(40_000_000) }] },
+      }),
+    ).toThrow(/exceeds/)
+    expect(() => sanitizeJsonBackupPayload({ data: {}, when: new Date('bogus') })).toThrow(
+      /invalid Date/,
+    )
   })
 })

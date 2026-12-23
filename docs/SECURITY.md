@@ -276,7 +276,9 @@ not restore;
   restore-session ownership (`createManyAndReturn` returned rows,
   never ID existence) means restored records attach only to records
   inserted by the same restore — concurrent same-ID inserts are not
-  adopted, pre-existing/cross-mod parents never attach — and
+  adopted (self-referencing tables insert level by level against
+  verified parents), pre-existing/cross-mod parents never attach,
+  duplicate ids/uniques can never resurrect a blocked identity — and
   oversized payloads are rejected by byte cap before parsing
   (object input deep-cloned under the measured cap).
   Imported non-colliding users are members by default; privileged

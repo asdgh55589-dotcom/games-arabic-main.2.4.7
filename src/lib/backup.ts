@@ -1207,8 +1207,32 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
     toStatus: ['DRAFT', 'IN_REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED', 'REJECTED'],
   },
   modFileLink: { provider: ['direct', 'freeimage', 'ia'] },
-  modContactLink: { type: ['mail', 'website', 'telegram', 'twitter', 'youtube'] },
-  teamContactLink: { type: ['mail', 'website', 'telegram', 'twitter', 'youtube'] },
+  modContactLink: {
+    type: [
+      'mail',
+      'website',
+      'telegram',
+      'twitter',
+      'youtube',
+      'facebook',
+      'instagram',
+      'whatsapp',
+      'email',
+    ],
+  },
+  teamContactLink: {
+    type: [
+      'mail',
+      'website',
+      'telegram',
+      'twitter',
+      'youtube',
+      'facebook',
+      'instagram',
+      'whatsapp',
+      'email',
+    ],
+  },
   tierHistory: { reason: ['auto', 'manual', 'admin'] },
   news: {
     category: ['general', 'update', 'announcement', 'event'],
@@ -1219,7 +1243,7 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
   },
   notificationLog: {
     channel: ['in_app', 'email', 'telegram'],
-    status: ['pending', 'processing', 'sent', 'skipped', 'failed', 'dead_letter'],
+    status: ['queued', 'pending', 'processing', 'sent', 'skipped', 'failed', 'dead_letter'],
   },
   ticket: {
     status: ['open', 'in_progress', 'waiting', 'resolved', 'closed'],
@@ -1254,6 +1278,18 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
       'new_version',
       'backup_completed',
       'system_alert',
+      // Types written directly to db.notification outside the domain
+      // enum (src/lib/schemas.ts NotificationTypeSchema + callers).
+      'top_level_comment',
+      'follow',
+      'mod_updated',
+      'mod_deleted',
+      'tier_revoked',
+      'system_announcement',
+      'social_publish_failed',
+      'social_publish_succeeded',
+      'publish_degraded',
+      'publish_digest',
     ],
   },
 }
@@ -1394,7 +1430,15 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     totalEndorsements: 0,
     totalEndorsementsBaseline: 0,
   },
-  team: { isOfficial: false, isFeatured: false, order: 0, modCount: 0, views: 0, archivedAt: null },
+  team: {
+    isOfficial: false,
+    isFeatured: false,
+    order: 0,
+    modCount: 0,
+    views: 0,
+    hiddenTabs: '',
+    archivedAt: null,
+  },
   teamCustomTab: { visible: false, order: 0 },
   tierHistory: { reason: 'auto', fromTier: 0, toTier: 0 },
   news: {
@@ -1409,6 +1453,10 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     expiresAt: null,
   },
   modComment: {
+    // guestName is non-nullable with schema default "زائر": reset to
+    // that default (never null, which rolled back real restores, and
+    // never the artifact value, which is an impersonation surface).
+    guestName: 'زائر',
     likes: 0,
     dislikes: 0,
     isPinned: false,
@@ -1443,7 +1491,7 @@ export const JSON_BACKUP_RESTORE_STRIPPED_FIELDS: Partial<
     'actorId actorUsername actorAvatarUrl targetType targetId targetSlug targetTitle targetUrl readAt',
   ),
   teamMembership: fields('ghostName ghostEmail ghostAvatarUrl ghostBio'),
-  modComment: fields('guestName guestAvatar'),
+  modComment: fields('guestAvatar'),
   notificationLog: fields('errorMessage sentAt deliveredAt openedAt clickedAt'),
   report: fields('assignedToId resolution resolvedAt actionTaken actionAt'),
   reportStatusHistory: fields('action resolution actorId'),
@@ -1736,14 +1784,44 @@ export function validateJsonBackupRow(
             errors.push(`${field}: URL list is not valid JSON`)
             continue
           }
-        } else if (field.endsWith('s') && cleanValue.includes(',')) {
-          candidates.push(...cleanValue.split(','))
+        } else if (field.endsWith('s') && (cleanValue.includes(',') || cleanValue.includes('\n'))) {
+          // Legitimate list formats in the app: galleryUrls is
+          // comma-joined (often ", "-separated in older rows) and
+          // portfolioUrls is newline-joined. Separators may carry
+          // surrounding whitespace; each URL itself may not.
+          candidates.push(
+            ...cleanValue
+              .split(/[,\n]+/)
+              .map((candidate) => candidate.trim())
+              .filter(Boolean),
+          )
         } else {
           candidates.push(cleanValue)
+        }
+        // Contact links legitimately carry non-http values by type:
+        // mail/email -> mailto: or a bare address, whatsapp -> a phone
+        // number (see creator team contacts route). Only those exact
+        // type/value pairings are allowed; every other scheme is not.
+        const contactType =
+          (delegate === 'modContactLink' || delegate === 'teamContactLink') &&
+          field === 'url' &&
+          typeof row.type === 'string'
+            ? row.type
+            : null
+        const isAllowedContactValue = (candidate: string): boolean => {
+          if (contactType === 'mail' || contactType === 'email') {
+            return (
+              /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(candidate) ||
+              /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)
+            )
+          }
+          if (contactType === 'whatsapp') return /^\+?[\d\s\-()]{7,}$/.test(candidate)
+          return false
         }
         const unsafe = candidates.some(
           (candidate) =>
             candidate.length > 0 &&
+            !isAllowedContactValue(candidate) &&
             (candidate !== candidate.trim() ||
               ZERO_WIDTH_OR_CONTROL.test(candidate) ||
               candidate.includes('\\') ||
@@ -1886,6 +1964,11 @@ function parseJsonBackupInput(payload: unknown): unknown {
         return value
       }
       if (typeof value === 'number') {
+        // JSON.stringify maps NaN/Infinity to null; measure that form.
+        if (!Number.isFinite(value)) {
+          measured += 4
+          return null
+        }
         measured += 24
         return value
       }
@@ -1895,11 +1978,14 @@ function parseJsonBackupInput(payload: unknown): unknown {
         return text
       }
       if (typeof value === 'string') {
-        measured += Buffer.byteLength(value, 'utf-8') + 2
+        // Measure the JSON-escaped form: a string of quotes/backslashes
+        // or control characters serialises larger than its raw bytes.
+        measured += Buffer.byteLength(JSON.stringify(value), 'utf-8')
         if (measured > limit) reject(`payload exceeds ${limit} bytes`)
         return value
       }
       if (value instanceof Date) {
+        if (Number.isNaN(value.getTime())) return reject('payload contains an invalid Date')
         measured += 32
         return value.toISOString()
       }
@@ -1907,7 +1993,15 @@ function parseJsonBackupInput(payload: unknown): unknown {
         if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
         seen.add(value)
         measured += 2
-        const out = value.map((item) => clone(item, depth + 1))
+        // Densify: sparse holes serialise as null and must be measured
+        // (Array.map would skip them and undercount a huge sparse array).
+        const out: unknown[] = new Array(value.length)
+        for (let i = 0; i < value.length; i += 1) {
+          measured += 1
+          if (measured > limit) reject(`payload exceeds ${limit} bytes`)
+          out[i] = i in value ? clone(value[i], depth + 1) : null
+          if (!(i in value)) measured += 4
+        }
         seen.delete(value)
         return out
       }
@@ -1917,7 +2011,7 @@ function parseJsonBackupInput(payload: unknown): unknown {
         const out: Record<string, unknown> = {}
         for (const [key, item] of Object.entries(value)) {
           if (key === 'toJSON') continue
-          measured += Buffer.byteLength(key, 'utf-8') + 4
+          measured += Buffer.byteLength(JSON.stringify(key), 'utf-8') + 2
           if (measured > limit) reject(`payload exceeds ${limit} bytes`)
           out[key] = clone(item, depth + 1)
         }
@@ -2438,8 +2532,14 @@ export async function restoreJsonBackup(
         const table = tx[delegate] as JsonBackupRestoreDelegate
         const foreignKeys = JSON_BACKUP_FOREIGN_KEYS[delegate] ?? {}
         const selfField = Object.entries(foreignKeys).find(([, parent]) => parent === delegate)?.[0]
-        const seenQueuedIds = new Set<string>()
-        const seenQueuedUniqueKeys = new Set<string>()
+        // Duplicate tracking covers EVERY row encountered, not only
+        // queued candidates: a blocked/invalid first row must never be
+        // resurrected by a clean second row carrying the same id (or
+        // the same unique identity — slug/email/username/pair), in any
+        // order. Invalid rows dropped by the sanitizer seed the seen
+        // set via `blocked` (their ids were recorded there above).
+        const seenArtifactIds = new Set<string>(blocked.get(delegate) ?? [])
+        const seenArtifactUniqueKeys = new Set<string>()
         const candidates: Array<Record<string, unknown>> = []
 
         const skipRow = (
@@ -2453,10 +2553,17 @@ export async function restoreJsonBackup(
 
         for (const row of rows) {
           const id = row.id as string
-          if (seenQueuedIds.has(id)) {
-            skipped.push({ table: delegate, key: id, reason: 'duplicate-in-artifact' })
+          if (seenArtifactIds.has(id)) {
+            skipped.push({
+              table: delegate,
+              key: id,
+              reason: 'duplicate-in-artifact',
+              detail: 'id already encountered in artifact; duplicate identities never restore',
+            })
+            blocked.get(delegate)?.add(id)
             continue
           }
+          seenArtifactIds.add(id)
           if (existingIds.get(delegate)?.has(id)) {
             skipRow(id, 'id-collision', 'id already exists in target database')
             continue
@@ -2470,10 +2577,14 @@ export async function restoreJsonBackup(
               uniqueConflict = `${constraint.join('+')} already exists in target database`
               break
             }
-            if (seenQueuedUniqueKeys.has(key)) {
+            if (seenArtifactUniqueKeys.has(key)) {
               uniqueConflict = `${constraint.join('+')} duplicated within artifact`
               break
             }
+          }
+          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+            const key = uniqueTupleKey(delegate, constraint, row)
+            if (key) seenArtifactUniqueKeys.add(key)
           }
           if (uniqueConflict) {
             if (delegate === 'user' && uniqueConflict.startsWith('email')) {
@@ -2626,18 +2737,15 @@ export async function restoreJsonBackup(
             if (type === 'g' && typeof value === 'string') insertRow[field] = BigInt(value)
           }
           candidates.push(insertRow)
-          seenQueuedIds.add(id)
-          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
-            const key = uniqueTupleKey(delegate, constraint, row)
-            if (key) seenQueuedUniqueKeys.add(key)
-          }
         }
 
         // Self-references (mod.previousVersionId, modFile.parentId,
         // modComment.parentId): a parent in this batch must itself be a
-        // surviving candidate and be inserted first; a blocked artifact
-        // parent blocks the child; a verified pre-existing parent is
-        // kept; an unknown parent is nulled (all self fields optional).
+        // surviving candidate; insertion below is level-by-level so a
+        // child is only attempted after its parent is verified
+        // inserted by this restore. A blocked artifact parent blocks
+        // the child; a pre-existing/unknown parent is nulled (all
+        // self fields optional).
         let ordered = candidates
         if (selfField) {
           let survivors = [...candidates]
@@ -2686,47 +2794,47 @@ export async function restoreJsonBackup(
                 : parent.modId === row.modId
             if (!sameAggregate) row[selfField] = null
           }
-          const placed = new Set<string>()
-          const survivorIdSet = new Set(survivors.map((row) => row.id as string))
-          ordered = []
-          const remaining = [...survivors]
-          let progressed = true
-          while (remaining.length > 0 && progressed) {
-            progressed = false
-            for (let i = remaining.length - 1; i >= 0; i -= 1) {
-              const parentId = remaining[i][selfField]
-              if (
-                typeof parentId !== 'string' ||
-                !survivorIdSet.has(parentId) ||
-                placed.has(parentId)
-              ) {
-                ordered.push(remaining[i])
-                placed.add(remaining[i].id as string)
-                remaining.splice(i, 1)
-                progressed = true
-              }
-            }
-          }
-          for (const row of remaining) {
-            skipRow(
-              row.id as string,
-              'dependency-blocked',
-              `${selfField} forms a cycle within the artifact`,
-            )
-          }
+          ordered = survivors
         }
 
+        // Level-by-level insertion. A row is ready only when its
+        // self-reference parent (if any) is already positively
+        // verified as inserted by THIS restore (createManyAndReturn
+        // returned it in an earlier level). Parent and child therefore
+        // never share a statement: a concurrent same-ID parent insert
+        // or a database-skipped parent (unique conflict) cannot be
+        // adopted by the child and cannot FK-fail the transaction —
+        // the child blocks as dependency-blocked instead. Cycles
+        // never become ready and block the same way.
         let verifiedCount = 0
-        if (ordered.length > 0) {
-          // Column-aware chunking: PostgreSQL allows 65,535 bind
-          // parameters per statement; a wide table (mod, ~86 fields)
-          // at 1,000 rows would exceed it. Chunk so rows x fields
-          // stays under 30,000 parameters.
-          const fieldCount = Math.max(1, JSON_BACKUP_FIELD_ALLOWLIST[delegate].length)
-          const chunkSize = Math.max(1, Math.min(1000, Math.floor(30_000 / fieldCount)))
+        // Column-aware chunking: PostgreSQL allows 65,535 bind
+        // parameters per statement; chunk so rows x fields stays
+        // under 30,000 parameters (mod, ~86 fields -> 348 rows).
+        const fieldCount = Math.max(1, JSON_BACKUP_FIELD_ALLOWLIST[delegate].length)
+        const chunkSize = Math.max(1, Math.min(1000, Math.floor(30_000 / fieldCount)))
+        let remaining = [...ordered]
+        while (remaining.length > 0) {
+          const ready = remaining.filter((row) => {
+            if (!selfField) return true
+            const parentId = row[selfField]
+            return (
+              typeof parentId !== 'string' || (insertedIds.get(delegate)?.has(parentId) ?? false)
+            )
+          })
+          if (ready.length === 0) {
+            for (const row of remaining) {
+              const parentId = selfField ? row[selfField] : null
+              skipRow(
+                row.id as string,
+                'dependency-blocked',
+                `${selfField} references ${delegate} '${String(parentId)}' that was not inserted by this restore (blocked, database-skipped, concurrent, or cyclic parent)`,
+              )
+            }
+            break
+          }
           const returnedIds = new Set<string>()
-          for (let i = 0; i < ordered.length; i += chunkSize) {
-            const chunk = ordered.slice(i, i + chunkSize)
+          for (let i = 0; i < ready.length; i += chunkSize) {
+            const chunk = ready.slice(i, i + chunkSize)
             const returned = await table.createManyAndReturn({
               data: chunk,
               skipDuplicates: true,
@@ -2736,10 +2844,9 @@ export async function restoreJsonBackup(
               if (typeof row.id === 'string') returnedIds.add(row.id)
             }
           }
-          const verified = returnedIds
-          for (const row of ordered) {
+          for (const row of ready) {
             const id = row.id as string
-            if (verified.has(id) && !existingIds.get(delegate)?.has(id)) {
+            if (returnedIds.has(id) && !existingIds.get(delegate)?.has(id)) {
               insertedIds.get(delegate)?.add(id)
               ownership.get(delegate)?.set(id, row)
               verifiedCount += 1
@@ -2747,6 +2854,8 @@ export async function restoreJsonBackup(
               skipRow(id, 'database-duplicate', 'row was skipped by the database on insert')
             }
           }
+          const readySet = new Set(ready)
+          remaining = remaining.filter((row) => !readySet.has(row))
         }
         inserted[delegate] = verifiedCount
       }

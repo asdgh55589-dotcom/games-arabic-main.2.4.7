@@ -220,7 +220,15 @@ incoming row with a reason. **Restore-session ownership:** a record
 becomes a valid parent only when `createManyAndReturn` proves this
 restore inserted it — never by ID existence after the fact — so a
 concurrent same-ID insert cannot be adopted and its would-be children
-block. Every non-user reference (structural, categorisation, and
+block. Self-referencing tables (`mod.previousVersionId`,
+`modFile.parentId`, `modComment.parentId`) insert level by level: a
+child is attempted only after its parent is verified inserted by this
+restore, so a concurrent or database-skipped self-parent blocks the
+child (`dependency-blocked`) instead of adopting it or FK-failing the
+transaction. Duplicate tracking covers every row encountered —
+invalid and blocked rows included — so a clean later row can never
+resurrect an identity (same id, slug, email, username, or unique pair)
+that an earlier row already claimed or lost. Every non-user reference (structural, categorisation, and
 interaction alike) requires an owned parent: required references to
 pre-existing parents skip as `dependency-blocked`, optional pointers
 are nulled, self-references to pre-existing rows are nulled, and
@@ -233,7 +241,9 @@ Deliberate consequence: JSON restore is a fresh-database/new-content
 restore — content for pre-existing games/mods/teams does not merge
 into them. The PostgreSQL integration suite runs in CI against an
 isolated temporary PostgreSQL 16 service (`backup-restore-postgres`
-job), including concurrent same-ID restores. Manual runbook: prepare the target with
+job; `BACKUP_RESTORE_PG_REQUIRED=1` makes a missing test URL fail
+loudly instead of silently skipping), including concurrent same-ID
+and self-reference restores and realistic guest-comment exports. Manual runbook: prepare the target with
 `prisma migrate deploy`, preserve/re-provision the trusted Owner
 out of band, run `restoreJsonBackup` once, then review its report —
 every skip is a deliberate operator decision to resolve by hand, not
@@ -283,7 +293,7 @@ rows against pre-existing content do not restore at all (achievement
 definitions are reference-only, so no owned parent exists); workflow history resets to `DRAFT`;
 custom tabs restore invisible; team achievements restore at zero
 progress; notifications restore already-read with actor and all
-target pointers stripped; ghost/guest display identities are stripped. Legitimate content still restores in that safe state; a
+target pointers stripped; ghost display identities are stripped and guest comment names reset to the schema default «زائر» (the column is non-nullable; the artifact name is an impersonation surface, the comment itself restores). Legitimate content still restores in that safe state; a
 trusted operator re-publishes, re-features, re-marks official, and
 re-grants roles deliberately afterwards. Sessions, API keys, reset
 links, and OAuth links do not return — users sign in again and keys
