@@ -688,4 +688,29 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
       expect.objectContaining({ table: 'user', key: 'caf\u00e9-owner50', reason: 'id-collision' }),
     )
   })
+
+  it('__proto__ row, Date-object id, and Cf date spelling cannot resurrect identities', async () => {
+    const bad: Record<string, unknown> = {
+      id: 'u-bad60',
+      username: ' alice60 ',
+      email: 'alice60@example.com',
+    }
+    Object.defineProperty(bad, '__proto__', { value: { x: 1 }, enumerable: true })
+    const iso = '2026-01-01T00:00:00.000Z'
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            bad,
+            { id: 'u-clean60', username: 'alice60', email: 'alice60@example.com' },
+            { id: new Date(iso), username: 'bad61', email: 'bad61@example.com' },
+            { id: iso, username: 'alice61', email: 'alice61@example.com' },
+          ],
+        },
+      },
+      client(),
+    )
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean60' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: iso } })).toBeNull()
+  })
 })

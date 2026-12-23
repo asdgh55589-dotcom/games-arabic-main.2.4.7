@@ -105,6 +105,7 @@ function makeClient(seed: Record<string, Row[]> = {}) {
     },
   })
   const client: Record<string, unknown> = {
+    $executeRaw: async () => 0,
     $transaction: async (fn: (tx: JsonBackupRestoreClient) => Promise<unknown>) => {
       const snapshot = JSON.parse(JSON.stringify(store)) as Record<string, Row[]>
       try {
@@ -2234,5 +2235,151 @@ describe('JSON backup restore — sixth remediation (normalization variants)', (
         reason: 'untrusted-identity-reference',
       }),
     )
+  })
+})
+
+describe('JSON backup restore — seventh remediation (proto/date/byte/id claims)', () => {
+  const gameRow = (overrides: Row = {}): Row => ({
+    id: 'g1',
+    slug: 'game-one',
+    name: 'Game One',
+    tagline: 't',
+    description: 'd',
+    bannerUrl: 'https://example.com/b.png',
+    thumbnailUrl: 'https://example.com/t.png',
+    category: 'rpg',
+    platform: 'pc',
+    releaseYear: 2024,
+    ...overrides,
+  })
+
+  it('__proto__ object-form row seeds and blocks its clean twin', async () => {
+    const bad: Row = { id: 'u0', username: ' alice ', email: 'alice@example.com' }
+    Object.defineProperty(bad, '__proto__', { value: { x: 1 }, enumerable: true })
+    const a = makeClient()
+    await restoreJsonBackup(
+      { data: { user: [bad, { id: 'u1', username: 'alice', email: 'alice@example.com' }] } },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    expect(({} as Row).x).toBeUndefined()
+  })
+
+  it('date unique claims strip Cf/control and parse numeric spellings', async () => {
+    const parents = {
+      user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+      game: [gameRow()],
+      mod: [validMod()],
+    }
+    const clean = {
+      id: 'dc-clean',
+      modId: 'm1',
+      userId: 'u1',
+      linkUrl: 'https://example.com/dl',
+      dayBucket: '2026-01-01T00:00:00.000Z',
+    }
+    for (const spelling of [
+      '2026-01-01\u200b',
+      '1767225\u200b600000',
+      '+1767225600000',
+      '1767225600000.0',
+      '1.7672256e12',
+    ]) {
+      const c = makeClient()
+      await restoreJsonBackup(
+        {
+          data: {
+            ...parents,
+            downloadClick: [
+              {
+                id: 'dc-bad',
+                modId: 'm1',
+                userId: 'u1',
+                linkUrl: 'javascript:alert(1)',
+                dayBucket: spelling,
+              },
+              clean,
+            ],
+          },
+        },
+        c.client,
+      )
+      expect(c.store.downloadClick ?? []).toEqual([])
+    }
+  })
+
+  it('expanded-year Date byte measurement is exact', () => {
+    const expanded = new Date(8640000000000000)
+    const serialized = JSON.stringify([expanded.toISOString()])
+    expect(serialized.length).toBe(31)
+    expect(cloneJsonBackupObjectWithinByteLimit([expanded], 31)).toEqual([expanded])
+    expect(() => cloneJsonBackupObjectWithinByteLimit([expanded], 30)).toThrow(/exceeds 30 bytes/)
+    expect(() => cloneJsonBackupObjectWithinByteLimit([expanded], 28)).toThrow(/exceeds/)
+  })
+
+  it('Date-object id claims its ISO-string twin; non-scalar variants claim too', async () => {
+    const iso = '2026-01-01T00:00:00.000Z'
+    const a = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: new Date(iso), username: 'bad', email: 'bad@example.com' },
+            { id: iso, username: 'alice', email: 'alice@example.com' },
+          ],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    const b = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: ['u1'], username: 'bad', email: ['alice@example.com'] },
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user ?? []).toEqual([])
+  })
+
+  it('case-variant slug/id and non-Cf invisibles claim; advisory lock fails closed', async () => {
+    const a = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          game: [gameRow({ id: 'G1', slug: 'Game-One' }), gameRow({ id: 'g1', slug: 'game-one' })],
+        },
+      },
+      a.client,
+    )
+    expect((a.store.game ?? []).map((g) => g.id)).toEqual(['G1'])
+    const b = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'bad', email: 'victim\u034f@example.com' },
+            { id: 'u-clean', username: 'alice', email: 'victim@example.com' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user ?? []).toEqual([])
+    const c = makeClient()
+    delete (c.client as Row).$executeRaw
+    await expect(
+      restoreJsonBackup(
+        { data: { user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }] } },
+        c.client,
+      ),
+    ).rejects.toThrow(/advisory lock/)
+    expect(c.store.user ?? []).toEqual([])
+    expect(c.writes).toEqual([])
   })
 })

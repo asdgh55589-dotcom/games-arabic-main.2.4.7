@@ -243,7 +243,10 @@ has no separate identity namespace), so a whitespace, NFD,
 format/variation-selector, or type variant of an identity
 (`' victim@example.com '`, `' u1 '`, NFD `cafe\u0301@…`,
 `victim\u200b@…`, `victim\u2066@…`, `victim\ufe0f@…`,
-numeric/bigint `123`) claims exactly the identity
+numeric/bigint `123`, a `Date`-object id vs its ISO string, an
+object-form row carrying an own `__proto__` key, single-element
+array spellings, case-variant slug/id, and non-Cf invisibles such
+as U+034F/Hangul fillers/U+2800) claims exactly the identity
 the clean row would restore. Clean identity-bearing fields
 (id/FKs/email/username/slug) themselves restore in canonical NFC
 form, and pre-existing-row lookups query both NFC and NFD spellings
@@ -252,7 +255,8 @@ with / blocks its NFC artifact twin instead of being duplicated.
 Control/format/variation-selector characters in an identity row
 remain invalid; stripping applies only to claim comparison
 (fail-closed). Concurrent restores
-serialize on a transaction-scoped advisory lock, so case-variant email/username identities (case-
+serialize on a transaction-scoped advisory lock (a client without
+`$executeRaw` is refused — restore never runs unlocked), so case-variant email/username identities (case-
 insensitive in policy, case-sensitive in the database indexes) cannot
 both insert; the lock does not cover unrelated application writers.
 Malformed Unicode (lone surrogates, NUL) is an invalid row, never a
@@ -319,8 +323,8 @@ internal; tier history restores at tier 0 (`fromTier` and `toTier`
 both reset, trigger stripped); team achievements and interaction
 rows against pre-existing content do not restore at all (achievement
 definitions are reference-only, so no owned parent exists); workflow history resets to `DRAFT`;
-custom tabs restore invisible; team achievements restore at zero
-progress; notifications restore already-read with actor and all
+custom tabs restore invisible; team achievements do not restore
+at all (reference-only, above); notifications restore already-read with actor and all
 target pointers stripped and type/title/message reset to a neutral
 restored-notification text (artifact text cannot impersonate a system
 or admin notice); roster display names (`modTeamMember`,

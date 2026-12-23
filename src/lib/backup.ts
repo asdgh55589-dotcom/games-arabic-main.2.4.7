@@ -1679,7 +1679,7 @@ export function sanitizeJsonBackupRow(
 // the same set (see below), so no invisible-character spelling of
 // an identity can bypass first-claim-wins or identity validation.
 const ZERO_WIDTH_OR_CONTROL_SOURCE =
-  '[\\u0000-\\u001f\\u007f\\p{Cf}\\ufe00-\\ufe0f\\u{e0100}-\\u{e01ef}]'
+  '[\\u0000-\\u001f\\u007f\\p{Cf}\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180d\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0\\u{e0100}-\\u{e01ef}]'
 const ZERO_WIDTH_OR_CONTROL = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'u')
 const CLAIM_IGNORED_CHARS = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'gu')
 
@@ -2062,7 +2062,9 @@ export function cloneJsonBackupObjectWithinByteLimit(
     }
     if (value instanceof Date) {
       if (Number.isNaN(value.getTime())) return reject('payload contains an invalid Date')
-      add(26) // quoted ISO-8601 with milliseconds
+      // Exact quoted serialized length: expanded years (>9999/<0)
+      // serialize longer than the usual 24-char ISO form.
+      add(Buffer.byteLength(JSON.stringify(value.toISOString()), 'utf-8'))
       return new Date(value.getTime())
     }
     if (Array.isArray(value)) {
@@ -2102,7 +2104,16 @@ export function cloneJsonBackupObjectWithinByteLimit(
         if (!first) add(1)
         first = false
         add(Buffer.byteLength(JSON.stringify(key), 'utf-8') + 1)
-        out[key] = clone(item, depth + 1)
+        // defineProperty, never assignment: an own '__proto__' key
+        // must stay an own data property, not mutate the clone's
+        // prototype (which made the row non-plain and silently
+        // dropped its first-claim-wins seeding).
+        Object.defineProperty(out, key, {
+          value: clone(item, depth + 1),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        })
       }
       seen.delete(value)
       return out
@@ -2228,12 +2239,19 @@ const JSON_BACKUP_CAVEAT =
  * identity namespace.
  */
 function normalizedInvalidSeedId(delegate: JsonBackupDelegate, row: unknown): string | undefined {
-  if (!isPlainRecord(row)) return undefined
+  // A bare scalar row claims that scalar as its id; a single-element
+  // array id claims its element; a Date id claims its ISO string.
+  // Non-scalar spellings must not bypass first-claim-wins any more
+  // than type variants may.
   const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
-  const value = row[keyField]
+  let value: unknown = isPlainRecord(row) ? row[keyField] : row
+  if (Array.isArray(value) && value.length === 1) value = value[0]
   if (typeof value === 'string') return normalizeClaimString(value) || undefined
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value)
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
   }
   return undefined
 }
@@ -2252,7 +2270,8 @@ function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
   const keys: string[] = []
   for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
     const scalar = constraint.every((field) => {
-      const value = row[field]
+      let value = row[field]
+      if (Array.isArray(value) && value.length === 1) value = value[0]
       return (
         typeof value === 'string' ||
         typeof value === 'number' ||
@@ -2515,7 +2534,8 @@ function uniqueTupleKey(
 ): string | null {
   const parts: string[] = []
   for (const field of constraint) {
-    const value = row[field]
+    let value = row[field]
+    if (Array.isArray(value) && value.length === 1) value = value[0]
     if (value === null || value === undefined) return null
     // Normalization is identical for raw/invalid seeding, clean
     // artifact rows, and existing database rows, so a normalization
@@ -2532,7 +2552,10 @@ function uniqueTupleKey(
     if (value instanceof Date) {
       normalized = Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
     } else if (typeof value === 'string') {
-      const trimmed = value.trim()
+      // Claim-normalize BEFORE parsing: Cf/control/variation-selector
+      // characters embedded in a date spelling must not change the
+      // claimed instant.
+      const trimmed = normalizeClaimString(value)
       if (fieldType === 'd') {
         // Date-typed components claim the ISO instant in every
         // spelling: ISO/date-only strings (existing policy) and
@@ -2540,7 +2563,11 @@ function uniqueTupleKey(
         // digit strings stay literal — '2026' is a year, not an
         // epoch). Unparseable values claim their claim-normalized
         // literal form.
-        const epochMs = /^-?\d{11,}$/.test(trimmed) ? Number(trimmed) : Number.NaN
+        const numeric = /^[+-]?(\d+\.?\d*|\d*\.\d+)([eE][+-]?\d+)?$/.test(trimmed)
+          ? Number(trimmed)
+          : Number.NaN
+        const epochMs =
+          Number.isInteger(numeric) && Math.abs(numeric) >= 10_000_000_000 ? numeric : Number.NaN
         const parsed = Number.isNaN(epochMs) ? Date.parse(trimmed) : epochMs
         const instant = Number.isNaN(parsed) ? null : new Date(parsed)
         normalized =
@@ -2566,7 +2593,10 @@ function uniqueTupleKey(
       // form (bigint explicitly included — no separate namespace).
       normalized = String(value)
     }
-    if (delegate === 'user' && (field === 'email' || field === 'username')) {
+    if ((delegate === 'user' && (field === 'email' || field === 'username')) || field === 'slug') {
+      // Slugs claim case-insensitively too: a case-variant slug is
+      // an impersonation spelling even though the DB index is
+      // case-sensitive.
       // Lowercase after NFC, then NFC again: lowercasing can itself
       // introduce combining sequences (e.g. 'İ' -> 'i̇').
       normalized = normalized.toLowerCase().normalize('NFC')
@@ -2690,9 +2720,12 @@ export async function restoreJsonBackup(
       // second restore's pre-checks run after the first commits and
       // see its rows. This serializes restores against each other;
       // it cannot lock out unrelated application writers.
-      if (typeof tx.$executeRaw === 'function') {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('games-arabic-json-backup-restore'))`
+      if (typeof tx.$executeRaw !== 'function') {
+        throw new Error(
+          '[backup] JSON restore requires a client with $executeRaw for the advisory lock; refusing to run unlocked',
+        )
       }
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('games-arabic-json-backup-restore'))`
 
       // Targeted existence/unique lookups only: artifact ids, referenced
       // parent ids, and unique-constraint values — never a full-table scan
@@ -2761,7 +2794,8 @@ export async function restoreJsonBackup(
             ...(referencedIds.get(delegate) ?? []),
           ]),
         ])
-        if (idValues.length > 0) conditions.push({ field: keyField, values: idValues })
+        if (idValues.length > 0)
+          conditions.push({ field: keyField, values: idValues, insensitive: true })
         const artifactRows = sanitized.data[delegate] ?? []
         for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
           for (const field of constraint) {
@@ -2780,7 +2814,9 @@ export async function restoreJsonBackup(
               conditions.push({
                 field,
                 values,
-                insensitive: delegate === 'user' && (field === 'email' || field === 'username'),
+                insensitive:
+                  (delegate === 'user' && (field === 'email' || field === 'username')) ||
+                  field === 'slug',
               })
             }
           }
@@ -2841,6 +2877,12 @@ export async function restoreJsonBackup(
         // order. Invalid rows dropped by the sanitizer seed id AND
         // unique keys order-aware via applyInvalidBefore below.
         const seenArtifactIds = new Set<string>()
+        // Case-variant ids claim each other (impersonation spelling),
+        // even though stored ids and DB indexes are case-sensitive.
+        const seenArtifactIdClaims = new Set<string>()
+        const existingIdClaims = new Set(
+          [...(existingIds.get(delegate) ?? [])].map((v) => v.toLowerCase().normalize('NFC')),
+        )
         const seenArtifactUniqueKeys = new Set<string>()
         const candidates: Array<Record<string, unknown>> = []
         const invalidQueue = [...(pendingInvalid.get(delegate) ?? [])].sort(
@@ -2861,6 +2903,7 @@ export async function restoreJsonBackup(
                 : undefined)
             if (seedId) {
               seenArtifactIds.add(seedId)
+              seenArtifactIdClaims.add(seedId.toLowerCase().normalize('NFC'))
               blocked.get(delegate)?.add(seedId)
             }
             for (const key of invalid.uniqueKeys ?? []) seenArtifactUniqueKeys.add(key)
@@ -2899,7 +2942,10 @@ export async function restoreJsonBackup(
             }
           }
           for (const key of rowUniqueKeys) seenArtifactUniqueKeys.add(key)
-          if (seenArtifactIds.has(id)) {
+          if (
+            seenArtifactIds.has(id) ||
+            seenArtifactIdClaims.has(id.toLowerCase().normalize('NFC'))
+          ) {
             skipped.push({
               table: delegate,
               key: id,
@@ -2910,7 +2956,11 @@ export async function restoreJsonBackup(
             continue
           }
           seenArtifactIds.add(id)
-          if (existingIds.get(delegate)?.has(id)) {
+          seenArtifactIdClaims.add(id.toLowerCase().normalize('NFC'))
+          if (
+            existingIds.get(delegate)?.has(id) ||
+            existingIdClaims.has(id.toLowerCase().normalize('NFC'))
+          ) {
             skipRow(id, 'id-collision', 'id already exists in target database')
             continue
           }
