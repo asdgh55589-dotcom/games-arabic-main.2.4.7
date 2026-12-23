@@ -299,3 +299,34 @@ reduced, not excluded; limiter fail-open on Redis/memory errors remains.
 All 7 previously-unvalidated routes now have bounded zod schemas
 (422 before any write/scan), covered by
 `batch6-seven-routes-validation.test.ts`.
+
+## Batch 8 (security/batch8-api-hardening, base 2b5b9609)
+
+Implemented the four weak-P1 validation items named in the PR #108 review
+that were in scope for this batch; teams/mods bulk caps, tickets enums, and
+upload-image magic bytes remain open.
+
+- `DELETE /api/admin/video-cache`: explicit `{all:true}` or bounded
+  `{urls:[...]}` (200 x 2048) only; missing/malformed/ambiguous bodies are
+  422 with no delete/audit instead of the previous fail-open full wipe.
+  No in-repo client exists; body-less external callers must migrate.
+- `POST /api/admin/sessions`: `all` must be a real boolean, so
+  `{"all":"false"}` no longer revokes every session; token/sessionId are
+  bounded strings. Valid revoke shapes and the missing-selector 400 are
+  unchanged.
+- `PUT /api/users/[username]/profile`: bounded zod schema (shared username
+  rules, 100-char names, 500-char bio, 2048-char URLs, visibility enum,
+  boolean `hideJoinDate`, http(s)/relative avatar/banner). Existing
+  null/empty semantics and social-URL sanitization are preserved; coerced
+  types and unsafe/over-long values now 422 before any write.
+- `POST /api/admin/notifications/send`: title/message/type/channels/
+  target/role bounds and a 500-id cap for explicit recipients, validated
+  before lookup/send/audit with the existing Arabic 422 contract.
+  Residual by design: `all`/`role` broadcasts stay recipient-uncapped and
+  the per-recipient fan-out still needs the separate batching design above.
+- Regression coverage: `src/__tests__/batch8-validation.test.ts` (valid
+  payloads preserved; rejected bodies reach no destructive DB call, profile
+  write, recipient lookup, send, or audit), plus the two pre-existing tests
+  that pinned the old body-less video-cache wipe and malformed-JSON 500.
+- No UI/design, schema/migration, dependency, production env, or database
+  changes in this batch.

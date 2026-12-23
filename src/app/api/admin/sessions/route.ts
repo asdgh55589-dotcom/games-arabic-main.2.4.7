@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { type NextRequest, NextResponse } from 'next/server'
-import { forbidden, internalError, ok, unauthorized } from '@/lib/api-response'
+import { z } from 'zod'
+import { forbidden, internalError, ok, unauthorized, validationFail } from '@/lib/api-response'
 import { parsePagination } from '@/lib/api-utils'
 import { authErrorStatus, requireAdmin } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -114,6 +115,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const RevokeSessionSchema = z.object({
+  // Batch 8: لا truthiness هنا — "false"/"true"/1 ليست boolean ولا يجوز أن
+  // تتحول إلى طرد كل الجلسات. الطرد الكامل يتطلب all=true حرفياً.
+  all: z.boolean().optional(),
+  token: z.string().max(512).optional(),
+  sessionId: z.string().max(512).optional(),
+})
+
 export async function POST(req: NextRequest) {
   try {
     await requireAdmin()
@@ -124,10 +133,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json().catch(() => ({}))
-    const { token, sessionId, all } = body
+    const parsed = RevokeSessionSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) {
+      return validationFail('بيانات طرد الجلسة غير صالحة', parsed.error.flatten())
+    }
+    const { token, sessionId, all } = parsed.data
 
-    if (all) {
+    if (all === true) {
       // طرد الكل باستثناء جلسة الحالي (لا نعرف الحالية هنا — نحذف الكل)
       // نحذف كل الجلسات المنتهية؟ لا — نحذف النشطة كلها (إجراء خطير، يتطلب تأكيد في الواجهة)
       const deleted = await db.session.deleteMany({ where: { expiresAt: { gt: new Date() } } })

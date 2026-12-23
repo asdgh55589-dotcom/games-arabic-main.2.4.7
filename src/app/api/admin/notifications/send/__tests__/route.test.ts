@@ -226,7 +226,7 @@ describe('POST /api/admin/notifications/send — validation failure', () => {
     expect(mockLogAction).not.toHaveBeenCalled()
   })
 
-  it('survives a malformed JSON body without a 500', async () => {
+  it('rejects a malformed JSON body with 422 (Batch 8)', async () => {
     const res = await POST(
       new NextRequest('http://localhost/api/admin/notifications/send', {
         method: 'POST',
@@ -235,8 +235,7 @@ describe('POST /api/admin/notifications/send — validation failure', () => {
       }),
     )
 
-    // parsed-json failure surfaces through the catch as a 500, not a crash
-    expect([400, 422, 500]).toContain(res.status)
+    expect(res.status).toBe(422)
     expect(mockSend).not.toHaveBeenCalled()
   })
 })

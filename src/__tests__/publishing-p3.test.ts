@@ -367,11 +367,11 @@ describe('admin video-cache endpoints', () => {
     expect(res.status).toBe(200)
   })
 
-  it('DELETE clears all (admin) + audits', async () => {
+  it('DELETE clears all only with explicit all=true (admin) + audits', async () => {
     mockModerator.mockResolvedValue({ id: 'a', username: 'admin', role: 'admin' })
     mockCache.deleteMany.mockResolvedValue({ count: 3 })
     mockAudit.create.mockResolvedValue({})
-    const res = await videoCacheDELETE(deleteReq('http://x/api/admin/video-cache'))
+    const res = await videoCacheDELETE(deleteReq('http://x/api/admin/video-cache', { all: true }))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data.cleared).toBe(3)
