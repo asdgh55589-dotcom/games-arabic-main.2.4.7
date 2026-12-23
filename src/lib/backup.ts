@@ -1161,6 +1161,7 @@ export const JSON_BACKUP_NULLABLE_FIELDS: Partial<Record<JsonBackupDelegate, rea
   brokenImage: fields('fixedAt'),
   imageHealthLog: fields('completedAt'),
   uploadAsset: fields('modId wrappedUrl mime checksum'),
+  pointsTransaction: fields('referenceType referenceId'),
 }
 
 /** Prisma enum fields (the only true enums in the schema) and their values. */
@@ -1221,6 +1222,9 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
     ],
   },
   teamContactLink: {
+    // Superset accepted by the creator team-contacts update route,
+    // including its intentional contact-link-only 'discord' type
+    // (not an auth provider; see AGENTS.md).
     type: [
       'mail',
       'website',
@@ -1229,6 +1233,7 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
       'youtube',
       'facebook',
       'instagram',
+      'discord',
       'whatsapp',
       'email',
     ],
@@ -1417,7 +1422,7 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
   modFileLink: { order: 0 },
   modVideoGroup: { order: 0 },
   modVideo: { views: 0, likes: 0, commentsCount: 0, order: 0 },
-  modTeamMember: { role: 'مترجم', order: 0 },
+  modTeamMember: { name: 'عضو فريق', role: 'مترجم', order: 0 },
   modContactLink: { order: 0 },
   teamContactLink: { order: 0 },
   series: {
@@ -1465,7 +1470,13 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     depth: 0,
   },
   modRequest: { status: 'open', interestCount: 0, modId: null },
-  notification: { isRead: true },
+  notification: {
+    isRead: true,
+    type: 'system_alert',
+    title: 'إشعار مستعاد',
+    message: 'تمت استعادة هذا الإشعار من نسخة احتياطية.',
+  },
+  teamMembership: { name: 'عضو فريق' },
   report: { priority: 'medium', status: 'new', fraudScore: 0, repeatOffenseLevel: 0 },
   reportFraudSignal: { score: 0 },
   reportStatusHistory: { fromStatus: null, toStatus: 'new' },
@@ -1503,6 +1514,8 @@ export const JSON_BACKUP_RESTORE_STRIPPED_FIELDS: Partial<
 export const JSON_BACKUP_RESTORE_LIMITS = {
   /** Strict cap on the decompressed JSON payload, checked before parsing. */
   maxPayloadBytes: 64 * 1024 * 1024,
+  /** Object-form container cap: bounds clone allocation (see below). */
+  maxObjectContainers: 1_000_000,
   maxRowsPerTable: 100_000,
   maxTotalRows: 250_000,
   maxStringLength: 100_000,
@@ -1528,6 +1541,21 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 const INT8_MIN = BigInt('-9223372036854775808')
 const INT8_MAX = BigInt('9223372036854775807')
 
+/** Unpaired UTF-16 surrogates cannot be stored in PostgreSQL text. */
+function hasLoneSurrogate(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      i += 1
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true
+    }
+  }
+  return false
+}
+
 function validateAllowlistedField(
   field: string,
   type: JsonBackupFieldType,
@@ -1536,7 +1564,8 @@ function validateAllowlistedField(
   if (value === null) return { ok: true, value: null }
   switch (type) {
     case 's': {
-      if (typeof value !== 'string' || value.includes('\0')) return { ok: false }
+      if (typeof value !== 'string' || value.includes('\0') || hasLoneSurrogate(value))
+        return { ok: false }
       const limit =
         field === 'email' || field === 'ghostEmail'
           ? JSON_BACKUP_RESTORE_LIMITS.maxEmailLength
@@ -1902,6 +1931,120 @@ export interface JsonBackupInvalidRow {
   table: string
   key: string
   detail: string
+  /** Position within the table's artifact rows (order-aware seeding). */
+  rowIndex?: number
+  /** Unique-constraint keys claimed by this row, even though invalid. */
+  uniqueKeys?: string[]
+}
+
+/**
+ * Deep-clone already-parsed object input under the byte cap, measuring
+ * the EXACT UTF-8 byte length of the JSON serialization of the clone
+ * (what is measured is exactly what is processed): empty objects and
+ * arrays measure 2 bytes, separators and colons are counted, strings
+ * and keys are measured in JSON-escaped form, and primitives at their
+ * serialized length — so 23M empty objects (~69 MB serialized) cannot
+ * measure as ~23 MB. The clone is built only from plain
+ * objects/arrays/primitives (Date/BigInt normalised); toJSON, getters,
+ * prototypes, functions, and cycles cannot smuggle unmeasured or
+ * mutable content past the cap. A container-count cap additionally
+ * bounds clone allocation: serialized size alone would still allow
+ * ~22M empty-object clones under 64 MiB. Rejection happens during the
+ * clone, before any sanitizer processing or database write. The limit
+ * is in bytes, not characters, identical to the string/bytes forms.
+ */
+export function cloneJsonBackupObjectWithinByteLimit(
+  payload: unknown,
+  limit: number = JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes,
+): unknown {
+  const reject = (message: string): never => {
+    throw new Error(`[backup] JSON restore rejected: ${message}`)
+  }
+  let measured = 0
+  let containers = 0
+  const seen = new Set<object>()
+  const add = (bytes: number): void => {
+    measured += bytes
+    if (measured > limit) reject(`payload exceeds ${limit} bytes`)
+  }
+  const clone = (value: unknown, depth: number): unknown => {
+    if (depth > 64) return reject('payload nesting too deep')
+    if (value === null) {
+      add(4)
+      return value
+    }
+    if (typeof value === 'boolean') {
+      add(value ? 4 : 5)
+      return value
+    }
+    if (typeof value === 'number') {
+      // JSON.stringify maps NaN/Infinity to null; measure that form.
+      if (!Number.isFinite(value)) {
+        add(4)
+        return null
+      }
+      add(String(value).length)
+      return value
+    }
+    if (typeof value === 'bigint') {
+      const text = value.toString()
+      add(text.length + 2)
+      return text
+    }
+    if (typeof value === 'string') {
+      add(Buffer.byteLength(JSON.stringify(value), 'utf-8'))
+      return value
+    }
+    if (value instanceof Date) {
+      if (Number.isNaN(value.getTime())) return reject('payload contains an invalid Date')
+      add(26) // quoted ISO-8601 with milliseconds
+      return value.toISOString()
+    }
+    if (Array.isArray(value)) {
+      if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
+      containers += 1
+      if (containers > JSON_BACKUP_RESTORE_LIMITS.maxObjectContainers) {
+        return reject('payload has too many objects/arrays')
+      }
+      // Minimum serialized form is 2 + 2n-1 bytes (1-char elements
+      // plus commas); reject absurd sparse lengths without iterating.
+      if (value.length > limit / 2) reject(`payload exceeds ${limit} bytes`)
+      seen.add(value)
+      add(2)
+      // Densify: sparse holes serialise as null and must be measured
+      // (Array.map would skip them and undercount a huge sparse array).
+      const out: unknown[] = new Array(value.length)
+      for (let i = 0; i < value.length; i += 1) {
+        if (i > 0) add(1)
+        out[i] = i in value ? clone(value[i], depth + 1) : null
+        if (!(i in value)) add(4)
+      }
+      seen.delete(value)
+      return out
+    }
+    if (isPlainRecord(value)) {
+      if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
+      containers += 1
+      if (containers > JSON_BACKUP_RESTORE_LIMITS.maxObjectContainers) {
+        return reject('payload has too many objects/arrays')
+      }
+      seen.add(value)
+      add(2)
+      const out: Record<string, unknown> = {}
+      let first = true
+      for (const [key, item] of Object.entries(value)) {
+        if (key === 'toJSON') continue
+        if (!first) add(1)
+        first = false
+        add(Buffer.byteLength(JSON.stringify(key), 'utf-8') + 1)
+        out[key] = clone(item, depth + 1)
+      }
+      seen.delete(value)
+      return out
+    }
+    return reject('payload is not serializable JSON (unsupported value)')
+  }
+  return clone(payload, 0)
 }
 
 /**
@@ -1948,81 +2091,7 @@ function parseJsonBackupInput(payload: unknown): unknown {
     }
   }
   if (payload !== null && typeof payload === 'object') {
-    // Already-parsed object input: the bytes were spent by the caller,
-    // so the cap is enforced by a measured deep clone BEFORE any
-    // sanitizer processing. The clone is built only from plain
-    // objects/arrays/primitives (Date/BigInt normalised); toJSON,
-    // getters, prototypes, functions, and cycles cannot smuggle
-    // unmeasured or mutable content past the cap — what is measured
-    // is exactly what is processed.
-    let measured = 0
-    const seen = new Set<object>()
-    const clone = (value: unknown, depth: number): unknown => {
-      if (depth > 64) return reject('payload nesting too deep')
-      if (value === null || typeof value === 'boolean') {
-        measured += 8
-        return value
-      }
-      if (typeof value === 'number') {
-        // JSON.stringify maps NaN/Infinity to null; measure that form.
-        if (!Number.isFinite(value)) {
-          measured += 4
-          return null
-        }
-        measured += 24
-        return value
-      }
-      if (typeof value === 'bigint') {
-        const text = value.toString()
-        measured += text.length + 2
-        return text
-      }
-      if (typeof value === 'string') {
-        // Measure the JSON-escaped form: a string of quotes/backslashes
-        // or control characters serialises larger than its raw bytes.
-        measured += Buffer.byteLength(JSON.stringify(value), 'utf-8')
-        if (measured > limit) reject(`payload exceeds ${limit} bytes`)
-        return value
-      }
-      if (value instanceof Date) {
-        if (Number.isNaN(value.getTime())) return reject('payload contains an invalid Date')
-        measured += 32
-        return value.toISOString()
-      }
-      if (Array.isArray(value)) {
-        if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
-        seen.add(value)
-        measured += 2
-        // Densify: sparse holes serialise as null and must be measured
-        // (Array.map would skip them and undercount a huge sparse array).
-        const out: unknown[] = new Array(value.length)
-        for (let i = 0; i < value.length; i += 1) {
-          measured += 1
-          if (measured > limit) reject(`payload exceeds ${limit} bytes`)
-          out[i] = i in value ? clone(value[i], depth + 1) : null
-          if (!(i in value)) measured += 4
-        }
-        seen.delete(value)
-        return out
-      }
-      if (isPlainRecord(value)) {
-        if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
-        seen.add(value)
-        const out: Record<string, unknown> = {}
-        for (const [key, item] of Object.entries(value)) {
-          if (key === 'toJSON') continue
-          measured += Buffer.byteLength(JSON.stringify(key), 'utf-8') + 2
-          if (measured > limit) reject(`payload exceeds ${limit} bytes`)
-          out[key] = clone(item, depth + 1)
-        }
-        seen.delete(value)
-        return out
-      }
-      return reject('payload is not serializable JSON (unsupported value)')
-    }
-    const cloned = clone(payload, 0)
-    if (measured > limit) reject(`payload exceeds ${limit} bytes`)
-    return cloned
+    return cloneJsonBackupObjectWithinByteLimit(payload, limit)
   }
   return payload
 }
@@ -2082,9 +2151,36 @@ const JSON_BACKUP_CAVEAT =
  * Input is not mutated. Accepts an object, JSON string, or JSON/gzip
  * bytes.
  */
+/**
+ * Unique keys a raw (possibly invalid) artifact row claims. Only
+ * scalar components seed: a wrongly-typed component (array/object)
+ * can never equal a later clean row's key, so it claims nothing.
+ */
+function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
+  if (!isPlainRecord(row)) return []
+  const keys: string[] = []
+  for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+    const scalar = constraint.every((field) => {
+      const value = row[field]
+      return (
+        typeof value === 'string' ||
+        typeof value === 'number' ||
+        typeof value === 'boolean' ||
+        value instanceof Date
+      )
+    })
+    if (!scalar) continue
+    const key = uniqueTupleKey(delegate, constraint, row)
+    if (key) keys.push(key)
+  }
+  return keys
+}
+
 function sanitizeJsonBackupPayloadInternal(payload: unknown): {
   payload: SanitizedJsonBackupPayload
   invalidRows: JsonBackupInvalidRow[]
+  /** Original artifact row index per clean row, parallel to data. */
+  cleanRowIndexes: Record<string, number[]>
 } {
   const parsed = parseJsonBackupInput(payload)
   const input = isPlainRecord(parsed) ? parsed : {}
@@ -2096,6 +2192,7 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
   const tables: Record<string, number> = {}
   const referenceTables: Record<string, number> = {}
   const invalidRows: JsonBackupInvalidRow[] = []
+  const cleanRowIndexes: Record<string, number[]> = {}
   let totalRows = 0
   for (const delegate of JSON_BACKUP_DELEGATES) {
     const isReference = (JSON_BACKUP_REFERENCE_ONLY_DELEGATES as readonly string[]).includes(
@@ -2122,13 +2219,21 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
       )
     }
     const cleanRows: Array<Record<string, unknown>> = []
+    const cleanIndexes: number[] = []
     const seenSettingKeys = new Set<string>()
-    for (const row of rows) {
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex]
       // Strict row validation: an invalid row is dropped whole and
       // reported, never field-trimmed into a partial insert.
       const { clean, errors, key } = validateJsonBackupRow(delegate, row)
       if (!clean) {
-        invalidRows.push({ table: delegate, key, detail: errors.join('; ') })
+        invalidRows.push({
+          table: delegate,
+          key,
+          detail: errors.join('; '),
+          rowIndex,
+          uniqueKeys: rawUniqueKeys(delegate, row),
+        })
         continue
       }
       if (delegate === 'siteSetting') {
@@ -2140,13 +2245,17 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
             table: delegate,
             key,
             detail: `key: duplicate SiteSetting key '${settingKey}' in artifact`,
+            rowIndex,
+            uniqueKeys: rawUniqueKeys(delegate, row),
           })
           continue
         }
         seenSettingKeys.add(settingKey)
       }
       cleanRows.push(clean)
+      cleanIndexes.push(rowIndex)
     }
+    cleanRowIndexes[delegate] = cleanIndexes
     if (isReference) {
       referenceData[delegate] = cleanRows
       referenceTables[delegate] = cleanRows.length
@@ -2165,6 +2274,7 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
       : undefined
   return {
     invalidRows,
+    cleanRowIndexes,
     payload: {
       version,
       ...(timestamp ? { timestamp } : {}),
@@ -2242,6 +2352,8 @@ interface JsonBackupRestoreDelegate {
 
 export interface JsonBackupRestoreClient {
   [delegate: string]: JsonBackupRestoreDelegate | unknown
+  /** Prisma interactive-transaction raw query (advisory lock). */
+  $executeRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>
   $transaction: <T>(
     fn: (tx: JsonBackupRestoreClient) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },
@@ -2371,7 +2483,11 @@ export async function restoreJsonBackup(
   payload: unknown,
   client: JsonBackupRestoreClient = db as unknown as JsonBackupRestoreClient,
 ): Promise<JsonBackupRestoreReport> {
-  const { payload: sanitized, invalidRows } = sanitizeJsonBackupPayloadInternal(payload)
+  const {
+    payload: sanitized,
+    invalidRows,
+    cleanRowIndexes,
+  } = sanitizeJsonBackupPayloadInternal(payload)
   if (typeof client.$transaction !== 'function') {
     throw new Error('[backup] JSON restore requires a transactional client; refusing to run')
   }
@@ -2402,6 +2518,12 @@ export async function restoreJsonBackup(
           ),
         )
       }
+      // Invalid rows are reported now but seed blocked/unique state
+      // ORDER-AWARE inside each table's loop below: an invalid first
+      // row claims its id and unique keys against later clean rows,
+      // while an invalid row AFTER a clean row cannot poison the
+      // clean row that already claimed the identity first.
+      const pendingInvalid = new Map<string, JsonBackupInvalidRow[]>()
       for (const invalid of invalidRows) {
         const isReference = (JSON_BACKUP_REFERENCE_ONLY_DELEGATES as readonly string[]).includes(
           invalid.table,
@@ -2413,8 +2535,23 @@ export async function restoreJsonBackup(
             reason: 'invalid-row',
             detail: invalid.detail,
           })
-          if (invalid.key !== '(missing id)') blocked.get(invalid.table)?.add(invalid.key)
+          if (!pendingInvalid.has(invalid.table)) pendingInvalid.set(invalid.table, [])
+          pendingInvalid.get(invalid.table)?.push(invalid)
         }
+      }
+
+      // Serialize concurrent restores with a transaction-scoped
+      // advisory lock (real PostgreSQL clients only; the in-memory
+      // test client has no $executeRaw). Email/username uniqueness is
+      // case-insensitive in policy but the database indexes are
+      // case-sensitive, so two concurrent restores carrying
+      // case-variant identities could otherwise both pass the
+      // insensitive pre-check and both insert. Under the lock the
+      // second restore's pre-checks run after the first commits and
+      // see its rows. This serializes restores against each other;
+      // it cannot lock out unrelated application writers.
+      if (typeof tx.$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('games-arabic-json-backup-restore'))`
       }
 
       // Targeted existence/unique lookups only: artifact ids, referenced
@@ -2536,11 +2673,29 @@ export async function restoreJsonBackup(
         // queued candidates: a blocked/invalid first row must never be
         // resurrected by a clean second row carrying the same id (or
         // the same unique identity — slug/email/username/pair), in any
-        // order. Invalid rows dropped by the sanitizer seed the seen
-        // set via `blocked` (their ids were recorded there above).
-        const seenArtifactIds = new Set<string>(blocked.get(delegate) ?? [])
+        // order. Invalid rows dropped by the sanitizer seed id AND
+        // unique keys order-aware via applyInvalidBefore below.
+        const seenArtifactIds = new Set<string>()
         const seenArtifactUniqueKeys = new Set<string>()
         const candidates: Array<Record<string, unknown>> = []
+        const invalidQueue = [...(pendingInvalid.get(delegate) ?? [])].sort(
+          (a, b) => (a.rowIndex ?? 0) - (b.rowIndex ?? 0),
+        )
+        let invalidCursor = 0
+        const applyInvalidBefore = (rowIndex: number): void => {
+          while (
+            invalidCursor < invalidQueue.length &&
+            (invalidQueue[invalidCursor].rowIndex ?? 0) < rowIndex
+          ) {
+            const invalid = invalidQueue[invalidCursor]
+            invalidCursor += 1
+            if (invalid.key !== '(missing id)') {
+              seenArtifactIds.add(invalid.key)
+              blocked.get(delegate)?.add(invalid.key)
+            }
+            for (const key of invalid.uniqueKeys ?? []) seenArtifactUniqueKeys.add(key)
+          }
+        }
 
         const skipRow = (
           id: string,
@@ -2551,8 +2706,29 @@ export async function restoreJsonBackup(
           blocked.get(delegate)?.add(id)
         }
 
-        for (const row of rows) {
+        for (let rowPos = 0; rowPos < rows.length; rowPos += 1) {
+          const row = rows[rowPos]
+          applyInvalidBefore(cleanRowIndexes[delegate]?.[rowPos] ?? rowPos)
           const id = row.id as string
+          // Seed this row's unique keys BEFORE any outcome branch:
+          // duplicate-id, id-collision, unique-conflict, dependency-
+          // blocked, and inserted rows all claim their uniques, so a
+          // later clean row can never resurrect the identity through
+          // a different id. Conflict is judged against state from
+          // strictly earlier rows (order-aware, first claim wins).
+          const rowUniqueKeys: string[] = []
+          let uniqueConflict: string | null = null
+          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
+            const key = uniqueTupleKey(delegate, constraint, row)
+            if (!key) continue
+            rowUniqueKeys.push(key)
+            if (!uniqueConflict && existingUniqueKeys.get(delegate)?.has(key)) {
+              uniqueConflict = `${constraint.join('+')} already exists in target database`
+            } else if (!uniqueConflict && seenArtifactUniqueKeys.has(key)) {
+              uniqueConflict = `${constraint.join('+')} duplicated within artifact`
+            }
+          }
+          for (const key of rowUniqueKeys) seenArtifactUniqueKeys.add(key)
           if (seenArtifactIds.has(id)) {
             skipped.push({
               table: delegate,
@@ -2567,24 +2743,6 @@ export async function restoreJsonBackup(
           if (existingIds.get(delegate)?.has(id)) {
             skipRow(id, 'id-collision', 'id already exists in target database')
             continue
-          }
-          // Unique pre-checks (slugs, identity, pairs) before insertion.
-          let uniqueConflict: string | null = null
-          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
-            const key = uniqueTupleKey(delegate, constraint, row)
-            if (!key) continue
-            if (existingUniqueKeys.get(delegate)?.has(key)) {
-              uniqueConflict = `${constraint.join('+')} already exists in target database`
-              break
-            }
-            if (seenArtifactUniqueKeys.has(key)) {
-              uniqueConflict = `${constraint.join('+')} duplicated within artifact`
-              break
-            }
-          }
-          for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
-            const key = uniqueTupleKey(delegate, constraint, row)
-            if (key) seenArtifactUniqueKeys.add(key)
           }
           if (uniqueConflict) {
             if (delegate === 'user' && uniqueConflict.startsWith('email')) {
@@ -2738,6 +2896,7 @@ export async function restoreJsonBackup(
           }
           candidates.push(insertRow)
         }
+        applyInvalidBefore(Number.POSITIVE_INFINITY)
 
         // Self-references (mod.previousVersionId, modFile.parentId,
         // modComment.parentId): a parent in this batch must itself be a

@@ -10,6 +10,7 @@ jest.mock('@/lib/db', () => ({ db: {} }))
 
 import { gzipSync } from 'zlib'
 import {
+  cloneJsonBackupObjectWithinByteLimit,
   JSON_BACKUP_DELEGATES,
   JSON_BACKUP_EXCLUDED_DELEGATES,
   JSON_BACKUP_FOREIGN_KEYS,
@@ -1073,7 +1074,9 @@ describe('JSON backup restore — post-review hardening', () => {
       client,
     )
     expect(store.mod.map((m) => m.id)).toEqual(['m1'])
-    expect(store.endorsement.map((e) => e.id)).toEqual(['e2'])
+    // e1 (invalid) claimed the userId+modId pair first; e2 cannot
+    // resurrect that unique pair (duplicate-unique policy).
+    expect(store.endorsement ?? []).toEqual([])
     expect(store.creatorRequest ?? []).toEqual([])
     expect(store.ticket ?? []).toEqual([])
   })
@@ -1314,5 +1317,217 @@ describe('JSON backup restore — fourth remediation', () => {
     expect(() => sanitizeJsonBackupPayload({ data: {}, when: new Date('bogus') })).toThrow(
       /invalid Date/,
     )
+  })
+
+  it('duplicate-unique resurrection: invalid/collided/duplicate first rows seed uniques', async () => {
+    // Invalid first row (bad username) claims the email; clean second
+    // row with same email (case-variant) must not insert, and its
+    // child mod blocks.
+    const a = makeClient()
+    const ra = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'bad name', email: 'victim@example.com' },
+            { id: 'u-clean', username: 'clean', email: 'Victim@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u-clean' })],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    expect(a.store.mod ?? []).toEqual([])
+    expect(ra.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'u-clean', reason: 'email-collision' }),
+    )
+    expect(ra.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm1', reason: 'blocked-identity' }),
+    )
+
+    // ID-collision first row claims its username for later rows.
+    const b = makeClient({ user: [OWNER] })
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'owner1', username: 'newname', email: 'other@example.com' },
+            { id: 'u2', username: 'NewName', email: 'u2@example.com' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user.map((u) => u.id)).toEqual(['owner1'])
+
+    // Duplicate-id second row claims its username against a third row.
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+            { id: 'u1', username: 'bob', email: 'bob@example.com' },
+            { id: 'u2', username: 'bob', email: 'bob2@example.com' },
+          ],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.user.map((u) => u.id)).toEqual(['u1'])
+
+    // Invalid slug first row claims the slug.
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          game: [
+            { ...gameRow(), id: 'g-bad', slug: 'taken', releaseYear: 1800 },
+            { ...gameRow(), id: 'g-clean', slug: 'taken' },
+          ],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.game ?? []).toEqual([])
+
+    // Order-aware reverse: clean first row wins; a later invalid row
+    // with the same id/email does not poison it.
+    const e = makeClient()
+    const re = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+            { id: 'u1', username: 'bad name', email: 'alice@example.com' },
+          ],
+        },
+      },
+      e.client,
+    )
+    expect(e.store.user.map((u) => u.id)).toEqual(['u1'])
+    expect(re.blockedIdentities).not.toContain('u1')
+  })
+
+  it('object byte cap measures exact serialized bytes incl. empty containers', () => {
+    // "[{},{}]" is exactly 7 bytes; the old measurement charged ~3.
+    expect(cloneJsonBackupObjectWithinByteLimit([{}, {}], 7)).toEqual([{}, {}])
+    expect(() => cloneJsonBackupObjectWithinByteLimit([{}, {}], 6)).toThrow(/exceeds 6 bytes/)
+    expect(cloneJsonBackupObjectWithinByteLimit({ a: {} }, 8)).toEqual({ a: {} })
+    expect(() => cloneJsonBackupObjectWithinByteLimit({ a: {} }, 7)).toThrow(/exceeds/)
+    expect(cloneJsonBackupObjectWithinByteLimit([1, true, null, 'x'], 17)).toEqual([
+      1,
+      true,
+      null,
+      'x',
+    ])
+    // Container-count cap bounds clone allocation under the byte cap.
+    const many = Array.from({ length: 1_000_001 }, () => ({}))
+    expect(() => sanitizeJsonBackupPayload({ data: { user: many } })).toThrow(/too many objects/)
+  })
+
+  it('legitimate discord team contact and pointsTransaction nullables restore', async () => {
+    const { client, store } = makeClient()
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          team: [{ id: 't1', slug: 'team', name: 'Team' }],
+          teamContactLink: [
+            {
+              id: 'tc1',
+              teamId: 't1',
+              type: 'discord',
+              label: 'D',
+              url: 'https://discord.example/invite',
+            },
+          ],
+          // Reference-only: null reference fields are legitimate and
+          // must not be rejected; the row is never applied.
+          pointsTransaction: [
+            {
+              id: 'pt1',
+              teamId: 't1',
+              points: 10,
+              reason: 'manual',
+              referenceType: null,
+              referenceId: null,
+            },
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.teamContactLink.map((c) => c.id)).toEqual(['tc1'])
+    expect(report.referenceOnlyIgnored.pointsTransaction).toBe(1)
+    expect(report.skipped.filter((x) => x.table === 'pointsTransaction')).toEqual([])
+    const sanitized = sanitizeJsonBackupPayload({
+      data: {
+        pointsTransaction: [
+          {
+            id: 'pt1',
+            teamId: 't1',
+            points: 1,
+            reason: 'r',
+            referenceType: null,
+            referenceId: null,
+          },
+        ],
+      },
+    })
+    expect(sanitized.referenceOnly.data.pointsTransaction).toHaveLength(1)
+  })
+
+  it('roster/notification text resets, counters zero, lone surrogate skips one row', async () => {
+    const { client, store } = makeClient()
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          team: [{ id: 't1', slug: 'team', name: 'Team', modCount: 99, views: 99 }],
+          teamMembership: [{ id: 'tm1', teamId: 't1', userId: 'u1', name: 'owner' }],
+          mod: [
+            validMod({ downloads: 999, downloadsBaseline: 999, views: 999, viewsBaseline: 999 }),
+            validMod({ id: 'm-bad', slug: 'bad', name: 'broken \uD800 name' }),
+          ],
+          modTeamMember: [{ id: 'mtm1', modId: 'm1', name: 'owner', role: 'admin' }],
+          notification: [
+            {
+              id: 'n1',
+              userId: 'u1',
+              type: 'admin_action',
+              title: 'SYSTEM: verify now',
+              message: 'send your password',
+            },
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.teamMembership[0].name).toBe('عضو فريق')
+    expect(store.modTeamMember[0].name).toBe('عضو فريق')
+    expect(store.modTeamMember[0].role).toBe('مترجم')
+    expect(store.notification[0]).toMatchObject({
+      type: 'system_alert',
+      title: 'إشعار مستعاد',
+      isRead: true,
+    })
+    expect(String(store.notification[0].message)).not.toContain('password')
+    // Derived counters/baselines never trusted: reconcile can only
+    // ever recompute from restored detail rows, starting at zero.
+    expect(store.mod.map((m) => m.id)).toEqual(['m1'])
+    expect(store.mod[0]).toMatchObject({
+      downloads: 0,
+      downloadsBaseline: 0,
+      views: 0,
+      viewsBaseline: 0,
+    })
+    expect(store.team[0]).toMatchObject({ modCount: 0, views: 0 })
+    // Lone surrogate: that row alone skips; the restore does not roll back.
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm-bad', reason: 'invalid-row' }),
+    )
+    expect(store.user).toHaveLength(1)
   })
 })

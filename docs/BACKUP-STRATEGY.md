@@ -197,10 +197,12 @@ schema model is classified exactly once in `src/lib/backup.ts`:
 **Restore is insert-only and collision-safe** (`restoreJsonBackup`).
 The artifact (object, JSON string, or JSON/gzip bytes) is rejected
 before parsing if its decompressed JSON exceeds the strict byte cap
-(object input is deep-cloned under the same measured cap before
-processing, so `toJSON`/getters cannot bypass it)
-(`JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes`, 64 MiB; row caps also
-apply), then sanitized and strictly row-validated: required fields,
+(`JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes`, 64 MiB of UTF-8 bytes,
+not characters; row caps also apply). Already-parsed object input is
+deep-cloned under the same cap measuring the exact serialized byte
+length of the clone (empty containers and separators counted, so
+millions of empty objects cannot undercount), with a container-count
+cap bounding clone allocation, so `toJSON`/getters cannot bypass it, then sanitized and strictly row-validated: required fields,
 nullability, Prisma enum values, Int32/BigInt-int8/finite-float
 ranges, string lengths, and identity formats (email shape; username
 non-blank with no whitespace, control, or zero-width characters; no
@@ -226,9 +228,16 @@ child is attempted only after its parent is verified inserted by this
 restore, so a concurrent or database-skipped self-parent blocks the
 child (`dependency-blocked`) instead of adopting it or FK-failing the
 transaction. Duplicate tracking covers every row encountered —
-invalid and blocked rows included — so a clean later row can never
-resurrect an identity (same id, slug, email, username, or unique pair)
-that an earlier row already claimed or lost. Every non-user reference (structural, categorisation, and
+invalid, collided, duplicate, and blocked rows included, order-aware
+(first claim wins; a later invalid row cannot poison an earlier clean
+row) — so a clean later row can never resurrect an identity (same id,
+slug, email, username, or unique pair) that an earlier row already
+claimed or lost. Concurrent restores serialize on a transaction-scoped
+advisory lock, so case-variant email/username identities (case-
+insensitive in policy, case-sensitive in the database indexes) cannot
+both insert; the lock does not cover unrelated application writers.
+Malformed Unicode (lone surrogates, NUL) is an invalid row, never a
+whole-restore rollback. Every non-user reference (structural, categorisation, and
 interaction alike) requires an owned parent: required references to
 pre-existing parents skip as `dependency-blocked`, optional pointers
 are nulled, self-references to pre-existing rows are nulled, and
@@ -293,7 +302,15 @@ rows against pre-existing content do not restore at all (achievement
 definitions are reference-only, so no owned parent exists); workflow history resets to `DRAFT`;
 custom tabs restore invisible; team achievements restore at zero
 progress; notifications restore already-read with actor and all
-target pointers stripped; ghost display identities are stripped and guest comment names reset to the schema default «زائر» (the column is non-nullable; the artifact name is an impersonation surface, the comment itself restores). Legitimate content still restores in that safe state; a
+target pointers stripped and type/title/message reset to a neutral
+restored-notification text (artifact text cannot impersonate a system
+or admin notice); roster display names (`modTeamMember`,
+`teamMembership`) reset to a generic member name; ghost display
+identities are stripped and guest comment names reset to the schema
+default «زائر» (the column is non-nullable; the artifact name is an
+impersonation surface, the comment itself restores). Derived counters
+and their baselines reset to zero, so stats reconciliation can only
+ever recompute from restored detail rows, never from artifact totals. Legitimate content still restores in that safe state; a
 trusted operator re-publishes, re-features, re-marks official, and
 re-grants roles deliberately afterwards. Sessions, API keys, reset
 links, and OAuth links do not return — users sign in again and keys

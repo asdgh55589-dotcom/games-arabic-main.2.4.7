@@ -278,9 +278,14 @@ not restore;
   inserted by the same restore — concurrent same-ID inserts are not
   adopted (self-referencing tables insert level by level against
   verified parents), pre-existing/cross-mod parents never attach,
-  duplicate ids/uniques can never resurrect a blocked identity — and
-  oversized payloads are rejected by byte cap before parsing
-  (object input deep-cloned under the measured cap).
+  duplicate ids/uniques can never resurrect a blocked identity
+  (order-aware seeding from invalid/collided/duplicate rows;
+  concurrent restores serialize on an advisory lock so case-variant
+  identities cannot both insert) — and oversized payloads are
+  rejected by the 64 MiB byte cap before parsing (object input
+  deep-cloned measuring exact serialized bytes, container-capped).
+  Roster/notification display text resets to neutral values and
+  derived counters/baselines to zero.
   Imported non-colliding users are members by default; privileged
   accounts are preserved/re-provisioned out of band. Legacy or
   untrusted JSON is restored only through `restoreJsonBackup`,

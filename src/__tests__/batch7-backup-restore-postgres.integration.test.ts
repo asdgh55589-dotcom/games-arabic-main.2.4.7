@@ -492,4 +492,65 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
       }),
     )
   })
+
+  it('duplicate-unique resurrection blocked; lone surrogate skips one row', async () => {
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad30', username: 'bad name', email: 'victim30@example.com' },
+            { id: 'u-clean30', username: 'clean30', email: 'Victim30@example.com' },
+            { id: 'u30', username: 'gina', email: 'gina@example.com' },
+          ],
+          game: [
+            { ...game({ id: 'g-bad30', slug: 'taken30' }), releaseYear: 1800 },
+            game({ id: 'g-clean30', slug: 'taken30' }),
+            game({ id: 'g30', slug: 'game-thirty' }),
+          ],
+          mod: [
+            mod({ id: 'm30', slug: 'mod-thirty', authorId: 'u30', gameId: 'g30' }),
+            mod({
+              id: 'm-bad30',
+              slug: 'mod-bad30',
+              authorId: 'u30',
+              gameId: 'g30',
+              name: 'broken \uD800',
+            }),
+            mod({ id: 'm-child30', slug: 'mod-child30', authorId: 'u-clean30', gameId: 'g30' }),
+          ],
+        },
+      },
+      client(),
+    )
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean30' } })).toBeNull()
+    expect(await prisma.game.findUnique({ where: { id: 'g-clean30' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-child30' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm30' } })).not.toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-bad30' } })).toBeNull()
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm-bad30', reason: 'invalid-row' }),
+    )
+  })
+
+  it('concurrent case-variant identities: exactly one restore inserts', async () => {
+    const artifact = (id: string, username: string, email: string) => ({
+      data: { user: [{ id, username, email }] },
+    })
+    const [a, b] = await Promise.all([
+      restoreJsonBackup(artifact('u-case-a', 'CaseUser', 'Case@Example.com'), client()),
+      restoreJsonBackup(artifact('u-case-b', 'caseuser', 'case@example.com'), client()),
+    ])
+    const users = await prisma.user.findMany({
+      where: { id: { in: ['u-case-a', 'u-case-b'] } },
+    })
+    expect(users).toHaveLength(1)
+    expect((a.inserted.user ?? 0) + (b.inserted.user ?? 0)).toBe(1)
+    const loser = users[0].id === 'u-case-a' ? b : a
+    expect(loser.skipped).toContainEqual(
+      expect.objectContaining({
+        table: 'user',
+        reason: expect.stringMatching(/^(email|username)-collision$/),
+      }),
+    )
+  })
 })
