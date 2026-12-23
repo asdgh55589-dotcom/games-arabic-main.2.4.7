@@ -7,7 +7,7 @@ import { wrapImageUrl } from '@/lib/image-worker'
 import { logger } from '@/lib/logger'
 import { checkUploadQuota, recordUploadUsage } from '@/lib/quota'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
-import { contentLengthWithinLimit } from '@/lib/upload-limits'
+import { readBoundedFormData } from '@/lib/upload-limits'
 import {
   UPLOAD_HEAD_BYTES,
   validateUploadContent,
@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
       // rate limit fail-open
     }
 
-    if (!contentLengthWithinLimit(req, MAX_IMAGE_BYTES)) {
+    const bounded = await readBoundedFormData(req, MAX_IMAGE_BYTES)
+    if (!bounded.ok) {
       return fail('PAYLOAD_TOO_LARGE', 'حجم الطلب كبير جداً — الحد الأقصى 60MB', 413)
     }
 
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
       return internalError('خدمة رفع الصور غير متاحة حالياً — حاول لاحقاً')
     }
 
-    const formData = await req.formData()
+    const formData = bounded.formData
     const file = formData.get('file') as File | null
     const modId = (formData.get('modId') as string) || undefined
     // عنوان الصورة للتسمية التلقائية (يُرسل لخدمة الرفع عند توفره)

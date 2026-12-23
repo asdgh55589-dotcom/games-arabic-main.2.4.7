@@ -14,7 +14,7 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { rateLimit } from '@/lib/rate-limit'
-import { contentLengthWithinLimit } from '@/lib/upload-limits'
+import { readBoundedFormData } from '@/lib/upload-limits'
 import {
   UPLOAD_HEAD_BYTES,
   validateUploadContent,
@@ -65,11 +65,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return rateLimited()
     }
 
-    if (!contentLengthWithinLimit(req, 60 * 1024 * 1024)) {
+    const bounded = await readBoundedFormData(req, 60 * 1024 * 1024)
+    if (!bounded.ok) {
       return fail('PAYLOAD_TOO_LARGE', 'حجم الطلب كبير جداً', 413)
     }
 
-    const formData = await req.formData()
+    const formData = bounded.formData
     const file = formData.get('file') as File | null
     if (!file) {
       return validationFail({ file: 'No file' })
