@@ -96,3 +96,13 @@ Logic intentionally unchanged (S2 Part 1e documents the assumption only).
 2. Never log tokens/keys/emails (mask recipients).
 3. Prefer existing guards over custom role checks; prefer `isStaff`/role tables over literals.
 4. Changing cookie/JWT semantics -> update `docs/AUTH-SYSTEM.md` + this file in the same task.
+
+## Admin session revoke + profile update validation (Batch 8)
+
+- `POST /api/admin/sessions` revoke-all requires boolean `all: true`;
+  `all: "false"` is a 422 and revokes nothing (truthiness previously deleted
+  every active session). `token`/`sessionId` are bounded strings (512).
+- `PUT /api/users/[username]/profile` runs a bounded zod schema after the
+  ownership check (shared username rules, name/bio/URL caps, visibility
+  enum, real boolean `hideJoinDate`, http(s)/relative avatar/banner only).
+  Details and compatibility risks: `docs/SECURITY.md` (Batch 8).

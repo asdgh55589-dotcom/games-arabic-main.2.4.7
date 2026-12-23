@@ -60,3 +60,14 @@ Routes must not call providers (Brevo/Emitlo/Telegram) directly - go through use
 Polling hooks (`src/hooks/use-notification-polling.ts`), notification bell/dropdown components,
 SSE endpoint `src/app/api/realtime/stream/route.ts` (single realtime source, see
 `docs/frontend/data-fetching.md`).
+
+## Admin send bounds (Batch 8)
+
+`POST /api/admin/notifications/send` (manager+) validates with zod before
+recipient lookup: title 1-500 and message 1-5000 chars after trimming,
+known `NotificationType` (default `system_alert`), 1-3 known channels
+(default `in_app`, de-duplicated), target `all|role|users`, canonical role,
+and at most 500 explicit `userIds` (1-128 chars each, de-duplicated).
+Invalid/malformed bodies return Arabic 422s and send/audit nothing.
+`all`/`role` recipient counts are not capped by design; see
+`docs/SECURITY.md` (Batch 8) for the compatibility notes.

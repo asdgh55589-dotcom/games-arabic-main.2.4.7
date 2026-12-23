@@ -121,6 +121,55 @@ traffic (`bearer_unverified` from known API-key clients and `referer_only`
 are reviewed explicitly, not silently ignored). Enforce tv (phase 4) when
 `tv_missing` is zero for 7 days.
 
+## Destructive/admin input boundaries (Batch 8)
+
+Four weak-validation routes now fail closed with zod before any destructive
+write or broadcast fan-out (`src/__tests__/batch8-validation.test.ts`):
+
+- `DELETE /api/admin/video-cache`: clearing the whole cache requires an
+  explicit JSON body `{ "all": true }`; scoped deletes use
+  `{ "urls": [...] }` (max 200 URLs, each 1-2048 chars, de-duplicated; an
+  explicit empty list is a scoped no-op). No body, malformed JSON, `{}`,
+  `all: false`, a non-boolean `all`, or `all` combined with `urls` returns
+  422 and deletes/audits nothing. Previously every parse failure or missing
+  `urls` fell through to `deleteMany({})` (fail-open wipe). Compatibility:
+  there is no in-repo client for this route; any external caller that relied
+  on a body-less DELETE to clear everything must now send `{ "all": true }`.
+  Guest/non-admin guard failures return 401/403 (was 500 for guests).
+- `POST /api/admin/sessions`: revoke-all requires the boolean `all: true`.
+  `all: "false"` (and `"true"`/`1`) returns 422 and revokes nothing — the
+  old truthiness check deleted every active session for `"false"`.
+  `token`/`sessionId` must be strings of at most 512 chars. Valid
+  `{all:true}`, `{token}`, `{sessionId}`, `{all:false, token}` and the
+  missing-selector 400 response are unchanged; malformed JSON is now 422.
+- `PUT /api/users/[username]/profile`: bounded zod schema after the
+  ownership check. Username uses the shared `UsernameSchema` (3-30 chars,
+  `[a-zA-Z0-9_-]`; empty/null still means "no change"), display/first/last
+  name max 100, bio max 500, social/avatar/banner URLs max 2048,
+  `profileVisibility` is the existing enum, and `hideJoinDate` must be a
+  real boolean (`"false"` no longer coerces to `true`). Avatar/banner must
+  be empty/null, a relative path, or an http(s) URL — `javascript:`,
+  `data:` and protocol-relative URLs are rejected. Existing normalization
+  is preserved: social URLs still pass through `sanitizeUrl` (unsafe schemes
+  become null), accent color is trimmed, empty bio/social/accent become
+  null, and empty/null names and images are stored as sent. Unknown fields
+  are stripped as before. Compatibility: clients sending coerced types,
+  over-long fields, or non-http(s) avatar/banner URLs now get 422 instead
+  of a write or a 500; the settings UI already sends in-bounds values.
+- `POST /api/admin/notifications/send`: title max 500 and message max 5000
+  (trimmed, matching `POST /api/notifications`), `type` must be a known
+  `NotificationType` (omitted/empty still defaults to `system_alert`),
+  `channels` must be 1-3 known channels (omitted/empty still defaults to
+  `in_app`; duplicates are de-duplicated), `target` is `all|role|users`,
+  `role` must be a canonical role, and explicit `userIds` are capped at
+  500 ids of 1-128 chars (de-duplicated). Rejected bodies return the
+  existing Arabic 422 messages where they existed and never reach recipient
+  lookup, `sendNotification`, or audit; malformed JSON is 422, not 500.
+  Compatibility/residual: `all`/`role` broadcasts are deliberately not
+  recipient-capped (a cap would silently change broadcast reach); the
+  per-recipient write fan-out remains the separate batching design item in
+  `docs/technical-debt.md`.
+
 ## Rate limits
 
 - `src/lib/rate-limit.ts` (Redis-backed, in-memory fallback, fail-open).

@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
 import {
   conflict,
   forbidden,
@@ -13,6 +14,7 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { sanitizeUrl } from '@/lib/sanitize'
+import { UsernameSchema } from '@/lib/schemas'
 
 interface RouteParams {
   params: Promise<{ username: string }>
@@ -178,12 +180,67 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 }
 
+function isSafeProfileImageUrl(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return true
+  // Relative image paths stay valid; protocol-relative URLs do not (they are
+  // absolute URLs to another origin, matching sanitizeUrl's rule).
+  if (/^[/\\]{2}/.test(trimmed)) return false
+  if (/^(\/|\.\/|\.\.\/)/.test(trimmed)) return true
+  try {
+    const url = new URL(trimmed)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+const ProfileImageUrlSchema = z
+  .string()
+  .max(2048)
+  .refine(isSafeProfileImageUrl, { message: 'Invalid profile image URL' })
+  .nullable()
+  .optional()
+
+const ProfileSocialUrlSchema = z.string().max(2048).nullable().optional()
+
+// Batch 8: PUT كان يقرأ body بلا schema — أنواع خاطئة تصل إلى Prisma أو
+// ترمي 500، وhideJoinDate="false" يتحول بـBoolean() إلى true، وروابط
+// avatar/banner تُحفظ كما هي بلا حد. الحدود هنا تطابق عميل الإعدادات
+// الحالي (username 3-30، bio 500) مع إبقاء null/empty semantics كما هي.
+const ProfilePutSchema = z.object({
+  username: z
+    .union([UsernameSchema, z.literal('')])
+    .nullable()
+    .optional(),
+  displayName: z.string().max(100).nullable().optional(),
+  firstName: z.string().max(100).nullable().optional(),
+  lastName: z.string().max(100).nullable().optional(),
+  bio: z.string().max(500).nullable().optional(),
+  websiteUrl: ProfileSocialUrlSchema,
+  twitterUrl: ProfileSocialUrlSchema,
+  instagramUrl: ProfileSocialUrlSchema,
+  tiktokUrl: ProfileSocialUrlSchema,
+  youtubeUrl: ProfileSocialUrlSchema,
+  githubUrl: ProfileSocialUrlSchema,
+  accentColor: z
+    .string()
+    .trim()
+    .regex(/^(#([0-9A-F]{3}){1,2})?$/i, { message: 'Invalid accent color' })
+    .nullable()
+    .optional(),
+  avatarUrl: ProfileImageUrlSchema,
+  bannerUrl: ProfileImageUrlSchema,
+  profileVisibility: z
+    .enum(['everyone', 'followers', 'nobody'], { message: 'Invalid profile visibility' })
+    .optional(),
+  hideJoinDate: z.boolean().optional(),
+})
+
 // PUT /api/users/[username]/profile — تعديل الملف الشخصي
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
-    const body = await req.json()
     const { username } = await params
-    logger.info({ username, fields: Object.keys(body) }, '[API] Profile PUT')
     const neonUser = await getOptionalSession()
     if (!neonUser) {
       return unauthorized()
@@ -193,6 +250,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (neonUser.username.toLowerCase() !== username.toLowerCase()) {
       return forbidden()
     }
+
+    const parsed = ProfilePutSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) {
+      return validationFail(parsed.error.issues[0]?.message, parsed.error.flatten())
+    }
+    const body = parsed.data
+    logger.info({ username, fields: Object.keys(body) }, '[API] Profile PUT')
 
     const updateData: Record<string, string | null | boolean> = {}
 
@@ -207,23 +271,21 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       updateData.username = body.username
     }
 
-    const allowedFields = [
+    // الحقول القابلة لـnull تُحفظ كما أُرسلت (بما فيها '' للأسماء والصور)،
+    // تماماً كما قبل Batch 8؛ الـschema وحده هو ما تغيّر.
+    const nullableFields = [
+      'avatarUrl',
+      'bannerUrl',
       'displayName',
       'firstName',
       'lastName',
-      'bio',
-      'websiteUrl',
-      'twitterUrl',
-      'instagramUrl',
-      'tiktokUrl',
-      'youtubeUrl',
-      'githubUrl',
-      'accentColor',
-      'avatarUrl',
-      'bannerUrl',
-      'profileVisibility',
-      'hideJoinDate',
-    ]
+    ] as const
+    for (const field of nullableFields) {
+      if (body[field] !== undefined) updateData[field] = body[field]
+    }
+
+    if (body.bio !== undefined) updateData.bio = body.bio || null
+
     const urlFields = [
       'websiteUrl',
       'twitterUrl',
@@ -231,47 +293,19 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       'tiktokUrl',
       'youtubeUrl',
       'githubUrl',
-    ]
-    const booleanFields = ['hideJoinDate']
-    const nullableFields = ['avatarUrl', 'bannerUrl', 'displayName', 'firstName', 'lastName']
-    const allowedVisibility = ['everyone', 'followers', 'nobody']
-
-    for (const field of allowedFields) {
+    ] as const
+    for (const field of urlFields) {
       if (body[field] !== undefined) {
-        if (field === 'profileVisibility') {
-          if (!allowedVisibility.includes(body[field])) {
-            return validationFail('Invalid profile visibility')
-          }
-
-          updateData[field] = body[field]
-          continue
-        }
-
-        if (field === 'accentColor') {
-          const value = String(body[field] || '').trim()
-
-          if (value && !/^#([0-9A-F]{3}){1,2}$/i.test(value)) {
-            return validationFail('Invalid accent color')
-          }
-
-          updateData[field] = value || null
-          continue
-        }
-
-        if (booleanFields.includes(field)) {
-          updateData[field] = Boolean(body[field])
-        } else if (nullableFields.includes(field)) {
-          updateData[field] = body[field]
-        } else {
-          const value = body[field] || null
-          if (urlFields.includes(field) && value) {
-            updateData[field] = sanitizeUrl(value) || null
-          } else {
-            updateData[field] = value
-          }
-        }
+        const value = body[field]
+        updateData[field] = value ? sanitizeUrl(value) || null : null
       }
     }
+
+    if (body.accentColor !== undefined) updateData.accentColor = body.accentColor || null
+    if (body.profileVisibility !== undefined) {
+      updateData.profileVisibility = body.profileVisibility
+    }
+    if (body.hideJoinDate !== undefined) updateData.hideJoinDate = body.hideJoinDate
 
     const updatedUser = await db.user.update({
       where: { id: neonUser.id },
