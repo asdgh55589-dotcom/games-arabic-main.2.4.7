@@ -1405,7 +1405,7 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     order: 0,
     views: 0,
     clicksCount: 0,
-    publishAt: null,
+    publishAt: '1970-01-01T00:00:00.000Z',
     expiresAt: null,
   },
   modComment: {
