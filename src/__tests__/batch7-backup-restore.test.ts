@@ -295,13 +295,25 @@ describe('JSON backup restore — Option A', () => {
   })
 
   it('orphans skip, optional FKs null, self-references order, failure rolls back everything', async () => {
-    const { client, store } = makeClient({
-      game: [{ id: 'g1', slug: 'game', name: 'Game' }],
-    })
+    const { client, store } = makeClient()
     const report = await restoreJsonBackup(
       {
         data: {
           user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [
+            {
+              id: 'g1',
+              slug: 'game',
+              name: 'Game',
+              tagline: 't',
+              description: 'd',
+              bannerUrl: 'https://example.com/b.png',
+              thumbnailUrl: 'https://example.com/t.png',
+              category: 'rpg',
+              platform: 'pc',
+              releaseYear: 2024,
+            },
+          ],
           mod: [
             // Optional sectionId points at reference-only config that
             // does not exist in the target: nulled, row still inserts.
@@ -409,7 +421,6 @@ describe('JSON backup restore — post-review hardening', () => {
   it('collided Owner identity blocks official mod, sticky news, and every dependent', async () => {
     const { client, store } = makeClient({
       user: [{ ...OWNER }],
-      game: [gameRow()],
       team: [{ id: 'team-existing', slug: 'official-team', name: 'Official', isOfficial: true }],
     })
     const report = await restoreJsonBackup(
@@ -420,6 +431,7 @@ describe('JSON backup restore — post-review hardening', () => {
             { id: 'evil1', username: 'notowner', email: 'owner@example.com' },
             { id: 'u1', username: 'alice', email: 'alice@example.com' },
           ],
+          game: [gameRow()],
           team: [
             // Slug collision with the existing official team.
             { id: 'team-evil', slug: 'official-team', name: 'Fake Official', isOfficial: true },
@@ -479,7 +491,7 @@ describe('JSON backup restore — post-review hardening', () => {
               userId: 'evil1',
               modId: 'm1',
               kind: 'image',
-              provider: 'x',
+              provider: 'freeimage',
               originalUrl: 'https://e/x',
             },
             {
@@ -487,7 +499,7 @@ describe('JSON backup restore — post-review hardening', () => {
               userId: 'u1',
               modId: 'm-evil',
               kind: 'image',
-              provider: 'x',
+              provider: 'freeimage',
               originalUrl: 'https://e/y',
             },
           ],
@@ -626,7 +638,8 @@ describe('JSON backup restore — post-review hardening', () => {
             },
             {
               id: 'r3',
-              targetType: 'mod',
+              targetType: 'user',
+              targetUserId: 'u1',
               reason: 'spam',
               reporterId: 'u1',
               status: 'resolved',
@@ -860,5 +873,245 @@ describe('JSON backup restore — post-review hardening', () => {
     expect(JSON_BACKUP_FOREIGN_KEYS.platformView?.userId).toBe('user')
     expect(JSON_BACKUP_FOREIGN_KEYS.uTMTracking?.userId).toBe('user')
     expect(JSON_BACKUP_FOREIGN_KEYS.commentLike?.userId).toBe('user')
+  })
+
+  it('structural attribution: pre-existing and cross-mod parents never attach', async () => {
+    const { client, store } = makeClient({
+      user: [{ ...OWNER }],
+      game: [gameRow({ id: 'g-existing', slug: 'existing-game' })],
+      mod: [{ id: 'm-existing', slug: 'existing-mod', authorId: 'owner1', gameId: 'g-existing' }],
+      modComment: [{ id: 'c-existing', modId: 'm-existing', text: 'trusted' }],
+      modFile: [{ id: 'f-existing', modId: 'm-existing', title: 'F' }],
+      team: [{ id: 'team-existing', slug: 'official', name: 'Official', isOfficial: true }],
+      achievement: [{ id: 'ach1', name: 'A' }],
+    })
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow(), gameRow({ id: 'g2', slug: 'game-two' })],
+          category: [
+            { id: 'cat1', name: 'C', slug: 'c', gameId: 'g2' },
+            { id: 'cat-existing', name: 'X', slug: 'x', gameId: 'g-existing' },
+          ],
+          mod: [
+            // Category belongs to g2, mod to g1: pointer nulled.
+            validMod({ categoryId: 'cat1', previousVersionId: 'm-existing' }),
+            validMod({ id: 'm2', slug: 'mod-two', gameId: 'g2', previousVersionId: 'm1' }),
+            // Required game parent pre-existing: row skips entirely.
+            validMod({ id: 'm3', slug: 'mod-three', gameId: 'g-existing' }),
+          ],
+          modVersion: [{ id: 'v1', modId: 'm2', version: '2', createdBy: 'u1' }],
+          modFile: [
+            // Version belongs to m2, file to m1: versionId nulled.
+            {
+              id: 'f1',
+              modId: 'm1',
+              versionId: 'v1',
+              parentId: 'f-existing',
+              title: 'F',
+              version: '1',
+              fileSize: '1',
+              fileFormat: 'zip',
+            },
+            {
+              id: 'f2',
+              modId: 'm2',
+              parentId: 'f1',
+              title: 'F',
+              version: '1',
+              fileSize: '1',
+              fileFormat: 'zip',
+            },
+          ],
+          modComment: [
+            {
+              id: 'c1',
+              modId: 'm1',
+              userId: 'u1',
+              parentId: 'c-existing',
+              text: 'hi',
+              guestName: 'owner',
+            },
+            { id: 'c2', modId: 'm2', userId: 'u1', parentId: 'c1', text: 'cross-mod parent' },
+            { id: 'c3', modId: 'm-existing', userId: 'u1', text: 'on trusted mod' },
+          ],
+          endorsement: [{ id: 'e1', userId: 'u1', modId: 'm-existing', value: 'fire' }],
+          bookmark: [{ id: 'b1', userId: 'u1', modId: 'm-existing' }],
+          teamAchievement: [
+            {
+              id: 'ta1',
+              teamId: 'team-existing',
+              achievementId: 'ach1',
+              earnedAt: '2026-01-01T00:00:00.000Z',
+              progress: 100,
+            },
+          ],
+          tierHistory: [{ id: 'th9', userId: 'u1', fromTier: 5, toTier: 5, reason: 'admin' }],
+          notification: [
+            {
+              id: 'n9',
+              userId: 'u1',
+              type: 'mod_featured',
+              title: 't',
+              message: 'm',
+              targetType: 'mod',
+              targetId: 'm-existing',
+              targetSlug: 'existing-mod',
+            },
+          ],
+        },
+      },
+      client,
+    )
+    const m1 = store.mod.find((m) => m.id === 'm1')
+    expect(m1?.categoryId).toBeNull()
+    expect(m1?.previousVersionId).toBeNull()
+    expect(store.mod.map((m) => m.id).sort()).toEqual(['m-existing', 'm1', 'm2'])
+    // m2 previous version m1 is a different game: nulled.
+    expect(store.mod.find((m) => m.id === 'm2')?.previousVersionId).toBeNull()
+    expect(store.category.map((c) => c.id)).toEqual(['cat1'])
+    const f1 = store.modFile.find((f) => f.id === 'f1')
+    expect(f1?.versionId).toBeNull()
+    expect(f1?.parentId).toBeNull()
+    expect(store.modFile.find((f) => f.id === 'f2')?.parentId).toBeNull()
+    expect(store.modComment.find((c) => c.id === 'c1')?.parentId).toBeNull()
+    expect(store.modComment.find((c) => c.id === 'c1')?.guestName).toBeNull()
+    expect(store.modComment.find((c) => c.id === 'c2')?.parentId).toBeNull()
+    expect(store.modComment.some((c) => c.id === 'c3')).toBe(false)
+    expect(store.endorsement ?? []).toEqual([])
+    expect(store.bookmark ?? []).toEqual([])
+    expect(store.teamAchievement ?? []).toEqual([])
+    expect(store.tierHistory[0]).toMatchObject({ fromTier: 0, toTier: 0, reason: 'auto' })
+    expect(store.notification[0].targetId).toBeNull()
+    expect(store.notification[0].targetSlug).toBeNull()
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm3', reason: 'dependency-blocked' }),
+    )
+  })
+
+  it('concurrent same-ID insert is not adopted: ownership from returned rows only', async () => {
+    const { client, store } = makeClient()
+    // Simulate Prisma createManyAndReturn where a concurrent transaction
+    // already inserted game g1: our statement returns only g2.
+    const gameDelegate = client.game as unknown as Record<string, unknown>
+    const originalCreate = gameDelegate.createMany as (a: {
+      data: Row[]
+    }) => Promise<{ count: number }>
+    gameDelegate.createManyAndReturn = async ({ data }: { data: Row[] }) => {
+      const mine = data.filter((r) => r.id !== 'g1')
+      // Concurrent row lands with different content.
+      ;(store.game ??= []).push({ id: 'g1', slug: 'concurrent', name: 'Concurrent' })
+      await originalCreate({ data: mine, skipDuplicates: true } as never)
+      return mine.map((r) => ({ id: r.id }))
+    }
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow(), gameRow({ id: 'g2', slug: 'game-two' })],
+          mod: [validMod(), validMod({ id: 'm2', slug: 'mod-two', gameId: 'g2' })],
+        },
+      },
+      client,
+    )
+    // Child of the concurrently-inserted g1 must not attach to it.
+    expect(store.mod.map((m) => m.id)).toEqual(['m2'])
+    expect(report.inserted.game).toBe(1)
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'game', key: 'g1', reason: 'database-duplicate' }),
+    )
+  })
+
+  it('string-state, plural-URL, and URL-smuggling validation', async () => {
+    const { client, store } = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          mod: [
+            validMod({ id: 'mx1', slug: 'x1', galleryUrls: '["javascript:alert(1)"]' }),
+            validMod({
+              id: 'mx2',
+              slug: 'x2',
+              galleryUrls: '["https://e/a.png", " data:text/html,x"]',
+            }),
+            validMod({ id: 'mx3', slug: 'x3', trailerUrl: ' javascript:alert(1)' }),
+            validMod({ id: 'mx4', slug: 'x4', trailerUrl: '/\\evil.example/x' }),
+            validMod({ id: 'm1', galleryUrls: '["https://e/a.png"]' }),
+          ],
+          endorsement: [
+            { id: 'e1', userId: 'u1', modId: 'm1', value: 'bogus' },
+            { id: 'e2', userId: 'u1', modId: 'm1', value: 'fire' },
+          ],
+          creatorRequest: [
+            {
+              id: 'cr1',
+              userId: 'u1',
+              track: 'owner',
+              portfolioLinks: 'https://e, javascript:alert(1)',
+            },
+          ],
+          ticket: [
+            {
+              id: 'tk1',
+              subject: 's',
+              description: 'd',
+              userId: 'u1',
+              status: 'bogus',
+              category: 'bug',
+            },
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.mod.map((m) => m.id)).toEqual(['m1'])
+    expect(store.endorsement.map((e) => e.id)).toEqual(['e2'])
+    expect(store.creatorRequest ?? []).toEqual([])
+    expect(store.ticket ?? []).toEqual([])
+  })
+
+  it('object input: toJSON/getter smuggling cannot bypass the measured clone', async () => {
+    const { client, store } = makeClient()
+    const evil = {
+      data: { user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }] },
+      toJSON: () => ({ data: {} }),
+    }
+    const report = await restoreJsonBackup(evil, client)
+    expect(report.inserted.user).toBe(1)
+    expect(store.user).toHaveLength(1)
+    const cyclic: Record<string, unknown> = { data: {} }
+    cyclic.self = cyclic
+    await expect(restoreJsonBackup(cyclic, client)).rejects.toThrow(/circular|serializable/)
+  })
+
+  it('insert chunking respects bind-parameter limits for wide tables', async () => {
+    const { client } = makeClient()
+    const sizes: number[] = []
+    const modDelegate = client.mod as unknown as Record<string, unknown>
+    const original = modDelegate.createMany as (a: {
+      data: Row[]
+      skipDuplicates: boolean
+    }) => Promise<{ count: number }>
+    modDelegate.createMany = async (args: { data: Row[]; skipDuplicates: boolean }) => {
+      sizes.push(args.data.length)
+      return original(args)
+    }
+    const mods = Array.from({ length: 1500 }, (_, i) => validMod({ id: `m${i}`, slug: `mod-${i}` }))
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          mod: mods,
+        },
+      },
+      client,
+    )
+    expect(sizes.length).toBeGreaterThan(1)
+    // mod has ~86 allowlisted fields: chunk x fields < 65,535.
+    for (const size of sizes) expect(size * 86).toBeLessThan(65_535)
   })
 })

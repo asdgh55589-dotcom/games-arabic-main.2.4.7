@@ -195,6 +195,8 @@ schema model is classified exactly once in `src/lib/backup.ts`:
 **Restore is insert-only and collision-safe** (`restoreJsonBackup`).
 The artifact (object, JSON string, or JSON/gzip bytes) is rejected
 before parsing if its decompressed JSON exceeds the strict byte cap
+(object input is deep-cloned under the same measured cap before
+processing, so `toJSON`/getters cannot bypass it)
 (`JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes`, 64 MiB; row caps also
 apply), then sanitized and strictly row-validated: required fields,
 nullability, Prisma enum values, Int32/BigInt-int8/finite-float
@@ -203,29 +205,33 @@ non-blank with no whitespace, control, or zero-width characters; no
 surrounding whitespace). An invalid row is skipped individually as
 `invalid-row` with the precise fields in the report detail — never
 coerced, field-trimmed, or allowed to roll back valid rows. Rows are
-only ever INSERTed (`createMany` + `skipDuplicates`) inside **one
-transaction** — a genuine database/infrastructure failure rolls the
+only ever INSERTed (`createManyAndReturn` + `skipDuplicates`,
+column-aware chunked under PostgreSQL's bind-parameter limit) inside
+**one transaction** — a genuine database/infrastructure failure rolls the
 whole restore back, so no partial state is left behind, and the
 skip/insert report is returned only after commit. Validation,
 collision, and dependency skips are reported outcomes, not failures.
 Nothing is updated, upserted, merged, or resolved by email matching:
 ID, email, username, slug, and composite-unique collisions (against
 the database — pre-checked — or within the artifact) skip the
-incoming row with a reason. A parent row is available to children
-only after its insertion is verified by re-querying the inserted
-ids; a database-skipped parent is reported by its real id
-(`database-duplicate`) and its children skip as
-`dependency-blocked`, transitively, instead of attaching to a
-pre-existing row or failing a foreign key. Rows whose required
-parent exists nowhere skip as `missing-parent`; nullable foreign
-keys to unknown parents are nulled. Structural children (files,
-download links, tabs, videos, team structure, ticket messages,
-histories) may only attach to a parent inserted by the same restore,
-never to a pre-existing trusted parent; categorisation/interaction
-links to verified pre-existing non-user parents (a mod's game, a
-bookmark's mod) are allowed, except team/series affiliation and
-upload/analytics file pointers, which are nulled when they name a
-pre-existing parent. Manual runbook: prepare the target with
+incoming row with a reason. **Restore-session ownership:** a record
+becomes a valid parent only when `createManyAndReturn` proves this
+restore inserted it — never by ID existence after the fact — so a
+concurrent same-ID insert cannot be adopted and its would-be children
+block. Every non-user reference (structural, categorisation, and
+interaction alike) requires an owned parent: required references to
+pre-existing parents skip as `dependency-blocked`, optional pointers
+are nulled, self-references to pre-existing rows are nulled, and
+composite checks stop cross-mod/cross-game attachment (category/game,
+file/version, comment/file parents, download file/link, report
+target, upload/mod author). A database-skipped parent is reported by
+its real id (`database-duplicate`) and its children skip transitively.
+Rows whose required parent exists nowhere skip as `missing-parent`.
+Deliberate consequence: JSON restore is a fresh-database/new-content
+restore — content for pre-existing games/mods/teams does not merge
+into them. The PostgreSQL integration suite runs in CI against an
+isolated temporary PostgreSQL 16 service (`backup-restore-postgres`
+job), including concurrent same-ID restores. Manual runbook: prepare the target with
 `prisma migrate deploy`, preserve/re-provision the trusted Owner
 out of band, run `restoreJsonBackup` once, then review its report —
 every skip is a deliberate operator decision to resolve by hand, not
@@ -269,11 +275,13 @@ comments restore hidden and unpinned with zeroed likes; reports
 restore as `new` with no assignee, resolution, action, fraud score,
 or repeat-offense level, and fraud signals/history reset; ticket
 status/priority/assignment reset and ticket messages are never
-internal; tier history cannot raise a tier (`toTier` reset to
-`fromTier`, trigger stripped); workflow history resets to `DRAFT`;
+internal; tier history restores at tier 0 (`fromTier` and `toTier`
+both reset, trigger stripped); team achievements and interaction
+rows against pre-existing content do not restore at all (achievement
+definitions are reference-only, so no owned parent exists); workflow history resets to `DRAFT`;
 custom tabs restore invisible; team achievements restore at zero
-progress; notifications restore already-read with actor/target-URL
-stripped. Legitimate content still restores in that safe state; a
+progress; notifications restore already-read with actor and all
+target pointers stripped; ghost/guest display identities are stripped. Legitimate content still restores in that safe state; a
 trusted operator re-publishes, re-features, re-marks official, and
 re-grants roles deliberately afterwards. Sessions, API keys, reset
 links, and OAuth links do not return — users sign in again and keys

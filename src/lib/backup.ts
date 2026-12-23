@@ -860,7 +860,8 @@ const JSON_BACKUP_FIELD_TYPES: Record<
  * (searchClick/platformView/uTMTracking). Polymorphic pointers that are
  * not foreign keys (notification.targetId, pointsTransaction.referenceId
  * — the latter reference-only) are not in this map; notification
- * targetUrl is stripped on restore instead.
+ * targetId/targetType/targetSlug/targetTitle/targetUrl are stripped
+ * on restore so no polymorphic pointer to pre-existing content survives.
  *
  * Identity policy (restore): a row may reference a user ONLY if that
  * user row was itself inserted by this restore. References to a
@@ -999,44 +1000,28 @@ export const JSON_BACKUP_OPTIONAL_FOREIGN_KEYS = new Set<string>([
 ])
 
 /**
- * Structural children that may only attach to a parent inserted by
- * this restore. Attaching an untrusted download link/tab/message to
- * a pre-existing trusted parent is not a verified-safe existence.
+ * Restore-session ownership policy (third remediation): EVERY
+ * non-user foreign/reference field requires a parent positively
+ * verified as inserted by THIS restore operation (the ownership map
+ * in restoreJsonBackup). A restored record never attaches to a
+ * pre-existing record — structural, categorisation, or interaction
+ * alike — and never to another mod's data (composite checks in
+ * restoreJsonBackup). Required references to pre-existing parents
+ * skip the row; optional references are nulled. Reference-only
+ * parents (section/homepageAd/achievement) are never inserted, so
+ * rows requiring them (adClick, teamAchievement) never restore and
+ * optional pointers to them (mod.sectionId) are nulled. Consequence,
+ * deliberate: JSON restore is a fresh-database / new-content restore;
+ * content belonging to pre-existing accounts/games/mods does not
+ * merge into them and needs deliberate operator re-attribution.
  */
-const JSON_BACKUP_INSERTED_PARENT_REQUIRED = new Set<string>([
-  'modFile.modId',
-  'modFileLink.fileId',
-  'modVideoGroup.modId',
-  'modVideo.groupId',
-  'modTeamMember.modId',
-  'modContactLink.modId',
-  'modCustomTab.modId',
-  'notificationLog.notificationId',
-  'reportFraudSignal.reportId',
-  'reportStatusHistory.reportId',
-  'teamContactLink.teamId',
-  'teamCustomTab.teamId',
-  'teamMembership.teamId',
-  'ticketMessage.ticketId',
-  'ticketTag.ticketId',
-  'workflowEntry.modId',
-  'modVersion.modId',
-])
-
-/**
- * Affiliation pointers nulled when they name a pre-existing parent
- * that was not restored: a restored draft mod must not claim an
- * existing official team/series, and an upload/analytics row must
- * not attach itself to an existing mod/file/link. Blocked artifact
- * parents still skip the row (dependency-blocked), never null.
- */
-const JSON_BACKUP_PREEXISTING_PARENT_NULLED = new Set<string>([
-  'downloadClick.fileId',
-  'downloadClick.linkId',
-  'mod.seriesId',
-  'mod.teamId',
-  'uploadAsset.modId',
-])
+const JSON_BACKUP_INSERTED_PARENT_REQUIRED = new Set<string>(
+  Object.entries(JSON_BACKUP_FOREIGN_KEYS).flatMap(([delegate, fks]) =>
+    Object.entries(fks ?? {})
+      .filter(([, parent]) => parent !== 'user')
+      .map(([field]) => `${delegate}.${field}`),
+  ),
+)
 
 /**
  * Required scalar fields per table (non-nullable, no schema default),
@@ -1206,6 +1191,69 @@ export const JSON_BACKUP_ENUM_FIELDS: Partial<
     toStatus: ['new', 'under_review', 'confirmed', 'rejected', 'pending', 'resolved', 'reopened'],
     action: ['none', 'warned', 'content_hidden', 'content_deleted', 'temp_ban', 'perm_ban'],
   },
+  // String-coded state fields (schema comments / route contracts).
+  // Unknown values are invalid rows, never restored verbatim.
+  creatorRequest: { track: ['publisher', 'translator'] },
+  endorsement: { value: ['fire', 'sparkle', 'thumbsup', 'thumbsdown'] },
+  commentLike: { value: ['like', 'dislike'] },
+  mod: {
+    workflowStatus: ['DRAFT', 'IN_REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED', 'REJECTED'],
+    translationType: ['official', 'unofficial'],
+  },
+  workflowEntry: {
+    fromStatus: ['DRAFT', 'IN_REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED', 'REJECTED'],
+    toStatus: ['DRAFT', 'IN_REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED', 'REJECTED'],
+  },
+  modFileLink: { provider: ['direct', 'freeimage', 'ia'] },
+  modContactLink: { type: ['mail', 'website', 'telegram', 'twitter', 'youtube'] },
+  teamContactLink: { type: ['mail', 'website', 'telegram', 'twitter', 'youtube'] },
+  tierHistory: { reason: ['auto', 'manual', 'admin'] },
+  news: {
+    category: ['general', 'update', 'announcement', 'event'],
+    type: ['ticker', 'featured'],
+  },
+  modRequest: {
+    status: ['open', 'accepted', 'in_progress', 'completed', 'cancelled', 'rejected'],
+  },
+  notificationLog: {
+    channel: ['in_app', 'email', 'telegram'],
+    status: ['pending', 'processing', 'sent', 'skipped', 'failed', 'dead_letter'],
+  },
+  ticket: {
+    status: ['open', 'in_progress', 'waiting', 'resolved', 'closed'],
+    category: ['bug', 'feature', 'question', 'other'],
+    priority: ['low', 'medium', 'high', 'urgent'],
+  },
+  brokenImage: { status: ['detected', 'fixed', 'ignored'] },
+  imageHealthLog: { status: ['completed', 'failed', 'skipped', 'in_progress'] },
+  uploadAsset: { kind: ['image', 'file'], provider: ['freeimage', 'ia'] },
+  notification: {
+    type: [
+      'comment_reply',
+      'like',
+      'mod_endorse',
+      'mod_endorse_milestone',
+      'mod_featured',
+      'tier_upgrade',
+      'special_role_assigned',
+      'special_role_removed',
+      'admin_action',
+      'admin_user_register',
+      'admin_request',
+      'admin_report',
+      'admin_milestone',
+      'mod_submitted',
+      'mod_approved',
+      'mod_rejected',
+      'mod_published',
+      'mod_scheduled',
+      'new_comment',
+      'new_report',
+      'new_version',
+      'backup_completed',
+      'system_alert',
+    ],
+  },
 }
 
 /**
@@ -1340,7 +1388,7 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
   },
   team: { isOfficial: false, isFeatured: false, order: 0, modCount: 0, views: 0, archivedAt: null },
   teamCustomTab: { visible: false },
-  tierHistory: { reason: 'auto' },
+  tierHistory: { reason: 'auto', fromTier: 0, toTier: 0 },
   news: {
     type: 'ticker',
     isSticky: false,
@@ -1365,8 +1413,11 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
   reportStatusHistory: { fromStatus: null, toStatus: 'new' },
   ticket: { status: 'open', priority: 'medium' },
   ticketMessage: { isInternal: false },
-  teamAchievement: { progress: 0 },
+  teamAchievement: { progress: 0, earnedAt: '1970-01-01T00:00:00.000Z' },
+  notificationPreference: { emailEnabled: false, pushEnabled: false, dailySummary: false },
+  modTeamMember: { role: 'مترجم' },
   brokenImage: { status: 'detected' },
+  downloadClick: { linkUrl: '' },
 }
 
 /** Fields stripped to null on restore (review/moderation/actor state). */
@@ -1378,7 +1429,11 @@ export const JSON_BACKUP_RESTORE_STRIPPED_FIELDS: Partial<
   workflowEntry: fields('reason notes'),
   tierHistory: fields('triggeredBy notes'),
   modRequest: fields('rejectionReason acceptedBy acceptedAt'),
-  notification: fields('actorId actorUsername actorAvatarUrl targetUrl readAt'),
+  notification: fields(
+    'actorId actorUsername actorAvatarUrl targetType targetId targetSlug targetTitle targetUrl readAt',
+  ),
+  teamMembership: fields('ghostName ghostEmail ghostAvatarUrl ghostBio'),
+  modComment: fields('guestName guestAvatar'),
   notificationLog: fields('errorMessage sentAt deliveredAt openedAt clickedAt'),
   report: fields('assignedToId resolution resolvedAt actionTaken actionAt'),
   reportStatusHistory: fields('action resolution actorId'),
@@ -1638,18 +1693,57 @@ export function validateJsonBackupRow(
         continue
       }
       // URL-bearing fields must not carry script/data schemes into
-      // hrefs: http(s) or a plain relative path only.
-      if (
-        (field === 'url' ||
-          field.endsWith('Url') ||
-          field === 'linkUrl' ||
-          field === 'storeLink') &&
-        cleanValue.length > 0 &&
-        (cleanValue.startsWith('//') ||
-          (/^[a-z][a-z0-9+.-]*:/i.test(cleanValue) && !/^https?:\/\//i.test(cleanValue)))
-      ) {
-        errors.push(`${field}: URL scheme is not http(s) or relative`)
-        continue
+      // hrefs: http(s) or a plain relative path only. Leading
+      // whitespace/control/backslash smuggling (' javascript:',
+      // '\\evil.example', '/\\evil.example') is rejected, and
+      // plural/list fields (galleryUrls, storeLinks, portfolioLinks,
+      // portfolioUrls, hiddenTabs-style JSON/comma lists) have every
+      // contained URL checked the same way.
+      const isUrlField =
+        field === 'url' ||
+        field.endsWith('Url') ||
+        field.endsWith('Urls') ||
+        field === 'link' ||
+        field === 'linkUrl' ||
+        field === 'storeLink' ||
+        field === 'storeLinks' ||
+        field === 'portfolioLinks' ||
+        field === 'thumbnail' ||
+        field === 'originalUrl' ||
+        field === 'wrappedUrl'
+      if (isUrlField && cleanValue.length > 0) {
+        const candidates: string[] = []
+        const trimmed = cleanValue.trim()
+        if (trimmed.startsWith('[')) {
+          try {
+            const parsedList: unknown = JSON.parse(trimmed)
+            if (!Array.isArray(parsedList) || parsedList.some((v) => typeof v !== 'string')) {
+              errors.push(`${field}: URL list is not a JSON array of strings`)
+              continue
+            }
+            candidates.push(...(parsedList as string[]))
+          } catch {
+            errors.push(`${field}: URL list is not valid JSON`)
+            continue
+          }
+        } else if (field.endsWith('s') && cleanValue.includes(',')) {
+          candidates.push(...cleanValue.split(','))
+        } else {
+          candidates.push(cleanValue)
+        }
+        const unsafe = candidates.some(
+          (candidate) =>
+            candidate.length > 0 &&
+            (candidate !== candidate.trim() ||
+              ZERO_WIDTH_OR_CONTROL.test(candidate) ||
+              candidate.includes('\\') ||
+              candidate.startsWith('//') ||
+              (/^[a-z][a-z0-9+.-]*:/i.test(candidate) && !/^https?:\/\//i.test(candidate))),
+        )
+        if (unsafe) {
+          errors.push(`${field}: URL scheme is not http(s) or relative`)
+          continue
+        }
       }
     }
     if (typeof cleanValue === 'number' || typeof cleanValue === 'string') {
@@ -1720,8 +1814,8 @@ export interface JsonBackupInvalidRow {
  * (JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes, on the decompressed
  * JSON) is enforced BEFORE parsing/processing; oversized or
  * malformed serialized input is rejected with an error, never
- * trimmed or partially read. Object input is measured by its
- * serialized size.
+ * trimmed or partially read. Object input is deep-cloned under the
+ * same measured cap before processing (see below).
  */
 function parseJsonBackupInput(payload: unknown): unknown {
   const limit = JSON_BACKUP_RESTORE_LIMITS.maxPayloadBytes
@@ -1758,17 +1852,65 @@ function parseJsonBackupInput(payload: unknown): unknown {
     }
   }
   if (payload !== null && typeof payload === 'object') {
-    let serialized: string | undefined
-    try {
-      serialized = JSON.stringify(payload, (_key, value: unknown) =>
-        typeof value === 'bigint' ? value.toString() : value,
-      )
-    } catch {
-      return reject('payload is not serializable JSON (circular or unsupported value)')
+    // Already-parsed object input: the bytes were spent by the caller,
+    // so the cap is enforced by a measured deep clone BEFORE any
+    // sanitizer processing. The clone is built only from plain
+    // objects/arrays/primitives (Date/BigInt normalised); toJSON,
+    // getters, prototypes, functions, and cycles cannot smuggle
+    // unmeasured or mutable content past the cap — what is measured
+    // is exactly what is processed.
+    let measured = 0
+    const seen = new Set<object>()
+    const clone = (value: unknown, depth: number): unknown => {
+      if (depth > 64) return reject('payload nesting too deep')
+      if (value === null || typeof value === 'boolean') {
+        measured += 8
+        return value
+      }
+      if (typeof value === 'number') {
+        measured += 24
+        return value
+      }
+      if (typeof value === 'bigint') {
+        const text = value.toString()
+        measured += text.length + 2
+        return text
+      }
+      if (typeof value === 'string') {
+        measured += Buffer.byteLength(value, 'utf-8') + 2
+        if (measured > limit) reject(`payload exceeds ${limit} bytes`)
+        return value
+      }
+      if (value instanceof Date) {
+        measured += 32
+        return value.toISOString()
+      }
+      if (Array.isArray(value)) {
+        if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
+        seen.add(value)
+        measured += 2
+        const out = value.map((item) => clone(item, depth + 1))
+        seen.delete(value)
+        return out
+      }
+      if (isPlainRecord(value)) {
+        if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
+        seen.add(value)
+        const out: Record<string, unknown> = {}
+        for (const [key, item] of Object.entries(value)) {
+          if (key === 'toJSON') continue
+          measured += Buffer.byteLength(key, 'utf-8') + 4
+          if (measured > limit) reject(`payload exceeds ${limit} bytes`)
+          out[key] = clone(item, depth + 1)
+        }
+        seen.delete(value)
+        return out
+      }
+      return reject('payload is not serializable JSON (unsupported value)')
     }
-    if (serialized !== undefined && Buffer.byteLength(serialized, 'utf-8') > limit) {
-      reject(`payload exceeds ${limit} bytes`)
-    }
+    const cloned = clone(payload, 0)
+    if (measured > limit) reject(`payload exceeds ${limit} bytes`)
+    return cloned
   }
   return payload
 }
@@ -1806,7 +1948,7 @@ export interface SanitizedJsonBackupPayload {
 }
 
 const JSON_BACKUP_CAVEAT =
-  'CONFIDENTIAL: this JSON fallback artifact is partial (data-only) and may contain sensitive PII and private content (emails, IP addresses, tickets, reports, unpublished content). Store and transfer it encrypted with restricted, audited access, like a pg_dump. Only allowlisted tables/fields are included; credential tables, privilege/role fields, and operational security state are excluded and must be re-issued or re-granted deliberately after restore. Operational configuration (site settings incl. maintenance mode and download trusted hosts, quotas, tier thresholds, role/template/ad/section/achievement definitions, points/usage/storage counters) is reference-only under `referenceOnly` and must NEVER be applied by a restore. There is no automated restore endpoint: restore is the operator-run, insert-only, collision-safe procedure in docs/BACKUP-STRATEGY.md §7 (restoreJsonBackup), which never updates, upserts, or email-matches existing rows. Restore references a user only when that user was inserted by the same restore: rows attributed to a collided/blocked identity or to any pre-existing user (including the Owner) are skipped, privilege-adjacent trust indicators are reset to safe defaults, invalid rows skip individually with reasons, and payloads over the documented byte cap are rejected before parsing. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, preserve the existing trusted Owner independently of this artifact, and run any legacy artifact through sanitizeJsonBackupPayload before importing.'
+  'CONFIDENTIAL: this JSON fallback artifact is partial (data-only) and may contain sensitive PII and private content (emails, IP addresses, tickets, reports, unpublished content). Store and transfer it encrypted with restricted, audited access, like a pg_dump. Only allowlisted tables/fields are included; credential tables, privilege/role fields, and operational security state are excluded and must be re-issued or re-granted deliberately after restore. Operational configuration (site settings incl. maintenance mode and download trusted hosts, quotas, tier thresholds, role/template/ad/section/achievement definitions, points/usage/storage counters) is reference-only under `referenceOnly` and must NEVER be applied by a restore. There is no automated restore endpoint: restore is the operator-run, insert-only, collision-safe procedure in docs/BACKUP-STRATEGY.md §7 (restoreJsonBackup), which never updates, upserts, or email-matches existing rows. Restore references a user only when that user was inserted by the same restore: rows attributed to a collided/blocked identity or to any pre-existing user (including the Owner) are skipped, privilege-adjacent trust indicators are reset to safe defaults (tier history to tier 0, achievements/interactions against pre-existing content do not restore), restored records attach only to records inserted by the same restore, invalid rows skip individually with reasons, and payloads over the documented byte cap are rejected before parsing. Schema, enums, indexes, pg_trgm, sequences, and RLS require pg_dump. Restore to a DB prepared with `prisma migrate deploy`, preserve the existing trusted Owner independently of this artifact, and run any legacy artifact through sanitizeJsonBackupPayload before importing.'
 
 /**
  * Restore-compat guard for legacy (pre-Batch-7) and untrusted JSON
@@ -1975,6 +2117,17 @@ interface JsonBackupRestoreDelegate {
     data: Array<Record<string, unknown>>
     skipDuplicates: boolean
   }) => Promise<{ count: number }>
+  /**
+   * Prisma 6 / PostgreSQL: returns exactly the rows THIS statement
+   * inserted. That returned set — never ID existence after the fact —
+   * is the restore-session ownership proof, so a concurrent insert
+   * with the same ID can never be mistaken for a restore insertion.
+   */
+  createManyAndReturn?: (args: {
+    data: Array<Record<string, unknown>>
+    skipDuplicates: boolean
+    select: { id: boolean }
+  }) => Promise<Array<Record<string, unknown>>>
 }
 
 export interface JsonBackupRestoreClient {
@@ -2088,10 +2241,15 @@ function uniqueTupleKey(
  *   row that was not inserted skip as dependency-blocked instead of
  *   attaching to a pre-existing row or failing a foreign key.
  * - Unique constraints (slugs, pairs, ...) are pre-checked against
- *   the database and within the artifact; a parent is marked
- *   available only after its insertion is verified by re-querying
- *   the inserted ids, so a database-skipped parent never unblocks
- *   its children.
+ *   the database and within the artifact. Restore-session ownership:
+ *   a record becomes a valid parent only when createManyAndReturn
+ *   proves this restore inserted it — never by ID existence — so a
+ *   concurrent same-ID insert cannot be adopted and its would-be
+ *   children block. Every non-user reference requires an owned
+ *   parent (required: skip; optional: null), self-references to
+ *   pre-existing rows are nulled, and composite checks stop
+ *   cross-mod/cross-game attachment (category/game, file/version,
+ *   comment/file parents, download file/link, report target).
  * - Privilege-adjacent fields are reset/stripped to safe values
  *   (JSON_BACKUP_RESTORE_FIELD_RESETS / _STRIPPED_FIELDS): content
  *   restores unpublished, unfeatured, unofficial, and uncounted.
@@ -2115,12 +2273,16 @@ export async function restoreJsonBackup(
       const skipped: JsonBackupRestoreSkip[] = []
       const blocked = new Map<string, Set<string>>()
       const insertedIds = new Map<string, Set<string>>()
+      // Restore-session ownership map: delegate -> id -> inserted row.
+      // Only entries here may become parents of restored records.
+      const ownership = new Map<string, Map<string, Record<string, unknown>>>()
       const existingIds = new Map<string, Set<string>>()
       const existingRows = new Map<string, Array<Record<string, unknown>>>()
       const artifactIds = new Map<string, Set<string>>()
       for (const delegate of JSON_BACKUP_DELEGATES) {
         blocked.set(delegate, new Set())
         insertedIds.set(delegate, new Set())
+        ownership.set(delegate, new Map())
         existingIds.set(delegate, new Set())
         existingRows.set(delegate, [])
         artifactIds.set(
@@ -2330,7 +2492,6 @@ export async function restoreJsonBackup(
           )) {
             insertRow[field] = value
           }
-          if (delegate === 'tierHistory') insertRow.toTier = insertRow.fromTier
 
           let skipReason: JsonBackupRestoreSkip['reason'] | null = null
           let skipDetail: string | undefined
@@ -2364,15 +2525,17 @@ export async function restoreJsonBackup(
               break
             }
             if (existingIds.get(parent)?.has(parentId)) {
-              if (JSON_BACKUP_INSERTED_PARENT_REQUIRED.has(`${delegate}.${field}`)) {
-                skipReason = 'dependency-blocked'
-                skipDetail = `${field} references pre-existing ${parent} '${parentId}'; structural children require a parent inserted by this restore`
-                break
-              }
-              if (JSON_BACKUP_PREEXISTING_PARENT_NULLED.has(`${delegate}.${field}`)) {
+              // Ownership policy: pre-existing parents are never valid
+              // restore parents. Optional pointers are nulled; required
+              // references skip the row. No categorisation/interaction
+              // exception remains.
+              if (optional) {
                 insertRow[field] = null
+                continue
               }
-              continue
+              skipReason = 'dependency-blocked'
+              skipDetail = `${field} references pre-existing ${parent} '${parentId}'; restored records may only attach to parents inserted by this restore`
+              break
             }
             if (optional) {
               insertRow[field] = null
@@ -2385,6 +2548,61 @@ export async function restoreJsonBackup(
           if (skipReason) {
             skipRow(id, skipReason, skipDetail)
             continue
+          }
+          // Composite (cross-parent) consistency: an inserted parent is
+          // not enough — it must belong to the same aggregate. A mod's
+          // category must belong to the mod's game; a file's version to
+          // the file's mod; a download's file/link to the download's
+          // mod; a report's target comment to its target mod.
+          const owned = (parent: string, parentId: unknown) =>
+            typeof parentId === 'string' ? ownership.get(parent)?.get(parentId) : undefined
+          if (delegate === 'mod' && insertRow.categoryId) {
+            const category = owned('category', insertRow.categoryId)
+            if (!category || category.gameId !== insertRow.gameId) insertRow.categoryId = null
+          }
+          if (delegate === 'modFile' && insertRow.versionId) {
+            const version = owned('modVersion', insertRow.versionId)
+            if (!version || version.modId !== insertRow.modId) insertRow.versionId = null
+          }
+          if (delegate === 'downloadClick') {
+            if (insertRow.fileId) {
+              const file = owned('modFile', insertRow.fileId)
+              if (!file || file.modId !== insertRow.modId) insertRow.fileId = null
+            }
+            if (insertRow.linkId) {
+              const link = owned('modFileLink', insertRow.linkId)
+              const linkFile = link ? owned('modFile', link.fileId) : undefined
+              if (!link || !linkFile || linkFile.modId !== insertRow.modId) {
+                insertRow.linkId = null
+              }
+            }
+          }
+          if (delegate === 'uploadAsset' && insertRow.modId) {
+            const mod = owned('mod', insertRow.modId)
+            if (!mod || mod.authorId !== insertRow.userId) insertRow.modId = null
+          }
+          if (delegate === 'report') {
+            // Exactly one target, matching targetType; a team target has
+            // no column, so it cannot carry a mod/comment/user pointer.
+            const targets = [
+              ['mod', insertRow.targetModId],
+              ['comment', insertRow.targetCommentId],
+              ['user', insertRow.targetUserId],
+            ].filter(([, v]) => v !== null && v !== undefined)
+            if (targets.length !== 1 || targets[0][0] !== insertRow.targetType) {
+              skipRow(
+                id,
+                'dependency-blocked',
+                'report must have exactly one target matching targetType',
+              )
+              continue
+            }
+          }
+          if (delegate === 'report' && insertRow.targetCommentId) {
+            const comment = owned('modComment', insertRow.targetCommentId)
+            if (!comment || (insertRow.targetModId && comment.modId !== insertRow.targetModId)) {
+              insertRow.targetCommentId = null
+            }
           }
           // Convert JSON string forms back to Prisma types.
           for (const [field, value] of Object.entries(insertRow)) {
@@ -2429,10 +2647,30 @@ export async function restoreJsonBackup(
                 changed = true
                 return false
               }
-              if (existingIds.get(delegate)?.has(parentId)) return true
+              // Pre-existing or unknown self-parent: nulled, never kept.
+              // A restored record never attaches to a pre-existing row.
               row[selfField] = null
               return true
             })
+          }
+          // Cross-aggregate self-parents are nulled: a comment's parent
+          // must be on the same mod, a file's parent in the same mod, a
+          // mod's previous version for the same game and author.
+          const survivorById = new Map(survivors.map((row) => [row.id as string, row]))
+          for (const row of survivors) {
+            const parentId = row[selfField]
+            if (typeof parentId !== 'string') continue
+            if (parentId === row.id) {
+              row[selfField] = null
+              continue
+            }
+            const parent = survivorById.get(parentId)
+            if (!parent) continue
+            const sameAggregate =
+              delegate === 'mod'
+                ? parent.gameId === row.gameId && parent.authorId === row.authorId
+                : parent.modId === row.modId
+            if (!sameAggregate) row[selfField] = null
           }
           const placed = new Set<string>()
           const survivorIdSet = new Set(survivors.map((row) => row.id as string))
@@ -2466,30 +2704,59 @@ export async function restoreJsonBackup(
 
         let verifiedCount = 0
         if (ordered.length > 0) {
-          // Chunked so a large table cannot exceed PostgreSQL's
-          // bind-parameter limit in a single INSERT.
-          for (let i = 0; i < ordered.length; i += 1000) {
-            await table.createMany({ data: ordered.slice(i, i + 1000), skipDuplicates: true })
+          // Column-aware chunking: PostgreSQL allows 65,535 bind
+          // parameters per statement; a wide table (mod, ~86 fields)
+          // at 1,000 rows would exceed it. Chunk so rows x fields
+          // stays under 60,000 parameters.
+          const fieldCount = Math.max(1, JSON_BACKUP_FIELD_ALLOWLIST[delegate].length)
+          const chunkSize = Math.max(1, Math.min(1000, Math.floor(60_000 / fieldCount)))
+          const returnedIds = new Set<string>()
+          let usedReturn = false
+          for (let i = 0; i < ordered.length; i += chunkSize) {
+            const chunk = ordered.slice(i, i + chunkSize)
+            if (typeof table.createManyAndReturn === 'function') {
+              usedReturn = true
+              const returned = await table.createManyAndReturn({
+                data: chunk,
+                skipDuplicates: true,
+                select: { id: true },
+              })
+              for (const row of returned) {
+                if (typeof row.id === 'string') returnedIds.add(row.id)
+              }
+            } else {
+              await table.createMany({ data: chunk, skipDuplicates: true })
+            }
           }
-          // Availability is earned only by verified insertion: re-query
-          // the exact ids. A row the database skipped (a unique
-          // constraint the pre-check could not see, e.g. a concurrent
-          // insert) is reported by its real id and blocks its children.
-          const verified = new Set<string>()
-          const orderedIds = ordered.map((row) => row.id as string)
-          for (let i = 0; i < orderedIds.length; i += 1000) {
-            const found = await table.findMany({
-              where: { id: { in: orderedIds.slice(i, i + 1000) } },
-              select: { id: true },
-            })
-            for (const row of found) {
-              if (typeof row.id === 'string') verified.add(row.id)
+          // Ownership is earned only by rows this restore provably
+          // inserted: the createManyAndReturn result set on real
+          // Prisma/PostgreSQL. The re-query fallback exists only for
+          // delegate doubles without createManyAndReturn; it still
+          // excludes ids known pre-existing, but ID existence alone
+          // is never treated as ownership on the real path — a
+          // concurrent same-ID insert is skipped by ON CONFLICT and
+          // absent from the returned set, so its children block.
+          let verified: Set<string>
+          if (usedReturn) {
+            verified = returnedIds
+          } else {
+            verified = new Set<string>()
+            const orderedIds = ordered.map((row) => row.id as string)
+            for (let i = 0; i < orderedIds.length; i += 1000) {
+              const found = await table.findMany({
+                where: { id: { in: orderedIds.slice(i, i + 1000) } },
+                select: { id: true },
+              })
+              for (const row of found) {
+                if (typeof row.id === 'string') verified.add(row.id)
+              }
             }
           }
           for (const row of ordered) {
             const id = row.id as string
             if (verified.has(id) && !existingIds.get(delegate)?.has(id)) {
               insertedIds.get(delegate)?.add(id)
+              ownership.get(delegate)?.set(id, row)
               verifiedCount += 1
             } else {
               skipRow(id, 'database-duplicate', 'row was skipped by the database on insert')

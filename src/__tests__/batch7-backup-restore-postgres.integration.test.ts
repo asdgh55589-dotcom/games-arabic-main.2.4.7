@@ -39,6 +39,13 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
     prisma = new PrismaClient({ datasourceUrl: testUrl })
     await prisma.$connect()
     // Clean slate for the tables this suite touches, children first.
+    await prisma.tierHistory.deleteMany()
+    await prisma.notification.deleteMany()
+    await prisma.endorsement.deleteMany()
+    await prisma.teamAchievement.deleteMany()
+    await prisma.achievement.deleteMany()
+    await prisma.modComment.deleteMany()
+    await prisma.category.deleteMany()
     await prisma.report.deleteMany()
     await prisma.modFileLink.deleteMany()
     await prisma.modFile.deleteMany()
@@ -158,6 +165,7 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
             {
               id: 'r2',
               targetType: 'mod',
+              targetModId: 'm1',
               reason: 'spam',
               reporterId: 'u1',
               status: 'resolved',
@@ -225,6 +233,9 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
               createMany: async () => {
                 throw new Error('simulated infrastructure failure')
               },
+              createManyAndReturn: async () => {
+                throw new Error('simulated infrastructure failure')
+              },
             }
           }
           const value = Reflect.get(t, prop, receiver)
@@ -246,5 +257,68 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
     ).rejects.toThrow('simulated infrastructure failure')
     expect(await prisma.user.findUnique({ where: { id: 'u9' } })).toBeNull()
     expect(await prisma.game.findUnique({ where: { id: 'g9' } })).toBeNull()
+  })
+
+  it('structural attribution, tier reset, and interaction isolation on real PG', async () => {
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u10', username: 'bob', email: 'bob@example.com' }],
+          game: [game({ id: 'g10', slug: 'game-ten' }), game({ id: 'g11', slug: 'game-eleven' })],
+          category: [{ id: 'cat10', name: 'C', slug: 'c10', gameId: 'g11' }],
+          mod: [
+            mod({
+              id: 'm10',
+              slug: 'mod-ten',
+              authorId: 'u10',
+              gameId: 'g10',
+              categoryId: 'cat10',
+              previousVersionId: 'm1',
+            }),
+          ],
+          modComment: [
+            { id: 'c10', modId: 'm1', userId: 'u10', text: 'on pre-existing mod' },
+            { id: 'c11', modId: 'm10', userId: 'u10', text: 'on restored mod' },
+          ],
+          endorsement: [{ id: 'e10', userId: 'u10', modId: 'm1', value: 'fire' }],
+          tierHistory: [{ id: 'th10', userId: 'u10', fromTier: 5, toTier: 5, reason: 'admin' }],
+        },
+      },
+      client(),
+    )
+    const m10 = await prisma.mod.findUnique({ where: { id: 'm10' } })
+    expect(m10?.categoryId).toBeNull()
+    expect(m10?.previousVersionId).toBeNull()
+    expect(await prisma.modComment.findUnique({ where: { id: 'c10' } })).toBeNull()
+    expect(await prisma.modComment.findUnique({ where: { id: 'c11' } })).not.toBeNull()
+    expect(await prisma.endorsement.findUnique({ where: { id: 'e10' } })).toBeNull()
+    const th = await prisma.tierHistory.findUnique({ where: { id: 'th10' } })
+    expect(th).toMatchObject({ fromTier: 0, toTier: 0 })
+    expect(report.inserted.mod).toBe(1)
+  })
+
+  it('concurrent same-ID restores: only the winner owns children', async () => {
+    const artifact = (slug: string, modId: string, username: string) => ({
+      data: {
+        user: [{ id: `u-${username}`, username, email: `${username}@example.com` }],
+        game: [game({ id: 'g-race', slug })],
+        mod: [mod({ id: modId, slug: modId, authorId: `u-${username}`, gameId: 'g-race' })],
+      },
+    })
+    const [a, b] = await Promise.all([
+      restoreJsonBackup(artifact('race-a', 'm-race-a', 'racer-a'), client()),
+      restoreJsonBackup(artifact('race-b', 'm-race-b', 'racer-b'), client()),
+    ])
+    const games = await prisma.game.findMany({ where: { id: 'g-race' } })
+    expect(games).toHaveLength(1)
+    const mods = await prisma.mod.findMany({
+      where: { id: { in: ['m-race-a', 'm-race-b'] } },
+    })
+    // Exactly one child attached, belonging to the winning restore.
+    expect(mods).toHaveLength(1)
+    expect(a.inserted.game + b.inserted.game).toBe(1)
+    expect(a.inserted.mod + b.inserted.mod).toBe(1)
+    const winnerSlug = games[0].slug
+    expect(mods[0].id).toBe(winnerSlug === 'race-a' ? 'm-race-a' : 'm-race-b')
   })
 })

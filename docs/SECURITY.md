@@ -268,11 +268,17 @@ as a control.
   Privilege-adjacent trust indicators (mod workflow/featured/
   official/quality/counters, team/series official, news
   visible/sticky, report action/fraud score, internal ticket
-  messages, tier-history target, ...) are reset/stripped on restore;
+  messages, tier history to tier 0, ...) are reset/stripped on restore;
+team achievements and interactions against pre-existing content do
+not restore;
   content comes back unpublished and uncounted. Invalid rows skip
-  individually with reasons, unique collisions are pre-checked, a
-  parent unblocks children only after verified insertion, and
-  oversized payloads are rejected by byte cap before parsing.
+  individually with reasons, unique collisions are pre-checked, and
+  restore-session ownership (`createManyAndReturn` returned rows,
+  never ID existence) means restored records attach only to records
+  inserted by the same restore — concurrent same-ID inserts are not
+  adopted, pre-existing/cross-mod parents never attach — and
+  oversized payloads are rejected by byte cap before parsing
+  (object input deep-cloned under the measured cap).
   Imported non-colliding users are members by default; privileged
   accounts are preserved/re-provisioned out of band. Legacy or
   untrusted JSON is restored only through `restoreJsonBackup`,
