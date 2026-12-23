@@ -553,4 +553,61 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
       }),
     )
   })
+
+  it('NFD/NFC, epoch-ms, zero-width and bigint variants cannot resurrect identities', async () => {
+    const epochMs = Date.parse('2026-02-01T00:00:00.000Z')
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            // Invalid NFD-email row claims the NFC identity.
+            { id: 'u-bad40', username: 'bad name', email: 'cafe\u0301-40@example.com' },
+            { id: 'u-clean40', username: 'clean40', email: 'caf\u00e9-40@example.com' },
+            // Invalid zero-width-email row claims the stripped identity.
+            { id: 'u-bad41', username: 'bad41', email: 'victim41\u200b@example.com' },
+            { id: 'u-clean41', username: 'clean41', email: 'victim41@example.com' },
+            // Bigint id claims its decimal string form.
+            { id: BigInt(424242), username: 'bad42', email: 'bad42@example.com' },
+            { id: '424242', username: 'clean42', email: 'clean42@example.com' },
+            // Clean NFD identity inserts stored NFC; NFD FK attaches.
+            { id: 'cafe\u0301-43', username: 'alice43', email: 'alice43@example.com' },
+          ],
+          game: [game({ id: 'g40', slug: 'game-forty' })],
+          mod: [
+            mod({ id: 'm40', slug: 'mod-forty', authorId: 'cafe\u0301-43', gameId: 'g40' }),
+            mod({ id: 'm-child40', slug: 'mod-child40', authorId: 'u-clean40', gameId: 'g40' }),
+          ],
+          downloadClick: [
+            {
+              id: 'dc-bad40',
+              modId: 'm40',
+              userId: 'caf\u00e9-43',
+              linkUrl: 'javascript:alert(1)',
+              dayBucket: epochMs,
+            },
+            {
+              id: 'dc-clean40',
+              modId: 'm40',
+              userId: 'caf\u00e9-43',
+              linkUrl: 'https://example.com/dl',
+              dayBucket: '2026-02-01T00:00:00.000Z',
+            },
+          ],
+        },
+      },
+      client(),
+    )
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean40' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean41' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: '424242' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-child40' } })).toBeNull()
+    const stored = await prisma.user.findUnique({ where: { id: 'caf\u00e9-43' } })
+    expect(stored).not.toBeNull()
+    const storedMod = await prisma.mod.findUnique({ where: { id: 'm40' } })
+    expect(storedMod?.authorId).toBe('caf\u00e9-43')
+    expect(await prisma.downloadClick.findUnique({ where: { id: 'dc-clean40' } })).toBeNull()
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'downloadClick', key: 'dc-clean40' }),
+    )
+  })
 })

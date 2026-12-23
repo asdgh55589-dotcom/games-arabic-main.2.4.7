@@ -1661,13 +1661,51 @@ export function sanitizeJsonBackupRow(
       JSON_BACKUP_FIELD_TYPES[delegate][field],
       row[field],
     )
-    if (validated.ok) clean[field] = validated.value
+    if (validated.ok) {
+      clean[field] =
+        typeof validated.value === 'string' && isIdentityField(field)
+          ? validated.value.normalize('NFC')
+          : validated.value
+    }
   }
   return clean
 }
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: identity validation must reject control characters
-const ZERO_WIDTH_OR_CONTROL = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/
+// Identity validation rejects control/zero-width/format characters;
+// claim normalization strips exactly the same set (see below).
+const ZERO_WIDTH_OR_CONTROL_SOURCE =
+  '[\\u0000-\\u001f\\u007f\\u00ad\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060\\ufeff]'
+const ZERO_WIDTH_OR_CONTROL = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE)
+const CLAIM_IGNORED_CHARS = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'g')
+
+/**
+ * Canonical form for identity/unique CLAIMS (first-claim-wins
+ * seeding and duplicate comparison). Explicit policy decisions:
+ * - Unicode NFC: an NFD spelling ('cafe\u0301') and its NFC form
+ *   ('caf\u00e9') are the SAME identity and claim each other.
+ * - Zero-width/control/format characters (the ZERO_WIDTH_OR_CONTROL
+ *   set, incl. soft hyphen and Mongolian vowel separator) are
+ *   REMOVED for claim comparison: 'victim\u200b@example.com' claims
+ *   'victim@example.com'. Clean identity rows carrying them are
+ *   still invalid (identityFormatError); stripping only decides
+ *   which later clean row the invalid row blocks — fail-closed.
+ * - Surrounding whitespace is trimmed (existing policy).
+ */
+function normalizeClaimString(value: string): string {
+  return value.replace(CLAIM_IGNORED_CHARS, '').trim().normalize('NFC')
+}
+
+/** Identity-bearing fields stored in canonical NFC form on restore. */
+function isIdentityField(field: string): boolean {
+  return (
+    field === 'id' ||
+    field === 'email' ||
+    field === 'ghostEmail' ||
+    field === 'username' ||
+    field === 'slug' ||
+    /Id$/.test(field)
+  )
+}
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function identityFormatError(field: string, value: string): string | null {
@@ -1922,7 +1960,13 @@ export function validateJsonBackupRow(
         continue
       }
     }
-    clean[field] = cleanValue
+    // Identity-bearing strings restore in canonical NFC form, so an
+    // artifact spelling an id/email/username/slug/FK in NFD inserts
+    // (and is referenced by children) under exactly one identity.
+    clean[field] =
+      typeof cleanValue === 'string' && isIdentityField(field)
+        ? cleanValue.normalize('NFC')
+        : cleanValue
   }
   return { clean: errors.length === 0 ? clean : null, errors, key }
 }
@@ -1937,7 +1981,8 @@ export interface JsonBackupInvalidRow {
   uniqueKeys?: string[]
   /**
    * Normalized id claimed by this row for first-claim-wins seeding:
-   * strings trimmed, number/boolean/bigint via String(value). The
+   * claim-normalized strings (trim/zero-width-strip/NFC),
+   * number/boolean/bigint via String(value). The
    * display `key` stays verbatim; only seeding uses this form, so a
    * whitespace/type variant (' u1 ', 123) claims the same identity
    * as the clean row ('u1', '123') that follows it.
@@ -1953,7 +1998,10 @@ export interface JsonBackupInvalidRow {
  * and keys are measured in JSON-escaped form, and primitives at their
  * serialized length — so 23M empty objects (~69 MB serialized) cannot
  * measure as ~23 MB. The clone is built only from plain
- * objects/arrays/primitives (Date/BigInt normalised); toJSON, getters,
+ * objects/arrays/primitives (Date/BigInt preserved as their types,
+ * measured at their serialized length, so a bigint/Date in a
+ * string field stays wrongly-typed and invalid instead of being
+ * coerced into a clean string identity); toJSON, getters,
  * prototypes, functions, and cycles cannot smuggle unmeasured or
  * mutable content past the cap. A container-count cap additionally
  * bounds clone allocation: serialized size alone would still allow
@@ -1995,9 +2043,11 @@ export function cloneJsonBackupObjectWithinByteLimit(
       return value
     }
     if (typeof value === 'bigint') {
-      const text = value.toString()
-      add(text.length + 2)
-      return text
+      // Measured as its quoted decimal artifact form, preserved as
+      // bigint: int8 fields accept it, string/date fields reject it
+      // as wrongly-typed (and its claim seeds via String(value)).
+      add(value.toString().length + 2)
+      return value
     }
     if (typeof value === 'string') {
       add(Buffer.byteLength(JSON.stringify(value), 'utf-8'))
@@ -2006,7 +2056,7 @@ export function cloneJsonBackupObjectWithinByteLimit(
     if (value instanceof Date) {
       if (Number.isNaN(value.getTime())) return reject('payload contains an invalid Date')
       add(26) // quoted ISO-8601 with milliseconds
-      return value.toISOString()
+      return new Date(value.getTime())
     }
     if (Array.isArray(value)) {
       if (seen.has(value)) return reject('payload is not serializable JSON (circular value)')
@@ -2161,15 +2211,20 @@ const JSON_BACKUP_CAVEAT =
  */
 /**
  * Normalized id an invalid artifact row claims for duplicate seeding.
- * Trimming strings and stringifying number/boolean/bigint ids makes
- * normalization variants (' u1 ', 123, true) claim exactly the
- * identity a later clean row ('u1', '123', 'true') would restore.
+ * Claim normalization (trim, zero-width/control stripping, NFC) and
+ * stringifying number/boolean/bigint ids makes normalization
+ * variants (' u1 ', NFD 'cafe\u0301', 'u\u200b1', 123, 123n, true)
+ * claim exactly the identity a later clean row ('u1', NFC
+ * 'caf\u00e9', '123', 'true') would restore. Bigint decision:
+ * explicit — a bigint id claims its decimal string form, identical
+ * to the number/string spellings; there is no separate bigint
+ * identity namespace.
  */
 function normalizedInvalidSeedId(delegate: JsonBackupDelegate, row: unknown): string | undefined {
   if (!isPlainRecord(row)) return undefined
   const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
   const value = row[keyField]
-  if (typeof value === 'string') return value.trim() || undefined
+  if (typeof value === 'string') return normalizeClaimString(value) || undefined
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value)
   }
@@ -2180,8 +2235,9 @@ function normalizedInvalidSeedId(delegate: JsonBackupDelegate, row: unknown): st
  * Unique keys a raw (possibly invalid) artifact row claims. Only
  * scalar components seed: a wrongly-typed component (array/object)
  * can never equal a later clean row's key, so it claims nothing.
- * Components are normalized by uniqueTupleKey (trimmed strings,
- * ISO dates), so whitespace/date-format variants claim the same
+ * Components are normalized by uniqueTupleKey (claim-normalized
+ * strings, ISO dates incl. epoch-ms numbers/bigints), so
+ * whitespace/NFC/zero-width/date-format variants claim the same
  * key as the clean row that follows.
  */
 function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
@@ -2457,8 +2513,10 @@ function uniqueTupleKey(
     // Normalization is identical for raw/invalid seeding, clean
     // artifact rows, and existing database rows, so a normalization
     // variant can never bypass first-claim-wins: string components
-    // are trimmed, date-typed components become ISO (the form clean
-    // rows and database rows carry), number/boolean/bigint use
+    // are claim-normalized (trimmed, zero-width/control stripped,
+    // NFC), date-typed components become ISO (the form clean rows
+    // and database rows carry; epoch-ms numbers/bigints and 11+
+    // digit epoch strings included), number/boolean/bigint use
     // String(value), and identity uniques additionally lowercase
     // (the app lowercases email and treats usernames
     // case-insensitively).
@@ -2469,16 +2527,42 @@ function uniqueTupleKey(
     } else if (typeof value === 'string') {
       const trimmed = value.trim()
       if (fieldType === 'd') {
-        const parsed = Date.parse(trimmed)
-        normalized = Number.isNaN(parsed) ? trimmed : new Date(parsed).toISOString()
+        // Date-typed components claim the ISO instant in every
+        // spelling: ISO/date-only strings (existing policy) and
+        // epoch-milliseconds integer strings of 11+ digits (shorter
+        // digit strings stay literal — '2026' is a year, not an
+        // epoch). Unparseable values claim their claim-normalized
+        // literal form.
+        const epochMs = /^-?\d{11,}$/.test(trimmed) ? Number(trimmed) : Number.NaN
+        const parsed = Number.isNaN(epochMs) ? Date.parse(trimmed) : epochMs
+        const instant = Number.isNaN(parsed) ? null : new Date(parsed)
+        normalized =
+          instant && !Number.isNaN(instant.getTime())
+            ? instant.toISOString()
+            : normalizeClaimString(value)
       } else {
-        normalized = trimmed
+        normalized = normalizeClaimString(value)
       }
+    } else if (fieldType === 'd' && (typeof value === 'number' || typeof value === 'bigint')) {
+      // Epoch-milliseconds numeric date components claim the same
+      // ISO instant as the clean row's ISO string. Out-of-Date-range
+      // values claim their literal string form instead.
+      const epochMs = typeof value === 'bigint' ? Number(value) : value
+      const instant =
+        Number.isFinite(epochMs) && Math.abs(epochMs) <= 8_640_000_000_000_000
+          ? new Date(epochMs)
+          : null
+      normalized =
+        instant && !Number.isNaN(instant.getTime()) ? instant.toISOString() : String(value)
     } else {
+      // number/boolean/bigint components claim their decimal string
+      // form (bigint explicitly included — no separate namespace).
       normalized = String(value)
     }
     if (delegate === 'user' && (field === 'email' || field === 'username')) {
-      normalized = normalized.toLowerCase()
+      // Lowercase after NFC, then NFC again: lowercasing can itself
+      // introduce combining sequences (e.g. 'İ' -> 'i̇').
+      normalized = normalized.toLowerCase().normalize('NFC')
     }
     parts.push(normalized)
   }
@@ -2690,7 +2774,10 @@ export async function restoreJsonBackup(
               seenRowKeys.add(rowKey)
               existingRows.get(delegate)?.push(row)
               if (typeof row[keyField] === 'string') {
-                existingIds.get(delegate)?.add(row[keyField] as string)
+                // Canonical NFC, matching clean artifact ids: a
+                // fetched pre-existing row spelled NFD still
+                // collides with / blocks the NFC artifact identity.
+                existingIds.get(delegate)?.add((row[keyField] as string).normalize('NFC'))
               }
             }
           }
@@ -2740,7 +2827,9 @@ export async function restoreJsonBackup(
             invalidCursor += 1
             const seedId =
               invalid.seedId ??
-              (invalid.key !== '(missing id)' ? invalid.key.trim() || undefined : undefined)
+              (invalid.key !== '(missing id)'
+                ? normalizeClaimString(invalid.key) || undefined
+                : undefined)
             if (seedId) {
               seenArtifactIds.add(seedId)
               blocked.get(delegate)?.add(seedId)

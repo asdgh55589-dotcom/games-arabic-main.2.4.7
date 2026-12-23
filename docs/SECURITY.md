@@ -279,7 +279,9 @@ not restore;
   adopted (self-referencing tables insert level by level against
   verified parents), pre-existing/cross-mod parents never attach,
   duplicate ids/uniques can never resurrect a blocked identity
-  (order-aware seeding from invalid/collided/duplicate rows;
+  (order-aware seeding from invalid/collided/duplicate rows, claims
+  compared trimmed/zero-width-stripped/NFC-normalized with ISO/
+  epoch-ms date components and decimal-stringified bigint ids;
   concurrent restores serialize on an advisory lock so case-variant
   identities cannot both insert) — and oversized payloads are
   rejected by the 64 MiB byte cap before parsing (object input

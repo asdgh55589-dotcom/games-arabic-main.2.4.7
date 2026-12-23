@@ -1791,4 +1791,235 @@ describe('JSON backup restore — sixth remediation (normalization variants)', (
     )
     expect(b.store.downloadClick.map((r) => r.id)).toEqual(['dc-clean'])
   })
+
+  it('NFD/NFC identity: invalid first claims the NFC identity, clean first wins stored NFC', async () => {
+    const nfdEmail = 'cafe\u0301@example.com'
+    const nfcEmail = 'caf\u00e9@example.com'
+    // Invalid NFD-email row first (bad username), clean NFC second:
+    // same identity under NFC, so nothing inserts and the child blocks.
+    const a = makeClient()
+    const ra = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'bad name', email: nfdEmail },
+            { id: 'u-clean', username: 'clean', email: nfcEmail },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u-clean' })],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    expect(a.store.mod ?? []).toEqual([])
+    expect(ra.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm1', reason: 'blocked-identity' }),
+    )
+    // Reverse: clean NFD first inserts stored in canonical NFC form;
+    // the later invalid NFC row cannot poison it.
+    const b = makeClient()
+    const rb = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-clean', username: 'clean', email: nfdEmail },
+            { id: 'u-bad', username: 'bad name', email: nfcEmail },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user.map((u) => u.email)).toEqual([nfcEmail])
+    expect(rb.blockedIdentities).not.toContain('u-clean')
+
+    // NFD username and slug, both orders.
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'cafe\u0301', email: 'not-an-email' },
+            { id: 'u-clean', username: 'caf\u00e9', email: 'clean@example.com' },
+          ],
+          game: [
+            { ...gameRow(), id: 'g-bad', slug: 'cafe\u0301-game', releaseYear: 1800 },
+            { ...gameRow(), id: 'g-clean', slug: 'caf\u00e9-game' },
+          ],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.user ?? []).toEqual([])
+    expect(c.store.game ?? []).toEqual([])
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-clean', username: 'cafe\u0301', email: 'clean@example.com' },
+            { id: 'u-bad', username: 'caf\u00e9', email: 'not-an-email' },
+          ],
+          game: [
+            { ...gameRow(), id: 'g-clean', slug: 'cafe\u0301-game' },
+            { ...gameRow(), id: 'g-bad', slug: 'caf\u00e9-game', releaseYear: 1800 },
+          ],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.user.map((u) => u.username)).toEqual(['caf\u00e9'])
+    expect(d.store.game.map((g) => g.slug)).toEqual(['caf\u00e9-game'])
+
+    // NFD id: invalid first claims the NFC id and blocks the child;
+    // clean NFD first inserts as NFC and an NFD-spelled FK attaches.
+    const e = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'cafe\u0301', username: 'bad', email: 'not-an-email' },
+            { id: 'caf\u00e9', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'caf\u00e9' })],
+        },
+      },
+      e.client,
+    )
+    expect(e.store.user ?? []).toEqual([])
+    expect(e.store.mod ?? []).toEqual([])
+    const f = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'cafe\u0301', username: 'alice', email: 'alice@example.com' }],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'cafe\u0301' })],
+        },
+      },
+      f.client,
+    )
+    expect(f.store.user.map((u) => u.id)).toEqual(['caf\u00e9'])
+    expect(f.store.mod.map((m) => m.authorId)).toEqual(['caf\u00e9'])
+  })
+
+  it('epoch-ms date component: numeric/bigint/string invalid first claims the ISO instant, clean first wins', async () => {
+    const parents = {
+      user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+      game: [gameRow()],
+      mod: [validMod()],
+    }
+    const epochMs = Date.parse('2026-01-01T00:00:00.000Z')
+    const clean = {
+      id: 'dc-clean',
+      modId: 'm1',
+      userId: 'u1',
+      linkUrl: 'https://example.com/dl',
+      dayBucket: '2026-01-01T00:00:00.000Z',
+    }
+    for (const spelling of [epochMs, BigInt(epochMs), String(epochMs)]) {
+      const invalidFirst = {
+        id: 'dc-bad',
+        modId: 'm1',
+        userId: 'u1',
+        linkUrl: 'javascript:alert(1)',
+        dayBucket: spelling,
+      }
+      const a = makeClient()
+      await restoreJsonBackup(
+        { data: { ...parents, downloadClick: [invalidFirst, clean] } },
+        a.client,
+      )
+      expect(a.store.downloadClick ?? []).toEqual([])
+      const b = makeClient()
+      await restoreJsonBackup(
+        { data: { ...parents, downloadClick: [clean, invalidFirst] } },
+        b.client,
+      )
+      expect(b.store.downloadClick.map((r) => r.id)).toEqual(['dc-clean'])
+    }
+  })
+
+  it('zero-width and bigint decisions: variants claim the clean identity, clean first wins', async () => {
+    // Zero-width policy: clean identity rows carrying zero-width are
+    // invalid, and the invalid row claims the stripped identity.
+    const a = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'bad', email: 'victim\u200b@example.com' },
+            { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+          ],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    const b = makeClient()
+    const rb = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+            { id: 'u-bad', username: 'bad', email: 'victim\u200b@example.com' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user.map((u) => u.id)).toEqual(['u-clean'])
+    expect(rb.blockedIdentities).not.toContain('u-clean')
+
+    // Zero-width id seed claims the clean id; child blocks with it.
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u\u200b1', username: 'bad', email: 'bad@example.com' },
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u1' })],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.user ?? []).toEqual([])
+    expect(c.store.mod ?? []).toEqual([])
+
+    // Bigint policy: a bigint id claims its decimal string form,
+    // identical to number/string spellings, in both orders.
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: BigInt(123), username: 'bad', email: 'bad@example.com' },
+            { id: '123', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: '123' })],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.user ?? []).toEqual([])
+    expect(d.store.mod ?? []).toEqual([])
+    const e = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: '123', username: 'alice', email: 'alice@example.com' },
+            { id: BigInt(123), username: 'bad', email: 'bad@example.com' },
+          ],
+        },
+      },
+      e.client,
+    )
+    expect(e.store.user.map((u) => u.id)).toEqual(['123'])
+  })
 })

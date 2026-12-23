@@ -232,11 +232,19 @@ invalid, collided, duplicate, and blocked rows included, order-aware
 (first claim wins; a later invalid row cannot poison an earlier clean
 row) — so a clean later row can never resurrect an identity (same id,
 slug, email, username, or unique pair) that an earlier row already
-claimed or lost. Claims are compared in normalized form (trimmed
-string components, ISO date components, number/boolean/bigint ids
-stringified), so a whitespace or type variant of an identity
-(`' victim@example.com '`, `' u1 '`, numeric `123`) claims exactly
-the identity the clean row would restore. Concurrent restores
+claimed or lost. Claims are compared in normalized form (string
+components trimmed, zero-width/control/format characters stripped,
+and Unicode-NFC-normalized; date components as ISO instants,
+including epoch-milliseconds numbers/bigints and 11+-digit epoch
+strings; number/boolean/bigint ids stringified in decimal — bigint
+has no separate identity namespace), so a whitespace, NFD,
+zero-width, or type variant of an identity
+(`' victim@example.com '`, `' u1 '`, NFD `cafe\u0301@…`,
+`victim\u200b@…`, numeric/bigint `123`) claims exactly the identity
+the clean row would restore. Clean identity-bearing fields
+(id/FKs/email/username/slug) themselves restore in canonical NFC
+form. Zero-width/control characters in a clean identity row remain
+invalid; stripping applies only to claim comparison (fail-closed). Concurrent restores
 serialize on a transaction-scoped advisory lock, so case-variant email/username identities (case-
 insensitive in policy, case-sensitive in the database indexes) cannot
 both insert; the lock does not cover unrelated application writers.
