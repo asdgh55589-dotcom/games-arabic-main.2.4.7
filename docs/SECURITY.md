@@ -236,3 +236,66 @@ tracked security gap. Owner decision (2026-12-21): do not introduce a
 paid external scanning service yet; revisit provisioning a remote
 scanning API (or explicit risk acceptance) before marketing scanning
 as a control.
+
+## Backup artifacts
+
+- pg_dump backups contain the full database, credentials included:
+  treat every artifact (local `BACKUP_DIR`, weekly dumps, S3/R2
+  bucket, Neon PITR) as a secret. `/api/admin/backup` is owner-only
+  and has no download/restore endpoint; there is no automated JSON
+  restore path — restore is the operator-run, insert-only procedure
+  in `docs/BACKUP-STRATEGY.md` §7.
+- The JSON fallback backup is **confidential, not safe to share**:
+  export uses one explicit allowlist (approved tables, scalar fields,
+  and SiteSetting keys in `src/lib/backup.ts`), so credential tables,
+  privilege/role fields, and operational security state are excluded
+  — but allowlisted rows still contain sensitive PII, private
+  content, and reference-only operational configuration in plain
+  gzip. Access-control, encrypt, retain briefly, and audit access,
+  exactly like a pg_dump.
+- **Operational configuration is never restorable (Option A):**
+  site settings (incl. maintenance mode, download trusted hosts),
+  quotas, tier thresholds, role/template/ad/section/achievement
+  definitions, and points/usage/storage counters are exported
+  reference-only (`referenceOnly`, `nonRestorable: true`) and the
+  restore path never applies them, wherever an artifact places them.
+- Privilege is never restored from an artifact, and restore is
+  insert-only and collision-safe: nothing is updated, upserted, or
+  email-matched, so a colliding row cannot overwrite or re-link the
+  existing trusted Owner — it is skipped and reported, and every row
+  referencing that blocked identity or any pre-existing user is
+  skipped with it (never attributed to the existing account).
+  Privilege-adjacent trust indicators (mod workflow/featured/
+  official/quality/counters, team/series official, news
+  visible/sticky, report action/fraud score, internal ticket
+  messages, tier history to tier 0, ...) are reset/stripped on restore;
+team achievements and interactions against pre-existing content do
+not restore;
+  content comes back unpublished and uncounted. Invalid rows skip
+  individually with reasons, unique collisions are pre-checked, and
+  restore-session ownership (`createManyAndReturn` returned rows,
+  never ID existence) means restored records attach only to records
+  inserted by the same restore — concurrent same-ID inserts are not
+  adopted (self-referencing tables insert level by level against
+  verified parents), pre-existing/cross-mod parents never attach,
+  duplicate ids/uniques can never resurrect a blocked identity
+  (order-aware seeding from invalid/collided/duplicate rows, claims
+  compared trimmed, control/full-\p{Cf}/variation-selector-stripped,
+  NFC-normalized (pre-existing lookups query NFC+NFD dual spellings
+  so legacy NFD-stored identities still collide) with ISO/
+  epoch-ms date components and decimal-stringified bigint ids;
+  concurrent restores serialize on an advisory lock so case-variant
+  identities cannot both insert) — and oversized payloads are
+  rejected by the 64 MiB byte cap before parsing (object input
+  deep-cloned measuring exact serialized bytes, container-capped).
+  Roster/notification display text resets to neutral values and
+  derived counters/baselines to zero.
+  Imported non-colliding users are members by default; privileged
+  accounts are preserved/re-provisioned out of band. Legacy or
+  untrusted JSON is restored only through `restoreJsonBackup`,
+  never raw and never through another importer. Details:
+  `docs/BACKUP-STRATEGY.md` §7.
+- Pre-Batch-7 JSON artifacts DID contain credential material and
+  privileged roles. Their inventory/remediation is a metadata-only
+  proposal awaiting owner approval (no artifact accessed, deleted,
+  or rotated yet): `docs/BACKUP-STRATEGY.md` §8. Details: §7 there.

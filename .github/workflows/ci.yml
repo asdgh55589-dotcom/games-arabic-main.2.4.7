@@ -120,3 +120,40 @@ jobs:
           printf 'Finding related tests for %d file(s):\n' "${#INPUTS[@]}"
           printf '  %s\n' "${INPUTS[@]}"
           npx jest --ci --passWithNoTests --findRelatedTests "${INPUTS[@]}"
+
+  backup-restore-postgres:
+    name: backup-restore-postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: backup_restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d backup_restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/backup_restore_test
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/backup_restore_test
+      BACKUP_RESTORE_PG_TEST_URL: postgresql://ci:ci@127.0.0.1:5432/backup_restore_test
+      BACKUP_RESTORE_PG_REQUIRED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Generate Prisma client
+        run: bunx prisma generate
+      - name: Apply migrations to isolated temporary database
+        run: bunx prisma migrate deploy
+      - name: PostgreSQL backup-restore integration tests
+        run: npx jest --ci src/__tests__/batch7-backup-restore-postgres.integration.test.ts
