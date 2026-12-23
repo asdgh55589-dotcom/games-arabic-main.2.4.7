@@ -526,6 +526,8 @@ export const JSON_BACKUP_REFERENCE_ONLY_DELEGATES = [
   'pointsTransaction',
   'uploadUsageDaily',
   'creatorStorage',
+  'teamAchievement',
+  'imageHealthLog',
 ] as const
 
 export type JsonBackupReferenceOnlyDelegate = (typeof JSON_BACKUP_REFERENCE_ONLY_DELEGATES)[number]
@@ -1374,8 +1376,14 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     archivedAt: null,
   },
   workflowEntry: { fromStatus: 'DRAFT', toStatus: 'DRAFT' },
-  modVideo: { views: 0, likes: 0, commentsCount: 0 },
-  modCustomTab: { visible: false },
+  modCustomTab: { visible: false, order: 0 },
+  modFile: { order: 0 },
+  modFileLink: { order: 0 },
+  modVideoGroup: { order: 0 },
+  modVideo: { views: 0, likes: 0, commentsCount: 0, order: 0 },
+  modTeamMember: { role: 'مترجم', order: 0 },
+  modContactLink: { order: 0 },
+  teamContactLink: { order: 0 },
   series: {
     isFeatured: false,
     isOfficial: false,
@@ -1387,7 +1395,7 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     totalEndorsementsBaseline: 0,
   },
   team: { isOfficial: false, isFeatured: false, order: 0, modCount: 0, views: 0, archivedAt: null },
-  teamCustomTab: { visible: false },
+  teamCustomTab: { visible: false, order: 0 },
   tierHistory: { reason: 'auto', fromTier: 0, toTier: 0 },
   news: {
     type: 'ticker',
@@ -1397,6 +1405,8 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
     order: 0,
     views: 0,
     clicksCount: 0,
+    publishAt: null,
+    expiresAt: null,
   },
   modComment: {
     likes: 0,
@@ -1415,7 +1425,7 @@ export const JSON_BACKUP_RESTORE_FIELD_RESETS: Partial<
   ticketMessage: { isInternal: false },
   teamAchievement: { progress: 0, earnedAt: '1970-01-01T00:00:00.000Z' },
   notificationPreference: { emailEnabled: false, pushEnabled: false, dailySummary: false },
-  modTeamMember: { role: 'مترجم' },
+  notificationLog: { status: 'pending' },
   brokenImage: { status: 'detected' },
   downloadClick: { linkUrl: '' },
 }
@@ -1789,6 +1799,14 @@ export function validateJsonBackupRow(
         continue
       }
       if (
+        delegate === 'creatorRequest' &&
+        ((field === 'experienceYears' && (cleanValue < 0 || cleanValue > 50)) ||
+          (field === 'samplesCount' && (cleanValue < 0 || cleanValue > 100)))
+      ) {
+        errors.push(`${field}: outside documented range`)
+        continue
+      }
+      if (
         delegate === 'reportFraudSignal' &&
         field === 'score' &&
         (cleanValue < 0 || cleanValue > 1)
@@ -2113,17 +2131,15 @@ export interface JsonBackupRestoreReport {
 
 interface JsonBackupRestoreDelegate {
   findMany: (args?: unknown) => Promise<Array<Record<string, unknown>>>
-  createMany: (args: {
-    data: Array<Record<string, unknown>>
-    skipDuplicates: boolean
-  }) => Promise<{ count: number }>
   /**
    * Prisma 6 / PostgreSQL: returns exactly the rows THIS statement
    * inserted. That returned set — never ID existence after the fact —
    * is the restore-session ownership proof, so a concurrent insert
    * with the same ID can never be mistaken for a restore insertion.
+   * Required: restore fails closed without it; there is no
+   * createMany + re-query fallback.
    */
-  createManyAndReturn?: (args: {
+  createManyAndReturn: (args: {
     data: Array<Record<string, unknown>>
     skipDuplicates: boolean
     select: { id: boolean }
@@ -2183,13 +2199,11 @@ const JSON_BACKUP_RESTORE_ORDER: readonly JsonBackupRestorableDelegate[] = [
   'ticket',
   'ticketMessage',
   'ticketTag',
-  'teamAchievement',
   'savedSearch',
   'searchClick',
   'platformView',
   'uTMTracking',
   'brokenImage',
-  'imageHealthLog',
   'uploadAsset',
   'endorsement',
 ]
@@ -2335,7 +2349,7 @@ export async function restoreJsonBackup(
           }
           return
         }
-        if (isRestorable && typeof table.createMany !== 'function') {
+        if (isRestorable && typeof table.createManyAndReturn !== 'function') {
           throw new Error(`[backup] JSON restore: missing Prisma delegate '${delegate}'`)
         }
         const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
@@ -2707,51 +2721,22 @@ export async function restoreJsonBackup(
           // Column-aware chunking: PostgreSQL allows 65,535 bind
           // parameters per statement; a wide table (mod, ~86 fields)
           // at 1,000 rows would exceed it. Chunk so rows x fields
-          // stays under 60,000 parameters.
+          // stays under 30,000 parameters.
           const fieldCount = Math.max(1, JSON_BACKUP_FIELD_ALLOWLIST[delegate].length)
-          const chunkSize = Math.max(1, Math.min(1000, Math.floor(60_000 / fieldCount)))
+          const chunkSize = Math.max(1, Math.min(1000, Math.floor(30_000 / fieldCount)))
           const returnedIds = new Set<string>()
-          let usedReturn = false
           for (let i = 0; i < ordered.length; i += chunkSize) {
             const chunk = ordered.slice(i, i + chunkSize)
-            if (typeof table.createManyAndReturn === 'function') {
-              usedReturn = true
-              const returned = await table.createManyAndReturn({
-                data: chunk,
-                skipDuplicates: true,
-                select: { id: true },
-              })
-              for (const row of returned) {
-                if (typeof row.id === 'string') returnedIds.add(row.id)
-              }
-            } else {
-              await table.createMany({ data: chunk, skipDuplicates: true })
+            const returned = await table.createManyAndReturn({
+              data: chunk,
+              skipDuplicates: true,
+              select: { id: true },
+            })
+            for (const row of returned) {
+              if (typeof row.id === 'string') returnedIds.add(row.id)
             }
           }
-          // Ownership is earned only by rows this restore provably
-          // inserted: the createManyAndReturn result set on real
-          // Prisma/PostgreSQL. The re-query fallback exists only for
-          // delegate doubles without createManyAndReturn; it still
-          // excludes ids known pre-existing, but ID existence alone
-          // is never treated as ownership on the real path — a
-          // concurrent same-ID insert is skipped by ON CONFLICT and
-          // absent from the returned set, so its children block.
-          let verified: Set<string>
-          if (usedReturn) {
-            verified = returnedIds
-          } else {
-            verified = new Set<string>()
-            const orderedIds = ordered.map((row) => row.id as string)
-            for (let i = 0; i < orderedIds.length; i += 1000) {
-              const found = await table.findMany({
-                where: { id: { in: orderedIds.slice(i, i + 1000) } },
-                select: { id: true },
-              })
-              for (const row of found) {
-                if (typeof row.id === 'string') verified.add(row.id)
-              }
-            }
-          }
+          const verified = returnedIds
           for (const row of ordered) {
             const id = row.id as string
             if (verified.has(id) && !existingIds.get(delegate)?.has(id)) {

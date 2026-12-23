@@ -174,7 +174,9 @@ schema model is classified exactly once in `src/lib/backup.ts`:
    only, incl. maintenance mode and `download.trustedHosts`),
    `quotaPolicy`, `tierRule`, `specialRole`, `notificationTemplate`,
    `homepageAd`, `section`, `achievement`, `teamPoints`,
-   `pointsTransaction`, `uploadUsageDaily`, `creatorStorage`.
+   `pointsTransaction`, `uploadUsageDaily`, `creatorStorage`,
+   `teamAchievement` (earned state), `imageHealthLog` (operational
+   state).
    Exported so an operator can see what the source was configured
    with; **restore never applies it**, even if a tampered artifact
    moves it into `data`. Quotas, tier thresholds, trusted hosts, and

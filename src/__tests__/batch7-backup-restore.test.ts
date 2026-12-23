@@ -65,10 +65,16 @@ function makeClient(seed: Record<string, Row[]> = {}) {
         Object.fromEntries(Object.keys(args.select as object).map((k) => [k, r[k]])),
       )
     },
-    createMany: async ({ data, skipDuplicates }: { data: Row[]; skipDuplicates: boolean }) => {
+    createManyAndReturn: async ({
+      data,
+      skipDuplicates,
+    }: {
+      data: Row[]
+      skipDuplicates: boolean
+    }) => {
       writes.push(name)
       const rows = ensure(name)
-      let count = 0
+      const inserted: Row[] = []
       for (const row of data) {
         const key = (row.id ?? row.userId) as string
         const constraints =
@@ -92,9 +98,9 @@ function makeClient(seed: Record<string, Row[]> = {}) {
           continue
         }
         rows.push({ ...row })
-        count += 1
+        inserted.push({ id: row.id })
       }
-      return { count }
+      return inserted
     },
   })
   const client: Record<string, unknown> = {
@@ -339,8 +345,8 @@ describe('JSON backup restore — Option A', () => {
 
     // A mid-restore failure leaves no partial state.
     const failing = makeClient({ user: [{ ...OWNER }] })
-    const original = (failing.client.mod as { createMany: unknown }).createMany
-    ;(failing.client.mod as { createMany: unknown }).createMany = async () => {
+    const original = (failing.client.mod as { createManyAndReturn: unknown }).createManyAndReturn
+    ;(failing.client.mod as { createManyAndReturn: unknown }).createManyAndReturn = async () => {
       throw new Error('boom')
     }
     await expect(
@@ -370,7 +376,7 @@ describe('JSON backup restore — Option A', () => {
     ).rejects.toThrow('boom')
     expect(failing.store.user).toEqual([OWNER])
     expect(failing.store.game ?? []).toEqual([])
-    ;(failing.client.mod as { createMany: unknown }).createMany = original
+    ;(failing.client.mod as { createManyAndReturn: unknown }).createManyAndReturn = original
   })
 
   it('oversized payloads are rejected, not trimmed', async () => {
@@ -586,10 +592,10 @@ describe('JSON backup restore — post-review hardening', () => {
     // see) is reported by its real id and never marked available.
     const second = makeClient()
     const gameDelegate = second.client.game as {
-      createMany: (a: unknown) => Promise<{ count: number }>
+      createManyAndReturn: (a: unknown) => Promise<Row[]>
     }
-    const realCreate = gameDelegate.createMany
-    gameDelegate.createMany = async () => ({ count: 0 })
+    const realCreate = gameDelegate.createManyAndReturn
+    gameDelegate.createManyAndReturn = async () => []
     const report2 = await restoreJsonBackup(
       {
         data: {
@@ -608,7 +614,7 @@ describe('JSON backup restore — post-review hardening', () => {
       expect.objectContaining({ table: 'mod', key: 'm1', reason: 'dependency-blocked' }),
     )
     expect(second.store.mod ?? []).toEqual([])
-    gameDelegate.createMany = realCreate
+    gameDelegate.createManyAndReturn = realCreate
   })
 
   it('invalid rows skip individually with precise reasons; valid rows still restore', async () => {
@@ -995,15 +1001,14 @@ describe('JSON backup restore — post-review hardening', () => {
     // Simulate Prisma createManyAndReturn where a concurrent transaction
     // already inserted game g1: our statement returns only g2.
     const gameDelegate = client.game as unknown as Record<string, unknown>
-    const originalCreate = gameDelegate.createMany as (a: {
+    const originalCreate = gameDelegate.createManyAndReturn as (a: {
       data: Row[]
-    }) => Promise<{ count: number }>
+    }) => Promise<Row[]>
     gameDelegate.createManyAndReturn = async ({ data }: { data: Row[] }) => {
       const mine = data.filter((r) => r.id !== 'g1')
       // Concurrent row lands with different content.
       ;(store.game ??= []).push({ id: 'g1', slug: 'concurrent', name: 'Concurrent' })
-      await originalCreate({ data: mine, skipDuplicates: true } as never)
-      return mine.map((r) => ({ id: r.id }))
+      return originalCreate({ data: mine, skipDuplicates: true } as never)
     }
     const report = await restoreJsonBackup(
       {
@@ -1091,11 +1096,11 @@ describe('JSON backup restore — post-review hardening', () => {
     const { client } = makeClient()
     const sizes: number[] = []
     const modDelegate = client.mod as unknown as Record<string, unknown>
-    const original = modDelegate.createMany as (a: {
+    const original = modDelegate.createManyAndReturn as (a: {
       data: Row[]
       skipDuplicates: boolean
-    }) => Promise<{ count: number }>
-    modDelegate.createMany = async (args: { data: Row[]; skipDuplicates: boolean }) => {
+    }) => Promise<Row[]>
+    modDelegate.createManyAndReturn = async (args: { data: Row[]; skipDuplicates: boolean }) => {
       sizes.push(args.data.length)
       return original(args)
     }
@@ -1112,6 +1117,6 @@ describe('JSON backup restore — post-review hardening', () => {
     )
     expect(sizes.length).toBeGreaterThan(1)
     // mod has ~86 allowlisted fields: chunk x fields < 65,535.
-    for (const size of sizes) expect(size * 86).toBeLessThan(65_535)
+    for (const size of sizes) expect(size).toBeLessThanOrEqual(348)
   })
 })

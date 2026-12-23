@@ -230,9 +230,6 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
             const delegate = Reflect.get(t, prop, receiver) as Record<string, unknown>
             return {
               ...delegate,
-              createMany: async () => {
-                throw new Error('simulated infrastructure failure')
-              },
               createManyAndReturn: async () => {
                 throw new Error('simulated infrastructure failure')
               },
