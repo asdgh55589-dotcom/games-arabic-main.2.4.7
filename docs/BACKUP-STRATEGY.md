@@ -232,8 +232,12 @@ invalid, collided, duplicate, and blocked rows included, order-aware
 (first claim wins; a later invalid row cannot poison an earlier clean
 row) — so a clean later row can never resurrect an identity (same id,
 slug, email, username, or unique pair) that an earlier row already
-claimed or lost. Concurrent restores serialize on a transaction-scoped
-advisory lock, so case-variant email/username identities (case-
+claimed or lost. Claims are compared in normalized form (trimmed
+string components, ISO date components, number/boolean/bigint ids
+stringified), so a whitespace or type variant of an identity
+(`' victim@example.com '`, `' u1 '`, numeric `123`) claims exactly
+the identity the clean row would restore. Concurrent restores
+serialize on a transaction-scoped advisory lock, so case-variant email/username identities (case-
 insensitive in policy, case-sensitive in the database indexes) cannot
 both insert; the lock does not cover unrelated application writers.
 Malformed Unicode (lone surrogates, NUL) is an invalid row, never a

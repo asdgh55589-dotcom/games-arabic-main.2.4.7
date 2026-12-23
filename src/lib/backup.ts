@@ -1935,6 +1935,14 @@ export interface JsonBackupInvalidRow {
   rowIndex?: number
   /** Unique-constraint keys claimed by this row, even though invalid. */
   uniqueKeys?: string[]
+  /**
+   * Normalized id claimed by this row for first-claim-wins seeding:
+   * strings trimmed, number/boolean/bigint via String(value). The
+   * display `key` stays verbatim; only seeding uses this form, so a
+   * whitespace/type variant (' u1 ', 123) claims the same identity
+   * as the clean row ('u1', '123') that follows it.
+   */
+  seedId?: string
 }
 
 /**
@@ -2152,9 +2160,29 @@ const JSON_BACKUP_CAVEAT =
  * bytes.
  */
 /**
+ * Normalized id an invalid artifact row claims for duplicate seeding.
+ * Trimming strings and stringifying number/boolean/bigint ids makes
+ * normalization variants (' u1 ', 123, true) claim exactly the
+ * identity a later clean row ('u1', '123', 'true') would restore.
+ */
+function normalizedInvalidSeedId(delegate: JsonBackupDelegate, row: unknown): string | undefined {
+  if (!isPlainRecord(row)) return undefined
+  const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
+  const value = row[keyField]
+  if (typeof value === 'string') return value.trim() || undefined
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value)
+  }
+  return undefined
+}
+
+/**
  * Unique keys a raw (possibly invalid) artifact row claims. Only
  * scalar components seed: a wrongly-typed component (array/object)
  * can never equal a later clean row's key, so it claims nothing.
+ * Components are normalized by uniqueTupleKey (trimmed strings,
+ * ISO dates), so whitespace/date-format variants claim the same
+ * key as the clean row that follows.
  */
 function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
   if (!isPlainRecord(row)) return []
@@ -2166,6 +2194,7 @@ function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
         typeof value === 'string' ||
         typeof value === 'number' ||
         typeof value === 'boolean' ||
+        typeof value === 'bigint' ||
         value instanceof Date
       )
     })
@@ -2233,6 +2262,7 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
           detail: errors.join('; '),
           rowIndex,
           uniqueKeys: rawUniqueKeys(delegate, row),
+          seedId: normalizedInvalidSeedId(delegate, row),
         })
         continue
       }
@@ -2247,6 +2277,7 @@ function sanitizeJsonBackupPayloadInternal(payload: unknown): {
             detail: `key: duplicate SiteSetting key '${settingKey}' in artifact`,
             rowIndex,
             uniqueKeys: rawUniqueKeys(delegate, row),
+            seedId: normalizedInvalidSeedId(delegate, row),
           })
           continue
         }
@@ -2423,14 +2454,32 @@ function uniqueTupleKey(
   for (const field of constraint) {
     const value = row[field]
     if (value === null || value === undefined) return null
-    // Identity uniques are matched case-insensitively, as the app
-    // lowercases email and treats usernames case-insensitively.
-    const normalized =
-      delegate === 'user' && (field === 'email' || field === 'username')
-        ? String(value).toLowerCase()
-        : value instanceof Date
-          ? value.toISOString()
-          : String(value)
+    // Normalization is identical for raw/invalid seeding, clean
+    // artifact rows, and existing database rows, so a normalization
+    // variant can never bypass first-claim-wins: string components
+    // are trimmed, date-typed components become ISO (the form clean
+    // rows and database rows carry), number/boolean/bigint use
+    // String(value), and identity uniques additionally lowercase
+    // (the app lowercases email and treats usernames
+    // case-insensitively).
+    const fieldType = JSON_BACKUP_FIELD_TYPES[delegate as JsonBackupDelegate]?.[field]
+    let normalized: string
+    if (value instanceof Date) {
+      normalized = Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
+    } else if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (fieldType === 'd') {
+        const parsed = Date.parse(trimmed)
+        normalized = Number.isNaN(parsed) ? trimmed : new Date(parsed).toISOString()
+      } else {
+        normalized = trimmed
+      }
+    } else {
+      normalized = String(value)
+    }
+    if (delegate === 'user' && (field === 'email' || field === 'username')) {
+      normalized = normalized.toLowerCase()
+    }
     parts.push(normalized)
   }
   return `${constraint.join('+')}=${parts.join('\u0000')}`
@@ -2689,9 +2738,12 @@ export async function restoreJsonBackup(
           ) {
             const invalid = invalidQueue[invalidCursor]
             invalidCursor += 1
-            if (invalid.key !== '(missing id)') {
-              seenArtifactIds.add(invalid.key)
-              blocked.get(delegate)?.add(invalid.key)
+            const seedId =
+              invalid.seedId ??
+              (invalid.key !== '(missing id)' ? invalid.key.trim() || undefined : undefined)
+            if (seedId) {
+              seenArtifactIds.add(seedId)
+              blocked.get(delegate)?.add(seedId)
             }
             for (const key of invalid.uniqueKeys ?? []) seenArtifactUniqueKeys.add(key)
           }

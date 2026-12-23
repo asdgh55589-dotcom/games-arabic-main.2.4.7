@@ -1531,3 +1531,264 @@ describe('JSON backup restore — fourth remediation', () => {
     expect(store.user).toHaveLength(1)
   })
 })
+
+describe('JSON backup restore — sixth remediation (normalization variants)', () => {
+  const gameRow = (overrides: Row = {}): Row => ({
+    id: 'g1',
+    slug: 'game-one',
+    name: 'Game One',
+    tagline: 't',
+    description: 'd',
+    bannerUrl: 'https://example.com/b.png',
+    thumbnailUrl: 'https://example.com/t.png',
+    category: 'rpg',
+    platform: 'pc',
+    releaseYear: 2024,
+    ...overrides,
+  })
+
+  it('whitespace email/username: invalid first claims normalized identity, clean first wins', async () => {
+    // Whitespace email first (invalid row), clean second: no insert,
+    // and the clean row's child mod blocks with it.
+    const a = makeClient()
+    const ra = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'baduser', email: ' victim@example.com ' },
+            { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u-clean' })],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    expect(a.store.mod ?? []).toEqual([])
+    expect(ra.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm1', reason: 'blocked-identity' }),
+    )
+    // Reverse order: clean first wins, later whitespace variant does
+    // not poison it.
+    const b = makeClient()
+    const rb = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+            { id: 'u-bad', username: 'baduser', email: ' victim@example.com ' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user.map((u) => u.id)).toEqual(['u-clean'])
+    expect(rb.blockedIdentities).not.toContain('u-clean')
+
+    // Whitespace username, both orders.
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: ' victim ', email: 'bad@example.com' },
+            { id: 'u-clean', username: 'victim', email: 'clean@example.com' },
+          ],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.user ?? []).toEqual([])
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-clean', username: 'victim', email: 'clean@example.com' },
+            { id: 'u-bad', username: ' victim ', email: 'bad@example.com' },
+          ],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.user.map((u) => u.id)).toEqual(['u-clean'])
+  })
+
+  it('whitespace slug and follow pair: invalid first claims, clean first wins', async () => {
+    const a = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          game: [
+            { ...gameRow(), id: 'g-bad', slug: ' taken ' },
+            { ...gameRow(), id: 'g-clean', slug: 'taken' },
+          ],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.game ?? []).toEqual([])
+    const b = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          game: [
+            { ...gameRow(), id: 'g-clean', slug: 'taken' },
+            { ...gameRow(), id: 'g-bad', slug: ' taken ' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.game.map((g) => g.id)).toEqual(['g-clean'])
+
+    const users = [
+      { id: 'u1', username: 'alice', email: 'alice@example.com' },
+      { id: 'u2', username: 'bob', email: 'bob@example.com' },
+    ]
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: users,
+          follow: [
+            { id: 'f-bad', followerId: ' u1 ', followingId: 'u2' },
+            { id: 'f-clean', followerId: 'u1', followingId: 'u2' },
+          ],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.follow ?? []).toEqual([])
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: users,
+          follow: [
+            { id: 'f-clean', followerId: 'u1', followingId: 'u2' },
+            { id: 'f-bad', followerId: ' u1 ', followingId: 'u2' },
+          ],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.follow.map((f) => f.id)).toEqual(['f-clean'])
+  })
+
+  it('whitespace and numeric/boolean ID: invalid first claims normalized id, clean first wins', async () => {
+    // Whitespace ID first; the clean row and its child mod block.
+    const a = makeClient()
+    const ra = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: ' u1 ', username: 'bad', email: 'bad@example.com' },
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u1' })],
+        },
+      },
+      a.client,
+    )
+    expect(a.store.user ?? []).toEqual([])
+    expect(a.store.mod ?? []).toEqual([])
+    expect(ra.blockedIdentities).toContain('u1')
+    const b = makeClient()
+    const rb = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+            { id: ' u1 ', username: 'bad', email: 'bad@example.com' },
+          ],
+        },
+      },
+      b.client,
+    )
+    expect(b.store.user.map((u) => u.id)).toEqual(['u1'])
+    expect(rb.blockedIdentities).not.toContain('u1')
+
+    // Numeric ID first claims the string id; child blocks too.
+    const c = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 123, username: 'bad', email: 'bad@example.com' },
+            { id: '123', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: '123' })],
+        },
+      },
+      c.client,
+    )
+    expect(c.store.user ?? []).toEqual([])
+    expect(c.store.mod ?? []).toEqual([])
+    const d = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: '123', username: 'alice', email: 'alice@example.com' },
+            { id: 123, username: 'bad', email: 'bad@example.com' },
+          ],
+        },
+      },
+      d.client,
+    )
+    expect(d.store.user.map((u) => u.id)).toEqual(['123'])
+
+    // Boolean ID seeds String(value) the same way.
+    const e = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: true, username: 'bad', email: 'bad@example.com' },
+            { id: 'true', username: 'alice', email: 'alice@example.com' },
+          ],
+        },
+      },
+      e.client,
+    )
+    expect(e.store.user ?? []).toEqual([])
+  })
+
+  it('date-typed unique component: date-only invalid first claims the ISO instant', async () => {
+    const parents = {
+      user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+      game: [gameRow()],
+      mod: [validMod()],
+    }
+    const invalidFirst = {
+      id: 'dc-bad',
+      modId: 'm1',
+      userId: 'u1',
+      linkUrl: 'javascript:alert(1)',
+      dayBucket: '2026-01-01',
+    }
+    const clean = {
+      id: 'dc-clean',
+      modId: 'm1',
+      userId: 'u1',
+      linkUrl: 'https://example.com/dl',
+      dayBucket: '2026-01-01T00:00:00.000Z',
+    }
+    const a = makeClient()
+    await restoreJsonBackup(
+      { data: { ...parents, downloadClick: [invalidFirst, clean] } },
+      a.client,
+    )
+    expect(a.store.downloadClick ?? []).toEqual([])
+    const b = makeClient()
+    await restoreJsonBackup(
+      { data: { ...parents, downloadClick: [clean, invalidFirst] } },
+      b.client,
+    )
+    expect(b.store.downloadClick.map((r) => r.id)).toEqual(['dc-clean'])
+  })
+})
