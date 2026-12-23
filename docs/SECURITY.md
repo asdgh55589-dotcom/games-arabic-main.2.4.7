@@ -280,7 +280,9 @@ not restore;
   verified parents), pre-existing/cross-mod parents never attach,
   duplicate ids/uniques can never resurrect a blocked identity
   (order-aware seeding from invalid/collided/duplicate rows, claims
-  compared trimmed/zero-width-stripped/NFC-normalized with ISO/
+  compared trimmed, control/full-\p{Cf}/variation-selector-stripped,
+  NFC-normalized (pre-existing lookups query NFC+NFD dual spellings
+  so legacy NFD-stored identities still collide) with ISO/
   epoch-ms date components and decimal-stringified bigint ids;
   concurrent restores serialize on an advisory lock so case-variant
   identities cannot both insert) — and oversized payloads are

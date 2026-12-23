@@ -1671,22 +1671,29 @@ export function sanitizeJsonBackupRow(
   return clean
 }
 
-// Identity validation rejects control/zero-width/format characters;
-// claim normalization strips exactly the same set (see below).
+// Identity validation rejects control characters, the FULL Unicode
+// format category (\\p{Cf}: zero-width space/joiners, bidi controls,
+// soft hyphen, Arabic letter marks, tag characters, ...), and
+// variation selectors (U+FE00-FE0F, U+E0100-E01EF — category Mn, so
+// \\p{Cf} alone misses them); claim normalization strips exactly
+// the same set (see below), so no invisible-character spelling of
+// an identity can bypass first-claim-wins or identity validation.
 const ZERO_WIDTH_OR_CONTROL_SOURCE =
-  '[\\u0000-\\u001f\\u007f\\u00ad\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060\\ufeff]'
-const ZERO_WIDTH_OR_CONTROL = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE)
-const CLAIM_IGNORED_CHARS = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'g')
+  '[\\u0000-\\u001f\\u007f\\p{Cf}\\ufe00-\\ufe0f\\u{e0100}-\\u{e01ef}]'
+const ZERO_WIDTH_OR_CONTROL = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'u')
+const CLAIM_IGNORED_CHARS = new RegExp(ZERO_WIDTH_OR_CONTROL_SOURCE, 'gu')
 
 /**
  * Canonical form for identity/unique CLAIMS (first-claim-wins
  * seeding and duplicate comparison). Explicit policy decisions:
  * - Unicode NFC: an NFD spelling ('cafe\u0301') and its NFC form
  *   ('caf\u00e9') are the SAME identity and claim each other.
- * - Zero-width/control/format characters (the ZERO_WIDTH_OR_CONTROL
- *   set, incl. soft hyphen and Mongolian vowel separator) are
- *   REMOVED for claim comparison: 'victim\u200b@example.com' claims
- *   'victim@example.com'. Clean identity rows carrying them are
+ * - Control characters, the full Unicode format category (\\p{Cf}),
+ *   and variation selectors are REMOVED for claim comparison:
+ *   'victim\u200b@example.com', 'victim\u2066@example.com' (bidi
+ *   isolate), 'victim\ufe0f@example.com' (variation selector) and
+ *   'victim\u{e0041}@example.com' (tag character) all claim
+ *   'victim@example.com'. Identity rows carrying them are
  *   still invalid (identityFormatError); stripping only decides
  *   which later clean row the invalid row blocks — fail-closed.
  * - Surrounding whitespace is trimmed (existing policy).
@@ -1710,7 +1717,7 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function identityFormatError(field: string, value: string): string | null {
   if (value !== value.trim() || ZERO_WIDTH_OR_CONTROL.test(value)) {
-    return `${field}: surrounding whitespace, control, or zero-width characters`
+    return `${field}: surrounding whitespace, control, format, or variation-selector characters`
   }
   if (field === 'email' || field === 'ghostEmail') {
     return EMAIL_FORMAT.test(value) && !value.includes('..')
@@ -1797,7 +1804,7 @@ export function validateJsonBackupRow(
                 cleanValue.length === 0 ||
                 /\s/.test(cleanValue) ||
                 ZERO_WIDTH_OR_CONTROL.test(cleanValue)
-              ? `${field}: blank or contains whitespace/control/zero-width characters`
+              ? `${field}: blank or contains whitespace/control/format/variation-selector characters`
               : null
         if (formatError) {
           errors.push(formatError)
@@ -2726,12 +2733,34 @@ export async function restoreJsonBackup(
           select.username = true
         }
         const conditions: Array<{ field: string; values: unknown[]; insensitive?: boolean }> = []
-        const idValues = [
+        // Dual-spelling lookup: artifact identities are canonical
+        // NFC, but a PRE-EXISTING database row may be stored in NFD
+        // spelling (legacy rows predate NFC storage). An exact-match
+        // query for the NFC form would miss it, so the NFD twin of
+        // every string lookup value is queried too; fetched rows are
+        // then compared claim-normalized (NFC) below, so the NFD
+        // pre-existing identity still collides/blocks. Without this,
+        // an NFC artifact row could insert a byte-distinct duplicate
+        // of an NFD-stored identity.
+        const dualSpelling = (values: unknown[]): unknown[] => {
+          const expanded = new Set<unknown>()
+          for (const value of values) {
+            expanded.add(value)
+            if (typeof value === 'string') {
+              const nfd = value.normalize('NFD')
+              if (nfd !== value) expanded.add(nfd)
+              const nfc = value.normalize('NFC')
+              if (nfc !== value) expanded.add(nfc)
+            }
+          }
+          return [...expanded]
+        }
+        const idValues = dualSpelling([
           ...new Set([
             ...(artifactIds.get(delegate) ?? []),
             ...(referencedIds.get(delegate) ?? []),
           ]),
-        ]
+        ])
         if (idValues.length > 0) conditions.push({ field: keyField, values: idValues })
         const artifactRows = sanitized.data[delegate] ?? []
         for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
@@ -2746,7 +2775,7 @@ export async function restoreJsonBackup(
             const values =
               JSON_BACKUP_FIELD_TYPES[delegate][field] === 'd'
                 ? rawValues.map((value) => new Date(value as string))
-                : rawValues
+                : dualSpelling(rawValues)
             if (values.length > 0) {
               conditions.push({
                 field,

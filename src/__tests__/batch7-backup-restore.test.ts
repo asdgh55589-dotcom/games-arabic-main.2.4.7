@@ -2022,4 +2022,217 @@ describe('JSON backup restore — sixth remediation (normalization variants)', (
     )
     expect(e.store.user.map((u) => u.id)).toEqual(['123'])
   })
+
+  it('full Cf + variation selectors: variants claim/reject identity in both orders, children block', async () => {
+    // Every Unicode format character (category Cf) and variation
+    // selectors (Mn) — not only the classic zero-width set — must
+    // (a) make an identity row invalid and (b) claim the stripped
+    // identity against a later clean row. Clean-first still wins.
+    const invisible = [
+      '\u0600', // Arabic number sign (Cf)
+      '\u061c', // Arabic letter mark (Cf)
+      '\u2066', // bidi isolate (Cf)
+      '\u2069', // pop directional isolate (Cf)
+      '\u2064', // invisible plus (Cf)
+      '\u206f', // nominal digit shapes (Cf)
+      '\u202e', // bidi override (Cf)
+      '\u00ad', // soft hyphen (Cf)
+      '\u180e', // Mongolian vowel separator (Cf)
+      '\ufff9', // interlinear annotation anchor (Cf)
+      '\u{110bd}', // Brahmi number sign (Cf)
+      '\u{13430}', // Egyptian hieroglyph joiner (Cf)
+      '\u{1bca0}', // shorthand format control (Cf)
+      '\u{1d173}', // musical begin beam (Cf)
+      '\u{e0041}', // tag character (Cf)
+      '\ufe0f', // variation selector-16 (Mn)
+      '\ufe00', // variation selector-1 (Mn)
+      '\u{e0100}', // variation selector-17 (Mn)
+    ]
+    for (const ch of invisible) {
+      const badFirst = makeClient()
+      const report = await restoreJsonBackup(
+        {
+          data: {
+            user: [
+              { id: 'u-bad', username: 'bad', email: `victim${ch}@example.com` },
+              { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+            ],
+            game: [gameRow()],
+            mod: [validMod({ authorId: 'u-clean' })],
+          },
+        },
+        badFirst.client,
+      )
+      expect(badFirst.store.user ?? []).toEqual([])
+      expect(badFirst.store.mod ?? []).toEqual([])
+      expect(report.skipped).toContainEqual(
+        expect.objectContaining({ table: 'user', key: 'u-bad', reason: 'invalid-row' }),
+      )
+
+      const cleanFirst = makeClient()
+      await restoreJsonBackup(
+        {
+          data: {
+            user: [
+              { id: 'u-clean', username: 'clean', email: 'victim@example.com' },
+              { id: 'u-bad', username: 'bad', email: `victim${ch}@example.com` },
+            ],
+          },
+        },
+        cleanFirst.client,
+      )
+      expect(cleanFirst.store.user.map((u) => u.id)).toEqual(['u-clean'])
+    }
+
+    // Cf/VS in id, username, and slug claim the clean identity too.
+    const idFirst = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u\u20661', username: 'bad', email: 'bad@example.com' },
+            { id: 'u1', username: 'alice', email: 'alice@example.com' },
+          ],
+          game: [gameRow()],
+          mod: [validMod({ authorId: 'u1' })],
+        },
+      },
+      idFirst.client,
+    )
+    expect(idFirst.store.user ?? []).toEqual([])
+    expect(idFirst.store.mod ?? []).toEqual([])
+
+    const slugFirst = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [{ id: 'u1', username: 'alice', email: 'alice@example.com' }],
+          game: [
+            gameRow({ id: 'g-bad', slug: 'game\ufe0f-one' }),
+            gameRow({ id: 'g-clean', slug: 'game-one' }),
+          ],
+          mod: [validMod({ gameId: 'g-clean' })],
+        },
+      },
+      slugFirst.client,
+    )
+    expect(slugFirst.store.game ?? []).toEqual([])
+    expect(slugFirst.store.mod ?? []).toEqual([])
+
+    const usernameFirst = makeClient()
+    await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            { id: 'u-bad', username: 'own\u{e0100}er', email: 'bad@example.com' },
+            { id: 'u-clean', username: 'owner', email: 'clean@example.com' },
+          ],
+        },
+      },
+      usernameFirst.client,
+    )
+    expect(usernameFirst.store.user ?? []).toEqual([])
+  })
+
+  it('pre-existing NFD-stored identities collide with NFC artifact rows (dual-spelling lookup)', async () => {
+    // Legacy DB rows may be stored NFD. The artifact identity is NFC;
+    // an exact-match lookup would miss the pre-existing row and insert
+    // a byte-distinct duplicate. Dual-spelling lookup must find it.
+    const { client, store } = makeClient({
+      user: [
+        {
+          id: 'cafe\u0301-owner',
+          username: 'cafe\u0301owner',
+          email: 'cafe\u0301@example.com',
+          role: 'owner',
+        },
+      ],
+      game: [gameRow({ id: 'g-existing', slug: 'cafe\u0301-game' })],
+    })
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            // Same email as pre-existing NFD row, NFC spelling, new id.
+            { id: 'u-new', username: 'newcomer', email: 'caf\u00e9@example.com' },
+            // Same id as pre-existing NFD row, NFC spelling.
+            { id: 'caf\u00e9-owner', username: 'impostor', email: 'impostor@example.com' },
+          ],
+          game: [
+            gameRow({ id: 'g-new', slug: 'caf\u00e9-game' }),
+            gameRow({ id: 'g-clean', slug: 'clean-game' }),
+          ],
+          mod: [
+            // Child of the blocked artifact identity.
+            validMod({
+              id: 'm-blocked',
+              slug: 'mod-blocked',
+              authorId: 'u-new',
+              gameId: 'g-clean',
+            }),
+            // Child referencing the pre-existing owner by NFC id.
+            validMod({
+              id: 'm-untrusted',
+              slug: 'mod-untrusted',
+              authorId: 'caf\u00e9-owner',
+              gameId: 'g-clean',
+            }),
+          ],
+        },
+      },
+      client,
+    )
+    expect(store.user.map((u) => u.id)).toEqual(['cafe\u0301-owner'])
+    expect(store.game.map((g) => g.id)).toEqual(['g-existing', 'g-clean'])
+    expect(store.mod ?? []).toEqual([])
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'u-new', reason: 'email-collision' }),
+    )
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'caf\u00e9-owner', reason: 'id-collision' }),
+    )
+    // Artifact also carried the owner id, so blocked-identity wins;
+    // either way the child never attaches to the pre-existing owner.
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'mod', key: 'm-untrusted', reason: 'blocked-identity' }),
+    )
+
+    // Without an artifact impostor row, a child referencing the
+    // pre-existing NFD owner by its NFC id is untrusted-reference:
+    // dual-spelling lookup must still find the owner row.
+    const second = makeClient({
+      user: [
+        {
+          id: 'cafe\u0301-owner',
+          username: 'cafe\u0301owner',
+          email: 'cafe\u0301@example.com',
+          role: 'owner',
+        },
+      ],
+    })
+    const report2 = await restoreJsonBackup(
+      {
+        data: {
+          game: [gameRow({ id: 'g-clean', slug: 'clean-game' })],
+          mod: [
+            validMod({
+              id: 'm-untrusted',
+              slug: 'mod-untrusted',
+              authorId: 'caf\u00e9-owner',
+              gameId: 'g-clean',
+            }),
+          ],
+        },
+      },
+      second.client,
+    )
+    expect(second.store.mod ?? []).toEqual([])
+    expect(report2.skipped).toContainEqual(
+      expect.objectContaining({
+        table: 'mod',
+        key: 'm-untrusted',
+        reason: 'untrusted-identity-reference',
+      }),
+    )
+  })
 })

@@ -205,7 +205,8 @@ millions of empty objects cannot undercount), with a container-count
 cap bounding clone allocation, so `toJSON`/getters cannot bypass it, then sanitized and strictly row-validated: required fields,
 nullability, Prisma enum values, Int32/BigInt-int8/finite-float
 ranges, string lengths, and identity formats (email shape; username
-non-blank with no whitespace, control, or zero-width characters; no
+non-blank with no whitespace, control, Unicode-format (\p{Cf}), or
+variation-selector characters; no
 surrounding whitespace). An invalid row is skipped individually as
 `invalid-row` with the precise fields in the report detail — never
 coerced, field-trimmed, or allowed to roll back valid rows. Rows are
@@ -233,18 +234,24 @@ invalid, collided, duplicate, and blocked rows included, order-aware
 row) — so a clean later row can never resurrect an identity (same id,
 slug, email, username, or unique pair) that an earlier row already
 claimed or lost. Claims are compared in normalized form (string
-components trimmed, zero-width/control/format characters stripped,
-and Unicode-NFC-normalized; date components as ISO instants,
+components trimmed, control characters, the full Unicode format
+category (\p{Cf} — zero-width, bidi controls, tag characters, …)
+and variation selectors stripped, and Unicode-NFC-normalized; date components as ISO instants,
 including epoch-milliseconds numbers/bigints and 11+-digit epoch
 strings; number/boolean/bigint ids stringified in decimal — bigint
 has no separate identity namespace), so a whitespace, NFD,
-zero-width, or type variant of an identity
+format/variation-selector, or type variant of an identity
 (`' victim@example.com '`, `' u1 '`, NFD `cafe\u0301@…`,
-`victim\u200b@…`, numeric/bigint `123`) claims exactly the identity
+`victim\u200b@…`, `victim\u2066@…`, `victim\ufe0f@…`,
+numeric/bigint `123`) claims exactly the identity
 the clean row would restore. Clean identity-bearing fields
 (id/FKs/email/username/slug) themselves restore in canonical NFC
-form. Zero-width/control characters in a clean identity row remain
-invalid; stripping applies only to claim comparison (fail-closed). Concurrent restores
+form, and pre-existing-row lookups query both NFC and NFD spellings
+(dual spelling), so a legacy NFD-stored identity still collides
+with / blocks its NFC artifact twin instead of being duplicated.
+Control/format/variation-selector characters in an identity row
+remain invalid; stripping applies only to claim comparison
+(fail-closed). Concurrent restores
 serialize on a transaction-scoped advisory lock, so case-variant email/username identities (case-
 insensitive in policy, case-sensitive in the database indexes) cannot
 both insert; the lock does not cover unrelated application writers.

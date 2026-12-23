@@ -610,4 +610,82 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
       expect.objectContaining({ table: 'downloadClick', key: 'dc-clean40' }),
     )
   })
+
+  it('pre-existing NFD identities and Cf/variation-selector variants cannot be duplicated', async () => {
+    // Legacy rows stored in NFD spelling, seeded directly (the app
+    // now stores NFC, but old rows may not be).
+    await prisma.user.create({
+      data: {
+        id: 'cafe\u0301-owner50',
+        username: 'cafe\u0301owner50',
+        email: 'cafe\u0301-50@example.com',
+        role: 'owner',
+      },
+    })
+    await prisma.game.create({
+      data: game({ id: 'g-existing50', slug: 'cafe\u0301-game50' }) as never,
+    })
+    const report = await restoreJsonBackup(
+      {
+        data: {
+          user: [
+            // NFC spelling of the pre-existing NFD email.
+            { id: 'u-new50', username: 'newcomer50', email: 'caf\u00e9-50@example.com' },
+            // NFC spelling of the pre-existing NFD id.
+            { id: 'caf\u00e9-owner50', username: 'impostor50', email: 'impostor50@example.com' },
+            // Full-Cf (bidi isolate) and variation-selector variants
+            // claim the clean identity; the clean row must not insert.
+            { id: 'u-bad51', username: 'bad51', email: 'victim51\u2066@example.com' },
+            { id: 'u-clean51', username: 'clean51', email: 'victim51@example.com' },
+            { id: 'u-bad52', username: 'bad52', email: 'victim52\ufe0f@example.com' },
+            { id: 'u-clean52', username: 'clean52', email: 'victim52@example.com' },
+            { id: 'u-bad53', username: 'bad53', email: 'victim53\u{e0041}@example.com' },
+            { id: 'u-clean53', username: 'clean53', email: 'victim53@example.com' },
+          ],
+          game: [
+            game({ id: 'g-new50', slug: 'caf\u00e9-game50' }),
+            game({ id: 'g-clean50', slug: 'clean-game50' }),
+          ],
+          mod: [
+            mod({
+              id: 'm-blocked50',
+              slug: 'mod-blocked50',
+              authorId: 'u-new50',
+              gameId: 'g-clean50',
+            }),
+            mod({
+              id: 'm-untrusted50',
+              slug: 'mod-untrusted50',
+              authorId: 'caf\u00e9-owner50',
+              gameId: 'g-clean50',
+            }),
+            mod({
+              id: 'm-child51',
+              slug: 'mod-child51',
+              authorId: 'u-clean51',
+              gameId: 'g-clean50',
+            }),
+          ],
+        },
+      },
+      client(),
+    )
+    expect(await prisma.user.findUnique({ where: { id: 'u-new50' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'caf\u00e9-owner50' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean51' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean52' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean53' } })).toBeNull()
+    const owner = await prisma.user.findUnique({ where: { id: 'cafe\u0301-owner50' } })
+    expect(owner?.role).toBe('owner')
+    expect(await prisma.game.findUnique({ where: { id: 'g-new50' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-blocked50' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-untrusted50' } })).toBeNull()
+    expect(await prisma.mod.findUnique({ where: { id: 'm-child51' } })).toBeNull()
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'u-new50', reason: 'email-collision' }),
+    )
+    expect(report.skipped).toContainEqual(
+      expect.objectContaining({ table: 'user', key: 'caf\u00e9-owner50', reason: 'id-collision' }),
+    )
+  })
 })
