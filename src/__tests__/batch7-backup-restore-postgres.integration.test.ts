@@ -705,6 +705,12 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
             { id: 'u-clean60', username: 'alice60', email: 'alice60@example.com' },
             { id: new Date(iso), username: 'bad61', email: 'bad61@example.com' },
             { id: iso, username: 'alice61', email: 'alice61@example.com' },
+            { id: [['u-clean62']], username: 'bad62', email: 'bad62@example.com' },
+            { id: 'u-clean62', username: 'alice62', email: 'alice62@example.com' },
+            { id: 'u-bad63', username: 'bad63', email: [['alice63@example.com'], 'x'] },
+            { id: 'u-clean63', username: 'alice63', email: 'alice63@example.com' },
+            { id: 'u-clean64', username: 'alice64', email: 'alice64@example.com' },
+            { id: ['u-clean64', 'x'], username: 'bad64', email: 'bad64@example.com' },
           ],
         },
       },
@@ -712,5 +718,10 @@ describePg('JSON backup restore — throwaway PostgreSQL', () => {
     )
     expect(await prisma.user.findUnique({ where: { id: 'u-clean60' } })).toBeNull()
     expect(await prisma.user.findUnique({ where: { id: iso } })).toBeNull()
+    // Nested/multi-element array spellings claim recursively.
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean62' } })).toBeNull()
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean63' } })).toBeNull()
+    // Clean-first is not poisoned by a later array spelling.
+    expect(await prisma.user.findUnique({ where: { id: 'u-clean64' } })).not.toBeNull()
   })
 })

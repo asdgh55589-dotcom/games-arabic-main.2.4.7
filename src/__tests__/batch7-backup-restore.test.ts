@@ -2347,6 +2347,56 @@ describe('JSON backup restore — seventh remediation (proto/date/byte/id claims
     expect(b.store.user ?? []).toEqual([])
   })
 
+  it('nested/multi-element array spellings claim recursively in both orders', async () => {
+    const clean = { id: 'u1', username: 'alice', email: 'alice@example.com' }
+    // Invalid-first: nested id, nested email, two-element id/email,
+    // and deep nesting all claim the clean identity (first element,
+    // recursively — the explicit decision) and block its child mod.
+    for (const bad of [
+      { id: [['u1']], username: 'bad', email: 'bad@example.com' },
+      { id: 'u-bad', username: 'bad', email: [['alice@example.com']] },
+      { id: ['u1', 'x'], username: 'bad', email: 'bad@example.com' },
+      { id: 'u-bad', username: 'bad', email: ['alice@example.com', 'other@example.com'] },
+      { id: [[[[[[[[[['u1']]]]]]]]]], username: 'bad', email: 'bad@example.com' },
+      { id: [[['u1'], 'x']], username: [['alice']], email: 'bad@example.com' },
+    ]) {
+      const c = makeClient()
+      const report = await restoreJsonBackup(
+        {
+          data: {
+            user: [bad, clean],
+            game: [gameRow()],
+            mod: [validMod()],
+          },
+        },
+        c.client,
+      )
+      expect(c.store.user ?? []).toEqual([])
+      expect(c.store.mod ?? []).toEqual([])
+      expect(report.blockedIdentities).toContain('u1')
+    }
+    // Clean-first: a later nested/multi-element variant does not
+    // poison the clean row or its child.
+    for (const bad of [
+      { id: [['u1']], username: 'bad', email: 'bad@example.com' },
+      { id: ['u1', 'x'], username: 'bad', email: [['alice@example.com']] },
+    ]) {
+      const c = makeClient()
+      await restoreJsonBackup(
+        {
+          data: {
+            user: [clean, bad],
+            game: [gameRow()],
+            mod: [validMod()],
+          },
+        },
+        c.client,
+      )
+      expect((c.store.user ?? []).map((u) => u.id)).toEqual(['u1'])
+      expect((c.store.mod ?? []).map((m) => m.id)).toEqual(['m1'])
+    }
+  })
+
   it('case-variant slug/id and non-Cf invisibles claim; advisory lock fails closed', async () => {
     const a = makeClient()
     await restoreJsonBackup(

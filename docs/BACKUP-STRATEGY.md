@@ -244,8 +244,10 @@ format/variation-selector, or type variant of an identity
 (`' victim@example.com '`, `' u1 '`, NFD `cafe\u0301@…`,
 `victim\u200b@…`, `victim\u2066@…`, `victim\ufe0f@…`,
 numeric/bigint `123`, a `Date`-object id vs its ISO string, an
-object-form row carrying an own `__proto__` key, single-element
-array spellings, case-variant slug/id, and non-Cf invisibles such
+object-form row carrying an own `__proto__` key, array spellings
+(any non-empty array claims its first element, recursively —
+single-element, nested, and multi-element alike), case-variant
+slug/id, and non-Cf invisibles such
 as U+034F/Hangul fillers/U+2800) claims exactly the identity
 the clean row would restore. Clean identity-bearing fields
 (id/FKs/email/username/slug) themselves restore in canonical NFC

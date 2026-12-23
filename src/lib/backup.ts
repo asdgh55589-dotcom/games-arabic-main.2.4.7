@@ -2238,14 +2238,29 @@ const JSON_BACKUP_CAVEAT =
  * to the number/string spellings; there is no separate bigint
  * identity namespace.
  */
+/**
+ * Unwrap an array-spelled claim value to the scalar it claims.
+ * Explicit decision: any non-empty array claims its FIRST element,
+ * recursively — single-element (`['u1']`), nested (`[['u1']]`), and
+ * multi-element (`['u1', 'x']`) spellings alike — so no array
+ * nesting depth or extra element can resurrect a claimed identity.
+ * Iterative, and bounded by the payload container cap (each level
+ * consumed is a counted container), so no recursion limit applies.
+ * An empty array claims nothing.
+ */
+function unwrapClaimValue(value: unknown): unknown {
+  let unwrapped = value
+  while (Array.isArray(unwrapped) && unwrapped.length > 0) unwrapped = unwrapped[0]
+  return unwrapped
+}
+
 function normalizedInvalidSeedId(delegate: JsonBackupDelegate, row: unknown): string | undefined {
-  // A bare scalar row claims that scalar as its id; a single-element
-  // array id claims its element; a Date id claims its ISO string.
-  // Non-scalar spellings must not bypass first-claim-wins any more
-  // than type variants may.
+  // A bare scalar row claims that scalar as its id; an array-spelled
+  // id claims its first element recursively; a Date id claims its
+  // ISO string. Non-scalar spellings must not bypass
+  // first-claim-wins any more than type variants may.
   const keyField = delegate === 'creatorStorage' ? 'userId' : 'id'
-  let value: unknown = isPlainRecord(row) ? row[keyField] : row
-  if (Array.isArray(value) && value.length === 1) value = value[0]
+  const value: unknown = unwrapClaimValue(isPlainRecord(row) ? row[keyField] : row)
   if (typeof value === 'string') return normalizeClaimString(value) || undefined
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
     return String(value)
@@ -2270,8 +2285,7 @@ function rawUniqueKeys(delegate: JsonBackupDelegate, row: unknown): string[] {
   const keys: string[] = []
   for (const constraint of JSON_BACKUP_UNIQUE_CONSTRAINTS[delegate] ?? []) {
     const scalar = constraint.every((field) => {
-      let value = row[field]
-      if (Array.isArray(value) && value.length === 1) value = value[0]
+      const value = unwrapClaimValue(row[field])
       return (
         typeof value === 'string' ||
         typeof value === 'number' ||
@@ -2534,8 +2548,7 @@ function uniqueTupleKey(
 ): string | null {
   const parts: string[] = []
   for (const field of constraint) {
-    let value = row[field]
-    if (Array.isArray(value) && value.length === 1) value = value[0]
+    const value = unwrapClaimValue(row[field])
     if (value === null || value === undefined) return null
     // Normalization is identical for raw/invalid seeding, clean
     // artifact rows, and existing database rows, so a normalization
