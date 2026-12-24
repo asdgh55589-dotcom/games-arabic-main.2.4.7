@@ -312,14 +312,14 @@ export interface ModDetail extends ModSummary {
   /** روابط مواقع متوافقة خارجية (fileId null) — قسم الإضافات أسفل التبويبة. */
   siteLinks?: ModSiteLink[]
   /** عنوان قسم الإضافات الخارجية (null = الافتراضي). */
-   extrasLabel?: string | null
-   /** رابط التريلر (YouTube/Vimeo). */
-   trailerUrl?: string | null
-   /** رابط دعم الفريق. */
-   supportUrl?: string | null
-   reactions?: { fire: number; sparkle: number; thumbsup: number; thumbsdown: number }
-   userReaction?: string | null
-   teamMembers: ModTeamMember[]
+  extrasLabel?: string | null
+  /** رابط التريلر (YouTube/Vimeo). */
+  trailerUrl?: string | null
+  /** رابط دعم الفريق. */
+  supportUrl?: string | null
+  reactions?: { fire: number; sparkle: number; thumbsup: number; thumbsdown: number }
+  userReaction?: string | null
+  teamMembers: ModTeamMember[]
   contactLinks: ModContactLink[]
   videoGroups: ModVideoGroup[]
   customTabs: ModCustomTab[]

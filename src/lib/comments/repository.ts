@@ -4,9 +4,10 @@
  * (تحقق جلسة + تحقق مدخلات + استدعاء مستودع + تغليف استجابة).
  * الإشعارات تبقى في المسارات (آثار جانبية، ليست وصول بيانات).
  */
+
+import { Prisma } from '@prisma/client'
 import { COMMENTS_CONFIG } from '@/lib/comments-config'
 import { db } from '@/lib/db'
-import { Prisma } from '@prisma/client'
 
 export const commentSelect = {
   id: true,
