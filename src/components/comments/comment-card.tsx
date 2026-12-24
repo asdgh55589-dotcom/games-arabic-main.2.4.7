@@ -221,8 +221,6 @@ export function CommentCard({
         </div>
       </div>
 
-
-
       {/* تأكيد الحذف — حوار RTL بدل confirm() الأصلي */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

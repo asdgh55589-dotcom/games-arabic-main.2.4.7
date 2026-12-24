@@ -48,10 +48,7 @@ export function RateReviewBar({
   const { toast } = useToast()
   const router = useRouter()
 
-  const { data } = useFetch<{ data: RatingState }>(
-    `/api/mods/${slug}/rating`,
-    [user?.id ?? null],
-  )
+  const { data } = useFetch<{ data: RatingState }>(`/api/mods/${slug}/rating`, [user?.id ?? null])
   const [override, setOverride] = useState<RatingState | null>(null)
   const [hovered, setHovered] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -89,7 +86,11 @@ export function RateReviewBar({
 
   const failToast = (err: unknown) => {
     if (err instanceof ApiError && err.status === 401) {
-      toast({ title: 'سجّل الدخول', description: 'يجب تسجيل الدخول للتقييم', variant: 'destructive' })
+      toast({
+        title: 'سجّل الدخول',
+        description: 'يجب تسجيل الدخول للتقييم',
+        variant: 'destructive',
+      })
       router.push('/login')
       return
     }
@@ -194,9 +195,7 @@ export function RateReviewBar({
   return (
     <div className="mt-3" dir="rtl" aria-label="التقييم والمراجعات">
       <div className="flex flex-wrap items-center gap-1.5 text-xs sm:gap-2">
-        <span className="me-2 text-xs font-semibold text-muted-foreground">
-          التقييم والمراجعات
-        </span>
+        <span className="me-2 text-xs font-semibold text-muted-foreground">التقييم والمراجعات</span>
 
         {isPublished ? (
           <>
@@ -248,9 +247,7 @@ export function RateReviewBar({
             لا يمكنك تقييم تعريبك الخاص
           </span>
         ) : !isPublished ? (
-          <span className="text-xs font-normal text-muted-foreground">
-            التقييم متاح بعد النشر
-          </span>
+          <span className="text-xs font-normal text-muted-foreground">التقييم متاح بعد النشر</span>
         ) : user ? (
           <button
             type="button"
