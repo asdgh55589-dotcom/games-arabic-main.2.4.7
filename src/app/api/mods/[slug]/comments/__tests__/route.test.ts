@@ -4,11 +4,12 @@
  * Audit only — documents current behavior, does not fix bugs.
  */
 import { GET, POST } from '../route';
+import { createFakeCommentTable } from '@/__tests__/comments-fake-db';
 
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findUnique: jest.fn(), update: jest.fn() },
-    modComment: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), count: jest.fn() },
+    modComment: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), groupBy: jest.fn(), create: jest.fn(), count: jest.fn() },
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
   },
 }));
@@ -49,17 +50,14 @@ function req(url: string, body?: unknown) {
 }
 const slugParams = Promise.resolve({ slug: 'test-mod' });
 
-// Behaves like Prisma for the shapes this route uses: roots index scan,
-// rows-by-id, and parentId-in level scans (anything else → full table).
+// Behaves like Prisma for the shapes this route uses: keyset page query
+// (where/orderBy/take), cursor lookup, counts and groupBy reply counts.
 function mockCommentTable(all: any[]) {
-  mockedCommentFindMany.mockImplementation(async (args: any) => {
-    const w: any = args?.where ?? {};
-    if (w.id?.in) return all.filter((c) => w.id.in.includes(c.id));
-    if (w.parentId && typeof w.parentId === 'object' && 'in' in w.parentId)
-      return all.filter((c) => c.parentId && w.parentId.in.includes(c.parentId));
-    if (w.parentId === null || w.parentId === undefined) return all.filter((c) => c.parentId == null);
-    return all;
-  });
+  const fake = createFakeCommentTable(all);
+  mockedCommentFindMany.mockImplementation(fake.findMany);
+  (db.modComment.findFirst as jest.Mock).mockImplementation(fake.findFirst);
+  (db.modComment.groupBy as jest.Mock).mockImplementation(fake.groupBy);
+  (db.modComment.count as jest.Mock).mockImplementation(fake.count);
 }
 
 beforeEach(() => {
@@ -125,7 +123,6 @@ describe('6. Sort & Pagination', () => {
   beforeEach(() => {
     mockedMod.mockResolvedValue({ id: 'mod-1' });
     mockCommentTable(rows);
-    (db.modComment.count as jest.Mock).mockResolvedValue(rows.length);
   });
   it('popular sort orders by likes DESC with pinned first', async () => {
     const res = await GET(req('http://x/api/mods/test-mod/comments?sort=popular'), {
@@ -146,7 +143,6 @@ describe('6. Sort & Pagination', () => {
       user: null,
     }));
     mockCommentTable(big);
-    (db.modComment.count as jest.Mock).mockResolvedValue(100);
     const res = await GET(req('http://x/api/mods/test-mod/comments?sort=newest'), {
       params: slugParams,
     } as any);
@@ -166,7 +162,6 @@ describe('6. Sort & Pagination', () => {
       user: null,
     }));
     mockCommentTable(big);
-    (db.modComment.count as jest.Mock).mockResolvedValue(30);
     const p1 = await (
       await GET(req('http://x/api/mods/test-mod/comments?sort=newest&limit=20'), {
         params: slugParams,
@@ -242,16 +237,14 @@ describe('10. Depth Limit Enforcement (column-based)', () => {
 describe('16. isHidden Leak (FIXED in STEP 8 Phase 1)', () => {
   it('hidden comments are NOT served publicly', async () => {
     mockedMod.mockResolvedValue({ id: 'mod-1' });
-    mockedCommentFindMany.mockResolvedValue([
+    mockCommentTable([
       { id: 'vis', parentId: null, likes: 0, isPinned: false, isHidden: false, createdAt: new Date(), user: null },
       { id: 'hid', parentId: null, likes: 0, isPinned: false, isHidden: true, createdAt: new Date(), user: null },
     ]);
     const res = await GET(req('http://x/api/mods/test-mod/comments'), { params: slugParams } as any);
     const body = await res.json();
     const ids = body.data.comments.map((c: any) => c.id);
-    expect(ids).toContain('vis');
-    // NOTE: mocked findMany ignores `where`; the regression proof is the
-    // `where: { modId, isHidden: false }` assertion below (real Prisma enforces it)
+    expect(ids).toEqual(['vis']); // fake enforces `where` like real Prisma
     expect(db.modComment.findMany as jest.Mock).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ isHidden: false }) }),
     );

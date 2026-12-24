@@ -62,25 +62,25 @@ describe('comments sort/thread', () => {
   it('sort=newest passes orderBy createdAt desc', async () => {
     const res = await creatorGET(req('http://x/api/creator/comments?sort=newest'))
     expect(res.status).toBe(200)
-    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { createdAt: 'desc' } }))
+    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }))
   })
 
   it('sort=oldest passes orderBy createdAt asc', async () => {
     const res = await creatorGET(req('http://x/api/creator/comments?sort=oldest'))
     expect(res.status).toBe(200)
-    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { createdAt: 'asc' } }))
+    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }))
   })
 
   it('sort=popular passes orderBy likes desc', async () => {
     const res = await creatorGET(req('http://x/api/creator/comments?sort=popular'))
     expect(res.status).toBe(200)
-    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { likes: 'desc' } }))
+    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: [{ likes: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }] }))
   })
 
   it('default sort is newest', async () => {
     const res = await creatorGET(req('http://x/api/creator/comments'))
     expect(res.status).toBe(200)
-    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { createdAt: 'desc' } }))
+    expect(db.modComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }))
   })
 
   it('response includes parentId and depth', async () => {

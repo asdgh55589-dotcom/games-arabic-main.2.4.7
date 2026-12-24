@@ -46,88 +46,126 @@ export async function getModForComment(slug: string) {
   })
 }
 
-type RootIndexRow = { id: string; likes: number; isPinned: boolean; createdAt: Date }
+type CursorRow = { id: string; likes: number; isPinned: boolean; createdAt: Date }
 
-function orderRoots(rows: RootIndexRow[], sort: string): RootIndexRow[] {
-  const timeOf = (c: { createdAt: Date }) => new Date(c.createdAt).getTime()
-  const pinnedFirst = (a: RootIndexRow, b: RootIndexRow, cmp: number) => {
-    if (a.isPinned && !b.isPinned) return -1
-    if (!a.isPinned && b.isPinned) return 1
-    return cmp
-  }
-  return sort === 'oldest'
-    ? [...rows].sort((a, b) => pinnedFirst(a, b, timeOf(a) - timeOf(b)))
-    : sort === 'popular'
-      ? [...rows].sort((a, b) => pinnedFirst(a, b, b.likes - a.likes))
-      : [...rows].sort((a, b) => pinnedFirst(a, b, timeOf(b) - timeOf(a)))
+/**
+ * ترتيب الجذور في قاعدة البيانات (مثبّت أولاً دائماً).
+ * `id` كاسر تعادل أخير حتى يكون ترتيب الصفحات حتمياً عند تساوي
+ * createdAt/likes — قبل ذلك كان ترتيب المتعادلين غير محدد (فرز JS فوق
+ * صفوف بلا orderBy). في popular يُفضَّل الأحدث عند تساوي الإعجاب.
+ */
+function rootOrderBy(sort: string): Prisma.ModCommentOrderByWithRelationInput[] {
+  if (sort === 'oldest') return [{ isPinned: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }]
+  if (sort === 'popular')
+    return [{ isPinned: 'desc' }, { likes: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+  return [{ isPinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
 }
 
-/** قائمة عامة مرقّمة: صفحة جذور + أحفادها (المخفية مستبعدة دائماً) */
+/**
+ * شرط keyset: الصفوف الواقعة بعد صف الـcursor في ترتيب rootOrderBy نفسه.
+ * المقارنة معجمية (lexicographic) على مفاتيح الترتيب بعد isPinned؛
+ * والمثبّت يسبق غير المثبّت، فمن مثبّت ننتقل لبقية المثبّتين ثم لغيرهم،
+ * ومن غير مثبّت نبقى داخل غير المثبّتين فقط.
+ */
+function afterCursorWhere(sort: string, cursor: CursorRow): Prisma.ModCommentWhereInput {
+  const afterKey: Prisma.ModCommentWhereInput =
+    sort === 'oldest'
+      ? {
+          OR: [
+            { createdAt: { gt: cursor.createdAt } },
+            { createdAt: cursor.createdAt, id: { gt: cursor.id } },
+          ],
+        }
+      : sort === 'popular'
+        ? {
+            OR: [
+              { likes: { lt: cursor.likes } },
+              { likes: cursor.likes, createdAt: { lt: cursor.createdAt } },
+              { likes: cursor.likes, createdAt: cursor.createdAt, id: { lt: cursor.id } },
+            ],
+          }
+        : {
+            OR: [
+              { createdAt: { lt: cursor.createdAt } },
+              { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+            ],
+          }
+  return cursor.isPinned
+    ? { OR: [{ isPinned: true, AND: [afterKey] }, { isPinned: false }] }
+    : { isPinned: false, AND: [afterKey] }
+}
+
+/**
+ * قائمة عامة مرقّمة: صفحة جذور (المخفية مستبعدة دائماً).
+ * الترقيم keyset داخل قاعدة البيانات: take = limit+1 (الصف الزائد يكشف
+ * وجود صفحة تالية دون عدّ)، وعدّ الردود المباشرة بـgroupBy — لا تُنقل
+ * كل الجذور ولا كل صفوف الردود إلى التطبيق كما كان يحدث سابقاً.
+ * cursor غير صالح/محذوف/مخفي/من تعريب آخر يعيد الصفحة الأولى (السلوك السابق).
+ */
 export async function listVisibleComments(
   modId: string,
   opts: { sort?: string; limit?: number; cursor?: string | null },
 ) {
   const sort = opts.sort || 'newest'
-  const limit = Math.min(
-    COMMENTS_CONFIG.maxPageSize,
-    Math.max(1, opts.limit ?? COMMENTS_CONFIG.pageSize),
-  )
+  const requestedLimit =
+    opts.limit !== undefined && Number.isFinite(opts.limit)
+      ? opts.limit
+      : COMMENTS_CONFIG.pageSize
+  const limit = Math.min(COMMENTS_CONFIG.maxPageSize, Math.max(1, Math.floor(requestedLimit)))
   const visibleWhere = { modId, isHidden: false }
+  const rootWhere: Prisma.ModCommentWhereInput = { ...visibleWhere, parentId: null }
 
-  const rootIndex = await db.modComment.findMany({
-    where: { ...visibleWhere, parentId: null },
-    select: { id: true, likes: true, isPinned: true, createdAt: true },
-  })
-  const orderedRoots = orderRoots(rootIndex, sort)
+  let pageWhere = rootWhere
+  if (opts.cursor) {
+    const cursorRow = await db.modComment.findFirst({
+      where: { ...rootWhere, id: opts.cursor },
+      select: { id: true, likes: true, isPinned: true, createdAt: true },
+    })
+    if (cursorRow) pageWhere = { ...rootWhere, AND: [afterCursorWhere(sort, cursorRow)] }
+  }
 
-  const startAt = opts.cursor ? orderedRoots.findIndex((r) => r.id === opts.cursor) + 1 : 0
-  const from = startAt < 0 ? 0 : startAt
-  const pageRoots = orderedRoots.slice(from, from + limit)
-  const nextCursor =
-    from + pageRoots.length < orderedRoots.length
-      ? (pageRoots[pageRoots.length - 1]?.id ?? null)
-      : null
+  const [rows, total, totalRoots] = await Promise.all([
+    db.modComment.findMany({
+      where: pageWhere,
+      orderBy: rootOrderBy(sort),
+      take: limit + 1,
+      select: {
+        ...commentSelect,
+        rating: { select: { rating: true } },
+        user: { select: commentUserSelect },
+      },
+    }),
+    db.modComment.count({ where: visibleWhere }),
+    db.modComment.count({ where: rootWhere }),
+  ])
 
-  const pageIds = pageRoots.map((r) => r.id)
-  const rows =
-    pageIds.length === 0
-      ? []
-      : await db.modComment.findMany({
-          where: { id: { in: pageIds } },
-          select: {
-            ...commentSelect,
-            rating: { select: { rating: true } },
-            user: { select: commentUserSelect },
-          },
-        })
+  const hasNextPage = rows.length > limit
+  const pageRows = hasNextPage ? rows.slice(0, limit) : rows
+  const nextCursor = hasNextPage ? (pageRows[pageRows.length - 1]?.id ?? null) : null
+  const pageIds = pageRows.map((r) => r.id)
 
-  // direct reply counts for each root (no nested population)
+  // direct reply counts for each root (no nested population) — one groupBy,
+  // at most one row per root on the page, however many replies exist
   const replyCountMap = new Map<string, number>()
   if (pageIds.length > 0) {
-    const directReplies = await db.modComment.findMany({
+    const grouped = await db.modComment.groupBy({
+      by: ['parentId'],
       where: { ...visibleWhere, parentId: { in: pageIds } },
-      select: { parentId: true },
+      _count: { _all: true },
     })
-    for (const r of directReplies) {
-      replyCountMap.set(r.parentId as string, (replyCountMap.get(r.parentId as string) ?? 0) + 1)
+    for (const g of grouped) {
+      if (g.parentId) replyCountMap.set(g.parentId, g._count._all)
     }
   }
 
-  const order = new Map(pageIds.map((id, i) => [id, i]))
-  const comments = rows
-    .map((c) => ({
-      ...c,
-      rating: c.rating?.rating ?? null,
-      depth: c.depth ?? 0,
-      canReply: (c.depth ?? 0) < COMMENTS_CONFIG.maxDepth,
-      replyCount: replyCountMap.get(c.id) ?? 0,
-    }))
-    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+  const comments = pageRows.map((c) => ({
+    ...c,
+    rating: c.rating?.rating ?? null,
+    depth: c.depth ?? 0,
+    canReply: (c.depth ?? 0) < COMMENTS_CONFIG.maxDepth,
+    replyCount: replyCountMap.get(c.id) ?? 0,
+  }))
 
-  const [total, totalRoots] = await Promise.all([
-    db.modComment.count({ where: visibleWhere }),
-    Promise.resolve(orderedRoots.length),
-  ])
   return { comments, total, totalRoots, nextCursor }
 }
 
@@ -246,19 +284,30 @@ export async function reactToComment(input: {
     where: { userId_commentId: { userId, commentId: id } },
   })
 
+  // العدادات تأتي من صف الـupdate نفسه داخل المعاملة — لا إعادة قراءة بعدها
+  const counterSelect = { select: { likes: true, dislikes: true } } as const
+  let updated: { likes: number; dislikes: number }
   try {
     if (!existing) {
-      await db.$transaction([
+      ;[, updated] = await db.$transaction([
         db.commentLike.create({ data: { userId, commentId: id, value } }),
-        db.modComment.update({ where: { id }, data: { [countField(value)]: { increment: 1 } } }),
+        db.modComment.update({
+          where: { id },
+          data: { [countField(value)]: { increment: 1 } },
+          ...counterSelect,
+        }),
       ])
     } else if (existing.value === value) {
-      await db.$transaction([
+      ;[, updated] = await db.$transaction([
         db.commentLike.delete({ where: { id: existing.id } }),
-        db.modComment.update({ where: { id }, data: { [countField(value)]: { decrement: 1 } } }),
+        db.modComment.update({
+          where: { id },
+          data: { [countField(value)]: { decrement: 1 } },
+          ...counterSelect,
+        }),
       ])
     } else {
-      await db.$transaction([
+      ;[, updated] = await db.$transaction([
         db.commentLike.update({ where: { id: existing.id }, data: { value } }),
         db.modComment.update({
           where: { id },
@@ -266,6 +315,7 @@ export async function reactToComment(input: {
             [countField(value)]: { increment: 1 },
             [countField(other)]: { decrement: 1 },
           },
+          ...counterSelect,
         }),
       ])
     }
@@ -292,17 +342,13 @@ export async function reactToComment(input: {
     throw err
   }
 
-  const updated = await db.modComment.findUnique({
-    where: { id },
-    select: { likes: true, dislikes: true },
-  })
   const active = !existing ? value : existing.value === value ? null : value
   return {
     value: active,
     liked: active === 'like',
     disliked: active === 'dislike',
-    likes: updated?.likes ?? 0,
-    dislikes: updated?.dislikes ?? 0,
+    likes: updated.likes,
+    dislikes: updated.dislikes,
   }
 }
 
@@ -324,7 +370,8 @@ export async function adminListComments(opts: { search: string; page: number; li
         mod: { select: { id: true, name: true, slug: true } },
         user: { select: { id: true, username: true, avatarUrl: true } },
       },
-      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+      // id كاسر تعادل: ترتيب حتمي بين الصفحات عند تساوي createdAt
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       skip,
       take: limit,
     }),
@@ -349,26 +396,37 @@ export async function adminDeleteComment(id: string) {
 }
 
 export async function setCommentPinned(id: string, isPinned?: boolean) {
-  const comment = await db.modComment.findUnique({ where: { id } })
-  if (!comment) return null
-  return db.modComment.update({
-    where: { id },
-    data: { isPinned: isPinned ?? comment.isPinned },
-  })
+  // قيمة صريحة (المسار الإداري دائماً): تحديث واحد، وP2025 يعني غير موجود.
+  // بلا قيمة نحتاج القيمة الحالية أولاً (قراءة ضيقة بدل الصف كاملاً).
+  let next = isPinned
+  if (next === undefined) {
+    const comment = await db.modComment.findUnique({
+      where: { id },
+      select: { isPinned: true },
+    })
+    if (!comment) return null
+    next = comment.isPinned
+  }
+  try {
+    return await db.modComment.update({ where: { id }, data: { isPinned: next } })
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code: string }).code === 'P2025'
+    ) {
+      return null
+    }
+    throw err
+  }
 }
 
+/** تعليق + مؤلف تعريبه + مالكه في قراءة واحدة (صلاحيات إجراءات المُعَرِّب) */
 export async function getCommentModAuthor(id: string) {
   return db.modComment.findUnique({
     where: { id },
-    select: { id: true, modId: true, mod: { select: { authorId: true } } },
-  })
-}
-
-/** مالك التعليق (لتقييد تعديل الردود على أصحابها) */
-export async function getCommentOwner(id: string) {
-  return db.modComment.findUnique({
-    where: { id },
-    select: { id: true, userId: true },
+    select: { id: true, modId: true, userId: true, mod: { select: { authorId: true } } },
   })
 }
 
@@ -382,12 +440,13 @@ export async function creatorListComments(
   const where: Record<string, unknown> = { mod: { authorId } }
   if (filter === 'visible') where.isHidden = false
   else if (filter === 'hidden') where.isHidden = true
-  const orderBy: Prisma.ModCommentOrderByWithRelationInput =
+  // كاسرات تعادل حتمية (createdAt ثم id) حتى لا تتكرر/تختفي صفوف بين الصفحات
+  const orderBy: Prisma.ModCommentOrderByWithRelationInput[] =
     sort === 'oldest'
-      ? { createdAt: 'asc' }
+      ? [{ createdAt: 'asc' }, { id: 'asc' }]
       : sort === 'popular'
-        ? { likes: 'desc' }
-        : { createdAt: 'desc' }
+        ? [{ likes: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }]
   const [comments, total] = await Promise.all([
     db.modComment.findMany({
       where,
