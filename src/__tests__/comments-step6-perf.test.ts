@@ -9,20 +9,23 @@ import * as path from 'node:path'
 import { POST as reactionPOST } from '@/app/api/comments/[id]/reaction/route'
 import { DELETE as commentsDELETE, PATCH as commentsPATCH } from '@/app/api/comments/[id]/route'
 import { GET as modsGET, POST as modsPOST } from '@/app/api/mods/[slug]/comments/route'
+import { createFakeCommentTable } from './comments-fake-db'
 
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findUnique: jest.fn(), update: jest.fn() },
     modComment: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
+      groupBy: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       deleteMany: jest.fn(),
       count: jest.fn(),
     },
     commentLike: { findUnique: jest.fn(), delete: jest.fn(), update: jest.fn(), create: jest.fn() },
-    $transaction: jest.fn(async (ops: any) => ops),
+    $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
   },
 }))
 jest.mock('@/lib/auth', () => ({ getOptionalSession: jest.fn() }))
@@ -55,6 +58,7 @@ beforeEach(() => {
   ;(rateLimit as jest.Mock).mockResolvedValue({ success: true })
   ;(getOptionalSession as jest.Mock).mockResolvedValue({ id: 'u1', username: 'م', role: 'member' })
   ;(db.mod.findUnique as jest.Mock).mockResolvedValue({ id: 'mod-1', name: 'م', authorId: 'a1' })
+  ;(db.$transaction as jest.Mock).mockImplementation(async (ops: any) => Promise.all(ops))
 })
 
 function flatComments(n: number) {
@@ -85,22 +89,20 @@ function flatComments(n: number) {
 }
 
 describe('4.2 GET payload + tree-build scaling (FIXED: server pagination)', () => {
-  // Like Prisma: honor roots / rows-by-id / level-scan shapes (unfiltered mocks
-  // duplicate replies exponentially and explode the payload).
+  // Like Prisma: keyset page query + cursor lookup + counts + groupBy,
+  // evaluated faithfully by the shared fake (see comments-fake-db.ts).
   function mockTable(all: any[]) {
-    ;(db.modComment.findMany as jest.Mock).mockImplementation(async (args: any) => {
-      const w: any = args?.where ?? {}
-      if (w.id?.in) return all.filter((c) => w.id.in.includes(c.id))
-      if (w.parentId && typeof w.parentId === 'object' && 'in' in w.parentId)
-        return all.filter((c) => c.parentId && w.parentId.in.includes(c.parentId))
-      return all.filter((c) => c.parentId == null)
-    })
+    const fake = createFakeCommentTable(all)
+    ;(db.modComment.findMany as jest.Mock).mockImplementation(fake.findMany)
+    ;(db.modComment.findFirst as jest.Mock).mockImplementation(fake.findFirst)
+    ;(db.modComment.groupBy as jest.Mock).mockImplementation(fake.groupBy)
+    ;(db.modComment.count as jest.Mock).mockImplementation(fake.count)
+    return fake
   }
   it.each([100, 1000, 2000])(
     'N=%i: one page of roots (≤20 trees), total preserved, payload bounded',
     async (n) => {
-      mockTable(flatComments(n))
-      ;(db.modComment.count as jest.Mock).mockResolvedValue(n)
+      const fake = mockTable(flatComments(n))
       const t0 = performance.now()
       const res = await modsGET(
         { url: 'http://x/?sort=newest' } as any,
@@ -119,9 +121,13 @@ describe('4.2 GET payload + tree-build scaling (FIXED: server pagination)', () =
       expect(body.data.comments.length).toBeLessThanOrEqual(20) // page, was N
       expect(body.data.total).toBe(n)
       expect(body.data.totalRoots).toBe(Math.ceil(n / 5))
-      if (n > 100) expect(body.data.nextCursor).toBeTruthy() // more pages remain
+      if (n > 100)
+        expect(body.data.nextCursor).toBeTruthy() // more pages remain
       else expect(body.data.nextCursor).toBeNull() // exactly one page
       expect(bytes).toBeLessThan(150 * 1024) // was ~1MB at N=2000
+      // bounded transfer: page (≤21) + groupBy (≤20) rows whatever N is
+      expect(fake.stats.queries).toBe(4)
+      expect(fake.stats.rowsReturned).toBeLessThanOrEqual(41)
     },
   )
 })
@@ -193,11 +199,17 @@ describe('3.1 DB round trips per endpoint (mocked call counts)', () => {
     expect(db.modComment.findMany as jest.Mock).toHaveBeenCalled() // whole-table child-map scan
     expect(db.$transaction as jest.Mock).toHaveBeenCalledTimes(1)
   })
-  it('like = 4 trips (comment + vote + txn + refetch)', async () => {
+  it('like = 3 trips (comment + vote + txn; counters from update row, no refetch)', async () => {
     ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({ id: 'c', likes: 1, dislikes: 0 })
     ;(db.commentLike.findUnique as jest.Mock).mockResolvedValue(null)
-    await reactionPOST({ url: 'http://x/', json: async () => ({ value: 'like' }) } as any, { params: Promise.resolve({ id: 'c' }) } as any)
-    expect((db.modComment.findUnique as jest.Mock).mock.calls.length).toBe(2)
+    ;(db.modComment.update as jest.Mock).mockResolvedValue({ likes: 2, dislikes: 0 })
+    const res = await reactionPOST(
+      { url: 'http://x/', json: async () => ({ value: 'like' }) } as any,
+      { params: Promise.resolve({ id: 'c' }) } as any,
+    )
+    const body = await res.json()
+    expect(body.data.likes).toBe(2)
+    expect((db.modComment.findUnique as jest.Mock).mock.calls.length).toBe(1)
   })
 })
 

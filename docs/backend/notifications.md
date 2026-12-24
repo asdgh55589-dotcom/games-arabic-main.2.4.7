@@ -71,3 +71,23 @@ and at most 500 explicit `userIds` (1-128 chars each, de-duplicated).
 Invalid/malformed bodies return Arabic 422s and send/audit nothing.
 `all`/`role` recipient counts are not capped by design; see
 `docs/SECURITY.md` (Batch 8) for the compatibility notes.
+
+## Broadcast fan-out (perf/batch2-broadcast)
+
+`sendNotification` (`src/lib/notifications/service.ts`) processes
+recipients in sequential chunks of `NOTIFICATION_FANOUT_CHUNK_SIZE`
+(500): per chunk, two parallel reads (preferences column-narrowed to
+`userId/emailEnabled/pushEnabled/typePreferences`, users), one dedup
+`groupBy` when the type has a window, then one transaction with three
+bulk writes (`notification.createManyAndReturn`, `notificationJob`/
+`notificationLog` `createMany`). Query count is O(chunks), not
+O(recipients x channels); max in-flight DB calls is 2, so a broadcast
+cannot starve the `connection_limit=5` pool. Semantics preserved:
+preference/telegram filtering, skipped-before-deduplicated precedence,
+lazy once-per-call template load, honest created/skipped/queued/
+deduplicated counts, drain re-checks. Failure rolls back the current
+chunk only (no orphan notification without job/log); earlier chunks
+stay committed and the error still propagates (route 500, no audit).
+The route selects recipient `id` only. Residual: the route still
+materializes the full recipient id list (ids only); streaming it would
+need a cursor-paginated recipient API.
