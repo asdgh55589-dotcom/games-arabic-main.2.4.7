@@ -10,6 +10,7 @@ import { streamIaObject } from '@/lib/ia-stream'
 import { logger } from '@/lib/logger'
 import { checkUploadQuota, recordUploadUsage } from '@/lib/quota'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
+import { readBoundedFormData } from '@/lib/upload-limits'
 import {
   INVALID_UPLOAD_CONTENT_MESSAGE,
   scanUploadForViruses,
@@ -151,21 +152,20 @@ export async function POST(req: NextRequest) {
       return internalError('خدمة رفع الملفات غير متاحة حالياً — حاول لاحقاً')
     }
 
-    const contentLength = Number(req.headers.get('content-length'))
-    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+    // Guard order: auth -> rate limit -> early Content-Length reject ->
+    // bounded streaming read -> multipart parse -> MIME -> magic -> EICAR.
+    const bounded = await readBoundedFormData(req, MAX_MULTIPART_BYTES, 0)
+    if (!bounded.ok && bounded.reason === 'too-large') {
       return fail(
         'PAYLOAD_TOO_LARGE',
         'حجم الطلب كبير على هذا المسار — استخدم رفع الملفات الكبيرة (relay)',
         413,
       )
     }
-
-    let formData: FormData
-    try {
-      formData = await req.formData()
-    } catch {
+    if (!bounded.ok) {
       return badRequest('صيغة الطلب غير صالحة — أرسل الملف كـ multipart/form-data')
     }
+    const formData = bounded.formData
 
     const file = formData.get('file')
     if (!(file instanceof File)) {

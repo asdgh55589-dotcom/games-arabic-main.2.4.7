@@ -79,7 +79,11 @@ function postReq(file: File, kind: 'avatar' | 'banner'): any {
   const fd = new FormData()
   fd.append('file', file)
   const { NextRequest } = jest.requireActual('next/server') as typeof import('next/server')
-  return new NextRequest(`http://x/api/users/ali/${kind}`, { method: 'POST', body: fd })
+  return new NextRequest(`http://x/api/users/ali/${kind}`, {
+    method: 'POST',
+    body: fd,
+    headers: { 'content-length': String(file.size + 1024) },
+  })
 }
 
 function deleteReq(kind: 'avatar' | 'banner'): any {
