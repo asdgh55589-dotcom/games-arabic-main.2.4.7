@@ -41,3 +41,10 @@ for admin tables; `recharts` for charts; `motion` (Framer) for animation; `react
 3. Arabic strings inline (no i18n layer); keep placeholders/labels consistent with siblings.
 4. Icons via `lucide-react` (+ `react-icons` where already used).
 5. Forms: `react-hook-form` + zod schemas from `src/lib/schemas*` - don't invent parallel validators.
+
+## Mod ratings UI
+
+`src/components/rate-review-bar.tsx` is the Swiss rating/review bar on the mod page
+(desktop + mobile views pass `authorId`/`workflowStatus`); `comment-card.tsx` renders
+the optional review star badge from `ModCommentType.rating`. No rating hook module —
+state lives in the bar (`useFetch` + `apiFetch`).

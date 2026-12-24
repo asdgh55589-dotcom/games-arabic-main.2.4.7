@@ -60,3 +60,11 @@ audit time). Migration rule, progressive, no big-bang rewrite:
   keepalive beacons, and non-JSON responses.
 Batch 4 migrated `leave-team-button.tsx` as the reference slice; remaining
 sites migrate when their file is touched for other approved work.
+
+## Mod ratings
+
+`RateReviewBar` reads `GET /api/mods/[slug]/rating` via `useFetch` (average, count,
+viewer rating/review id) and mutates via `apiFetch`: `POST` the same route
+(`{ stars }`, or `{ stars, review }` for the optional written review) and
+`DELETE /api/mods/[slug]/rating/review` to remove only the review. Changing stars
+sends no review text, so an existing review is kept and never marked edited.

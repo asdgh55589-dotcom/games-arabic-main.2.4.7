@@ -36,7 +36,8 @@ migrations or the live DB.
 5. Rating suites (2026-11): `src/__tests__/ratings-helper.test.ts`,
    `src/__tests__/rating-schema.test.ts`, plus route suites under
    `src/app/api/mods/[slug]/rating/__tests__/`, `src/app/api/mods/[slug]/rating/review/__tests__/`
-   and `src/app/api/admin/mods/[id]/ratings/__tests__/`. For the bracketed Next.js directories,
+   and `src/app/api/admin/mods/[id]/ratings/__tests__/`, plus the fresh UI suite
+   `src/__tests__/ratings-ui.test.tsx`. For the bracketed Next.js directories,
    use `npx jest --runTestsByPath <exact paths> --runInBand` (as positional regexes, `[slug]` and
    `[id]` are character classes and will not match).
 5. A repo policy test exists: `src/__tests__/no-discord.test.ts` - do not "fix" it; it is a

@@ -34,7 +34,6 @@ import {
   Shield,
   Smartphone,
   Tag,
-  ThumbsDown,
   ThumbsUp,
   Twitter,
   User,
@@ -332,13 +331,8 @@ export function ModDetailPage() {
   /** ===== معاينة تصميم فقط (Mock) — بدون API حقيقي، تُحذف أو تُربط بعد الاتفاق ===== */
   const DESIGN_PREVIEW = {
     enabled: false,
-    recommendPct: 94,
   } as const
-  // Shown only when real data exists.
-  const recommendPct = mod?.recommendPct
-  const showRecommendPill = typeof recommendPct === 'number' && Number.isFinite(recommendPct)
-  // Shown only when real data exists.
-  const showRatingStars = (mod?.ratingCount ?? 0) > 0 && (mod?.rating ?? 0) > 0
+  // Ratings are real backend data only: no recommend pill, no fake strip.
 
   const onReact = async (reaction: string) => {
     if (!mod) return
@@ -592,10 +586,8 @@ export function ModDetailPage() {
                           name={mod.name}
                           rating={mod.rating ?? 0}
                           ratingCount={mod.ratingCount ?? 0}
-                          recommendPct={recommendPct}
-                          showStars={showRatingStars}
-                          showRecommend={showRecommendPill}
-                          viewerRole={viewer?.role}
+                          authorId={mod.author?.id}
+                          workflowStatus={mod.workflowStatus}
                           onReadReviews={scrollToComments}
                         />
                         {/* 3a — summary below title with description fallback */}
@@ -861,20 +853,6 @@ export function ModDetailPage() {
                     >
                       <ThumbsUp className="h-3.5 w-3.5" />
                       <span className="tabular-nums">{formatNumber(reactions.thumbsup)}</span>
-                    </Button>
-                    <Button
-                      onClick={() => onReact('thumbsdown')}
-                      aria-label="عدم إعجاب"
-                      aria-pressed={userReaction === 'thumbsdown'}
-                      title="لم يعجبني هذا التعريب"
-                      className={`gap-1.5 py-1 px-2.5 font-semibold border transition-colors rounded-md text-xs cursor-pointer ${
-                        userReaction === 'thumbsdown'
-                          ? 'bg-foreground text-background border-foreground'
-                          : 'bg-card text-foreground border-border hover:bg-muted'
-                      }`}
-                    >
-                      <ThumbsDown className="h-3.5 w-3.5" />
-                      <span className="tabular-nums">{formatNumber(reactions.thumbsdown)}</span>
                     </Button>
                     {mod?.trailerUrl && (
                       <Button

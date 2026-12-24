@@ -1,6 +1,6 @@
 'use client'
 
-import { Edit2, Flag, MoreVertical, Reply, ThumbsUp } from 'lucide-react'
+import { Edit2, Flag, MoreVertical, Reply, Star, ThumbsUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { CommentEditBox } from '@/components/comments/comment-edit-box'
 import { CommentHeader } from '@/components/comments/comment-header'
@@ -89,23 +89,18 @@ export function CommentCard({
     cancelEditing,
   } = useCommentActions(comment.id, comment.text, onRefresh)
 
-  // خلفيات متدرجة — متوافقة مع بطاقات الموقع الجديدة (border-border/40 + gradient خفيف)
-  const depthColors = [
-    { bg: 'bg-card', border: 'border-border/40' },
-    { bg: 'bg-card/80', border: 'border-border/30' },
-    { bg: 'bg-primary/[0.04]', border: 'border-primary/15' },
-    { bg: 'bg-primary/[0.06]', border: 'border-primary/20' },
-    { bg: 'bg-primary/[0.08]', border: 'border-primary/25' },
-  ] as const
-  const depthStyle = depthColors[Math.min(depth, depthColors.length - 1)]
+  const reviewStars =
+    typeof comment.rating === 'number' && comment.rating >= 1 && comment.rating <= 5
+      ? comment.rating
+      : null
 
   return (
     <>
       <div
-        className={`rounded-none border-[1.5px] shadow-[1.5px_1.5px_0_0_var(--border)] transition-all ${depthStyle.bg} ${depthStyle.border} ${isNested ? 'p-2' : 'p-2.5'}`}
+        className={`rounded-md border border-border bg-card transition-colors ${isNested ? 'p-2' : 'p-2.5'}`}
       >
         <div
-          className={`flex gap-2 ${comment.isPinned ? 'rounded-none border border-primary/30 bg-primary/5 p-2 -m-1' : ''}`}
+          className={`flex gap-2 ${comment.isPinned ? 'rounded-md border border-border bg-secondary p-2 -m-1' : ''}`}
         >
           <Avatar className={`${avatarSize} shrink-0 ring-2 ring-background`}>
             <AvatarImage src={displayAvatar || undefined} alt={displayName} />
@@ -119,6 +114,15 @@ export function CommentCard({
               modOwnerName={modOwnerName}
               replyToName={replyToName}
             />
+            {reviewStars !== null && (
+              <span
+                className="mb-2 inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-semibold tabular-nums"
+                aria-label={`تقييم المراجعة ${reviewStars} من 5`}
+              >
+                <Star className="h-3.5 w-3.5 fill-primary text-primary" aria-hidden />
+                {reviewStars}/5
+              </span>
+            )}
             {/* نص التعليق */}
             {isEditing ? (
               <CommentEditBox
@@ -132,7 +136,7 @@ export function CommentCard({
             ) : (
               <div
                 dir="auto"
-                className={`${isNested ? 'text-sm' : 'mb-2 text-sm'} leading-relaxed font-medium text-foreground`}
+                className={`${isNested ? 'text-sm' : 'mb-2 text-sm'} leading-relaxed font-normal text-foreground`}
               >
                 <MarkdownRenderer content={comment.text} />
               </div>
@@ -143,9 +147,10 @@ export function CommentCard({
               <button
                 type="button"
                 onClick={() => onLike(comment.id)}
-                className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold transition-colors border shadow-sm cursor-pointer ${
+                aria-label="إعجاب بالتعليق"
+                className={`flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   liked
-                    ? 'bg-blue-600 text-white border-blue-600'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'
                 }`}
                 aria-pressed={liked}
@@ -159,7 +164,7 @@ export function CommentCard({
                   <button
                     type="button"
                     onClick={() => onReply(comment.id)}
-                    className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                    className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
                   >
                     <Reply className="h-3.5 w-3.5" />
                     رد
@@ -187,7 +192,7 @@ export function CommentCard({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={requestDelete}
-                      className="text-red-500 focus:text-red-500"
+                      className="text-destructive focus:text-destructive"
                     >
                       <Flag className="ml-2 h-4 w-4" />
                       حذف
@@ -199,7 +204,7 @@ export function CommentCard({
 
             {/* صندوق الرد — مع شريط تنسيق وإيموجي */}
             {replyingTo === comment.id && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-primary/20 bg-card">
+              <div className="mt-3 overflow-hidden rounded-md border border-border bg-card">
                 <CommentToolbar textareaRef={replyRef} setValue={setReplyText} />
                 <ReplyBox
                   displayName={displayName}
