@@ -1,10 +1,13 @@
 import { listVisibleComments } from '@/lib/comments/repository'
+import { createFakeCommentTable } from './comments-fake-db'
 
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findUnique: jest.fn(), update: jest.fn() },
     modComment: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
+      groupBy: jest.fn(),
       count: jest.fn(),
     },
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
@@ -14,20 +17,17 @@ jest.mock('@/lib/db', () => ({
 import { db } from '@/lib/db'
 
 function mockFindMany(rows: any[]) {
-  ;(db.modComment.findMany as jest.Mock).mockImplementation(async (args: any) => {
-    const w = args?.where ?? {}
-    if (w.id?.in) return rows.filter((c) => w.id.in.includes(c.id))
-    if (w.parentId && typeof w.parentId === 'object' && 'in' in w.parentId)
-      return rows.filter((c) => c.parentId && w.parentId.in.includes(c.parentId))
-    if (w.parentId === null) return rows.filter((c) => c.parentId == null)
-    return rows
-  })
+  // Faithful fake: evaluates where/orderBy/take/count/groupBy like Prisma
+  const fake = createFakeCommentTable(rows, { modId: 'm' })
+  ;(db.modComment.findMany as jest.Mock).mockImplementation(fake.findMany)
+  ;(db.modComment.findFirst as jest.Mock).mockImplementation(fake.findFirst)
+  ;(db.modComment.groupBy as jest.Mock).mockImplementation(fake.groupBy)
+  ;(db.modComment.count as jest.Mock).mockImplementation(fake.count)
 }
 
 describe('comments threading refactor', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    ;(db.modComment.count as jest.Mock).mockResolvedValue(3)
   })
 
   it('returns comments without replies field', async () => {
@@ -67,9 +67,8 @@ describe('comments threading refactor', () => {
       { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
     ]
     mockFindMany(rows)
-    ;(db.modComment.count as jest.Mock).mockResolvedValue(5)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
-    expect(res.total).toBe(5)
+    expect(res.total).toBe(1)
     expect(res.totalRoots).toBe(1)
   })
 

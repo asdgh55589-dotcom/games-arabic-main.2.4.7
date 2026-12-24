@@ -18,7 +18,9 @@ jest.mock('@/lib/db', () => ({
     mod: { findUnique: jest.fn(), update: jest.fn() },
     modComment: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
+      groupBy: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -186,9 +188,13 @@ describe("7.2 IDOR: creator cannot moderate another creator's mod", () => {
       user: { id: 'creator-A', role: 'creator' },
       error: null,
     })
-    ;(db.modComment.findUnique as jest.Mock)
-      .mockResolvedValueOnce({ id: 'c1', modId: 'mod-1', mod: { authorId: 'creator-A' } })
-      .mockResolvedValueOnce({ id: 'c1', userId: 'someone-else' })
+    // one read carries both mod author and comment owner
+    ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({
+      id: 'c1',
+      modId: 'mod-1',
+      userId: 'someone-else',
+      mod: { authorId: 'creator-A' },
+    })
     const res = await creatorPATCH(
       { url: 'http://x/', json: async () => ({ action: 'edit', text: 'edited' }) } as any,
       { params: Promise.resolve({ id: 'c1' }) } as any,
@@ -204,9 +210,12 @@ describe("7.2 IDOR: creator cannot moderate another creator's mod", () => {
       user: { id: 'creator-A', role: 'creator' },
       error: null,
     })
-    ;(db.modComment.findUnique as jest.Mock)
-      .mockResolvedValueOnce({ id: 'c1', modId: 'mod-1', mod: { authorId: 'creator-A' } })
-      .mockResolvedValueOnce({ id: 'c1', userId: 'creator-A' })
+    ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({
+      id: 'c1',
+      modId: 'mod-1',
+      userId: 'creator-A',
+      mod: { authorId: 'creator-A' },
+    })
     ;(db.modComment.update as jest.Mock).mockResolvedValue({ id: 'c1' })
     const res = await creatorPATCH(
       { url: 'http://x/', json: async () => ({ action: 'edit', text: 'edited' }) } as any,
@@ -241,12 +250,9 @@ describe('7.2 admin auth failure returns REAL status (FIXED: was masked as 500)'
 describe('7.3 no sensitive user fields in comment reads (select allowlists)', () => {
   it('public GET selects only safe user fields', async () => {
     const row = { id: 'c1', parentId: null, likes: 0, isPinned: false, createdAt: new Date() }
-    ;(db.modComment.findMany as jest.Mock).mockImplementation(async (args: any) => {
-      const w: any = args?.where ?? {}
-      if (w.id?.in) return [row]
-      if (w.parentId && typeof w.parentId === 'object' && 'in' in w.parentId) return []
-      return [row]
-    })
+    ;(db.modComment.findMany as jest.Mock).mockResolvedValue([row])
+    ;(db.modComment.groupBy as jest.Mock).mockResolvedValue([])
+    ;(db.modComment.count as jest.Mock).mockResolvedValue(1)
     await modsGET(req('http://x/'), slugParams)
     const calls = (db.modComment.findMany as jest.Mock).mock.calls.map((c) => c[0])
     // every read carries isHidden:false (public never sees hidden rows)

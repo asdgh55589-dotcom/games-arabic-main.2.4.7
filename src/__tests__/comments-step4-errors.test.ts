@@ -12,7 +12,7 @@ import { GET as adminGET } from '@/app/api/admin/comments/route';
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findUnique: jest.fn(), update: jest.fn() },
-    modComment: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), deleteMany: jest.fn(), count: jest.fn() },
+    modComment: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), groupBy: jest.fn(), create: jest.fn(), update: jest.fn(), deleteMany: jest.fn(), count: jest.fn() },
     commentLike: { findUnique: jest.fn(), delete: jest.fn(), update: jest.fn(), create: jest.fn() },
     // Mimic Prisma batch: observe ALL ops immediately (no unhandled rejections),
     // then rethrow the first rejection so routes see P2002 etc.
@@ -23,7 +23,7 @@ jest.mock('@/lib/db', () => ({
         | PromiseRejectedResult
         | undefined;
       if (rejected) throw rejected.reason;
-      return ops;
+      return Promise.all(list);
     }),
   },
 }));
@@ -58,7 +58,7 @@ async function mockTransaction(ops: any) {
     | PromiseRejectedResult
     | undefined;
   if (rejected) throw rejected.reason;
-  return ops;
+  return Promise.all(list);
 }
 
 const mockedSession = getOptionalSession as jest.Mock;

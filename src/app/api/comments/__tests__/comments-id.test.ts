@@ -15,7 +15,7 @@ jest.mock('@/lib/db', () => ({
       deleteMany: jest.fn(),
     },
     commentLike: { findUnique: jest.fn(), delete: jest.fn(), update: jest.fn(), create: jest.fn() },
-    $transaction: jest.fn((ops: any) => Promise.resolve(ops)),
+    $transaction: jest.fn((ops: any) => Promise.all(ops)),
   },
 }));
 
@@ -127,6 +127,8 @@ describe('5. Reaction Toggle (unified /reaction endpoint)', () => {
   const react = (value: string) => reactionPOST(req({ value }), idParams);
   beforeEach(() => {
     (db.modComment.findUnique as jest.Mock).mockResolvedValue({ id: 'c1', likes: 5, dislikes: 1 });
+    // counters come from the transaction update row (no refetch)
+    (db.modComment.update as jest.Mock).mockResolvedValue({ likes: 6, dislikes: 1 });
   });
   it('like with no prior reaction creates CommentLike + increments', async () => {
     (db.commentLike.findUnique as jest.Mock).mockResolvedValue(null);
@@ -135,6 +137,8 @@ describe('5. Reaction Toggle (unified /reaction endpoint)', () => {
     expect(res.status).toBe(200);
     expect(body.data?.liked).toBe(true);
     expect(body.data?.value).toBe('like');
+    expect(body.data?.likes).toBe(6);
+    expect(db.modComment.findUnique as jest.Mock).toHaveBeenCalledTimes(1);
     expect(db.commentLike.create as jest.Mock).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ value: 'like' }) }),
     );
