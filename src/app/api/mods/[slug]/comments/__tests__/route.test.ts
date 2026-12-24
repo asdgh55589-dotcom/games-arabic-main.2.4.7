@@ -3,8 +3,8 @@
  * Tests POST/GET /api/mods/[slug]/comments with mocked Prisma + auth.
  * Audit only — documents current behavior, does not fix bugs.
  */
-import { GET, POST } from '../route';
 import { createFakeCommentTable } from '@/__tests__/comments-fake-db';
+import { GET, POST } from '../route';
 
 jest.mock('@/lib/db', () => ({
   db: {

@@ -5,7 +5,7 @@
  * الإشعارات تبقى في المسارات (آثار جانبية، ليست وصول بيانات).
  */
 
-import { Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { COMMENTS_CONFIG } from '@/lib/comments-config'
 import { db } from '@/lib/db'
 
@@ -108,9 +108,7 @@ export async function listVisibleComments(
 ) {
   const sort = opts.sort || 'newest'
   const requestedLimit =
-    opts.limit !== undefined && Number.isFinite(opts.limit)
-      ? opts.limit
-      : COMMENTS_CONFIG.pageSize
+    opts.limit !== undefined && Number.isFinite(opts.limit) ? opts.limit : COMMENTS_CONFIG.pageSize
   const limit = Math.min(COMMENTS_CONFIG.maxPageSize, Math.max(1, Math.floor(requestedLimit)))
   const visibleWhere = { modId, isHidden: false }
   const rootWhere: Prisma.ModCommentWhereInput = { ...visibleWhere, parentId: null }
