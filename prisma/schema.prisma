@@ -1031,6 +1031,8 @@ model ModComment {
   reports      Report[]
   commentLikes CommentLike[]
   text         String
+  ratingId     String?       @unique
+  rating       ModRating?    @relation(fields: [ratingId], references: [id], onDelete: SetNull)
   likes        Int           @default(0)
   dislikes     Int           @default(0)
   isPinned     Boolean       @default(false)
@@ -1710,6 +1712,7 @@ model ModRating {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   rating    Int // 1-5
   comment   String?
+  review    ModComment?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

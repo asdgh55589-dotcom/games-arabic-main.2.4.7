@@ -30,7 +30,6 @@ import {
   Shield,
   Smartphone,
   Tag,
-  ThumbsDown,
   ThumbsUp,
   User,
   Users,
@@ -233,13 +232,8 @@ export function ModDetailMobile({
   /** ===== معاينة تصميم فقط (Mock) — بدون API حقيقي، تُحذف أو تُربط بعد الاتفاق ===== */
   const DESIGN_PREVIEW = {
     enabled: false,
-    recommendPct: 94,
   } as const
-  // Shown only when real data exists.
-  const recommendPct = mod.recommendPct
-  const showRecommendPill = typeof recommendPct === 'number' && Number.isFinite(recommendPct)
-  // Shown only when real data exists.
-  const showRatingStars = (mod.ratingCount ?? 0) > 0 && (mod.rating ?? 0) > 0
+  // Ratings are real backend data only: no recommend pill, no fake strip.
   // Unified on useAuth() (SWR-cached, deduped) — no extra /api/auth/me request.
   const viewer = user ? { id: user.id, role: user.role } : null
   const showScheduled =
@@ -486,10 +480,8 @@ export function ModDetailMobile({
           name={mod.name}
           rating={mod.rating ?? 0}
           ratingCount={mod.ratingCount ?? 0}
-          recommendPct={recommendPct}
-          showStars={showRatingStars}
-          showRecommend={showRecommendPill}
-          viewerRole={viewer?.role}
+          authorId={mod.author?.id}
+          workflowStatus={mod.workflowStatus}
           onReadReviews={() =>
             document
               .getElementById('section-comments')
@@ -705,20 +697,6 @@ export function ModDetailMobile({
         >
           <ThumbsUp className="h-3.5 w-3.5" />
           <span className="tabular-nums">{formatNumber(reactions.thumbsup)}</span>
-        </Button>
-        <Button
-          onClick={() => onReact('thumbsdown')}
-          aria-label="عدم إعجاب"
-          aria-pressed={userReaction === 'thumbsdown'}
-          title="لم يعجبني هذا التعريب"
-          className={`flex items-center justify-center gap-1.5 rounded-md border py-2.5 text-xs font-semibold transition-colors ${
-            userReaction === 'thumbsdown'
-              ? 'bg-foreground text-background border-foreground'
-              : 'bg-card text-foreground border-border hover:bg-muted'
-          }`}
-        >
-          <ThumbsDown className="h-3.5 w-3.5" />
-          <span className="tabular-nums">{formatNumber(reactions.thumbsdown)}</span>
         </Button>
         {mod?.trailerUrl && (
           <Button

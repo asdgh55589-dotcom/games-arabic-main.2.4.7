@@ -59,18 +59,22 @@ Both views of `/mod/[slug]` share a visual language (branch `design/swiss-mod-pa
 - **Data displays:** statbox/DataItem units are `bg-secondary` chips with muted normal-weight
   labels, an `h-3.5 w-px bg-border` divider, then `font-semibold tabular-nums` values; labels sit
   after a neutral icon chip (`bg-secondary text-muted-foreground`).
-- **Reactions:** exactly two buttons (`ThumbsUp` / `ThumbsDown`), counts beside, Arabic
-  `aria-label` + tooltip titles, `aria-pressed`; active like = `bg-primary`, active dislike =
-  neutral filled `bg-foreground text-background`. fire/sparkle remain in state/API but are not
-  rendered.
+- **Reactions:** like is `ThumbsUp` only (no dislike button rendered), count beside, Arabic
+  `aria-label` + tooltip title, `aria-pressed`; active like = `bg-primary`.
+  fire/sparkle/thumbsdown remain in state/API but are not rendered.
 - **Mod badges** (`src/components/mod-badges.tsx`): `BadgePill` = `rounded-md text-xs
   font-semibold shadow-sm`; featured = primary, the rest neutral `bg-secondary`. Consumed
   site-wide (mod-card, home-sidebar), so this restyle is global, not mod-page-only.
-- **Rate & review bar** (`src/components/rate-review-bar.tsx`): Arabic labels
-  (`التقييم والمراجعات`, `اقرأ المراجعات`), neutral chip for the rating value (`bg-secondary`,
-  no `★`), emerald recommend pill with single `text-emerald-400`, stars styled
-  `fill-primary text-primary` (no amber/drop-shadow/transform hover), dividers
-  `h-3 w-px bg-border`.
+- **Rate & review bar** (`src/components/rate-review-bar.tsx`, rebuilt fresh on
+  `feature/mod-ratings-v2`): Arabic labels (`التقييم والمراجعات`, `اقرأ المراجعات`, Arabic
+  star-count labels), neutral chip for the rating value (`bg-secondary`, no `★`), stars
+  `fill-primary text-primary` (single teal accent, no amber/drop-shadow/transform hover),
+  1px `border` + `rounded-md`, dividers `h-3 w-px bg-border`. Filled stars reflect real
+  data only (viewer rating or real average; `لا تقييم بعد` at zero) and the recommend pill
+  is hidden — there is no real recommend data. Authors cannot rate their own mod and
+  rating is published-only; the optional review editor caps at 2000 chars with a counter.
+  Review comments show a neutral star badge (`comment.rating`) in `comment-card.tsx`,
+  whose surface is the same Swiss `rounded-md` 1px-border card with a primary thumbs-up.
 
 ## Images (next.config.ts)
 
