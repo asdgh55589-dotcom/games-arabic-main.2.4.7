@@ -114,14 +114,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           })
           const linked = await tx.modComment.findUnique({
             where: { ratingId: existing.id },
-            select: { id: true },
+            select: { id: true, text: true },
           })
           if (reviewText) {
             if (linked) {
-              await tx.modComment.update({
-                where: { id: linked.id },
-                data: { text: reviewText, isEdited: true },
-              })
+              // Changing stars (or resending the same text) never marks the
+              // review as edited; only an actual text change does.
+              if (linked.text !== reviewText) {
+                await tx.modComment.update({
+                  where: { id: linked.id },
+                  data: { text: reviewText, isEdited: true },
+                })
+              }
               reviewId = linked.id
             } else {
               const created = await createRatingComment(tx, {

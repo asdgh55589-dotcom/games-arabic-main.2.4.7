@@ -191,6 +191,20 @@ describe('POST /api/mods/[slug]/rating', () => {
     expect((await kept.json()).data.viewerReviewId).toBe('review-2')
   })
 
+  it('changing stars with identical review text never marks it edited', async () => {
+    ratingFind.mockResolvedValue({ id: 'rating-2' })
+    commentFind.mockResolvedValue({ id: 'review-2', text: 'نفس المراجعة' })
+    modFind.mockResolvedValueOnce(published).mockResolvedValueOnce({ rating: 3, ratingCount: 10 })
+    const res = await POST(req({ stars: 3, review: 'نفس المراجعة' }), { params })
+    expect(res.status).toBe(200)
+    expect(ratingUpdate).toHaveBeenCalledWith({
+      where: { id: 'rating-2' },
+      data: { rating: 3 },
+    })
+    expect(commentUpdate).not.toHaveBeenCalled()
+    expect((await res.json()).data.viewerReviewId).toBe('review-2')
+  })
+
   it('adds a review later when the rating had none', async () => {
     ratingFind.mockResolvedValue({ id: 'rating-3' })
     modFind.mockResolvedValueOnce(published).mockResolvedValueOnce({ rating: 2, ratingCount: 10 })
