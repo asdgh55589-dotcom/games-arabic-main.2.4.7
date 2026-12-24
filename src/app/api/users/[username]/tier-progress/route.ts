@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server'
 import { internalError, notFound, ok } from '@/lib/api-response'
 import { db } from '@/lib/db'
-import { calculateUserTier } from '@/lib/tier-engine'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
+import { calculateUserTier } from '@/lib/tier-engine'
 
 interface RouteParams {
   params: Promise<{ username: string }>
@@ -20,7 +20,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     if (!user) return notFound('المستخدم غير موجود')
 
     const result = await calculateUserTier(user.id)
-    return withReadObserveHeaders(req, ok(result))
+    return withReadObserveHeaders(
+      req,
+      ok({ ...result, pendingApprovalTier: result.pendingApprovalTier }),
+    )
   } catch (err) {
     logger.error('[tier-progress GET] failed:', err)
     return internalError('فشل جلب تقدم المستوى')

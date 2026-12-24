@@ -46,3 +46,8 @@ migrations or the live DB.
 Team points levels/ledger behavior is covered by
 `src/__tests__/economy-points-batch2.test.ts` (LEVEL_TABLE thresholds, award
 validation and 10000 cap, ledger/balance consistency, progress clamp).
+Tier gating (autoTier/pendingApprovalTier, rating-count floor, pending
+endpoint auth, manual PATCH/410, cron idempotency) is covered by
+`src/__tests__/economy-tier-engine-batch2.test.ts`,
+`src/__tests__/cron-promote-tiers-batch2.test.ts`, and
+`src/__tests__/admin-tier-pending-q4.test.ts`.
