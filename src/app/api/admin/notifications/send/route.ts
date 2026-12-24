@@ -13,8 +13,10 @@ import { ROLE_ORDER } from '@/lib/roles'
 // Batch 8 bounds. Title/message limits match POST /api/notifications
 // (500/5000); explicit recipients are capped at 500 ids per request. The
 // all/role broadcasts intentionally remain uncapped here — capping them
-// would silently change who receives a broadcast; fan-out batching is a
-// separate design (docs/technical-debt.md).
+// would silently change who receives a broadcast. The uncapped fan-out
+// is chunked/bulk-written inside sendNotification instead
+// (NOTIFICATION_FANOUT_CHUNK_SIZE), so reach is preserved without
+// per-recipient queries.
 const SendNotificationSchema = z
   .object({
     target: z.enum(['all', 'role', 'users']).optional(),
@@ -96,22 +98,24 @@ export async function POST(req: NextRequest) {
       ? [...new Set(channels)]
       : ['in_app']
 
-    let recipients: { id: string; username: string; displayName: string | null }[] = []
+    // id فقط: username/displayName كانت تُجلب هنا ثم تُرمى (المسار يستخدم
+    // id والعدد فقط) وتُجلب ثانية داخل sendNotification لمتغيرات القالب.
+    let recipients: { id: string }[] = []
 
     if (target === 'all') {
       recipients = await db.user.findMany({
         where: { banStatus: 'active' },
-        select: { id: true, username: true, displayName: true },
+        select: { id: true },
       })
     } else if (target === 'role' && role) {
       recipients = await db.user.findMany({
         where: { role, banStatus: 'active' },
-        select: { id: true, username: true, displayName: true },
+        select: { id: true },
       })
     } else if (target === 'users' && userIds?.length) {
       recipients = await db.user.findMany({
         where: { id: { in: [...new Set(userIds)] } },
-        select: { id: true, username: true, displayName: true },
+        select: { id: true },
       })
     } else {
       return validationError(req, 'حدد المستلمين بشكل صحيح', {

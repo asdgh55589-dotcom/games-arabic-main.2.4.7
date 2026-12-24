@@ -78,7 +78,7 @@ describe('POST /api/admin/notifications/send — happy path', () => {
     expect(res.status).toBe(200)
     expect(mockUserFindMany).toHaveBeenCalledWith({
       where: { banStatus: 'active' },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true },
     })
   })
 
@@ -105,7 +105,7 @@ describe('POST /api/admin/notifications/send — happy path', () => {
 
     expect(mockUserFindMany).toHaveBeenCalledWith({
       where: { role: 'moderator', banStatus: 'active' },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true },
     })
   })
 
@@ -114,7 +114,7 @@ describe('POST /api/admin/notifications/send — happy path', () => {
 
     expect(mockUserFindMany).toHaveBeenCalledWith({
       where: { id: { in: ['u1', 'u2'] } },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true },
     })
   })
 

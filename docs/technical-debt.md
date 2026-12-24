@@ -205,7 +205,7 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 
 | Pri | Finding | Verdict |
 |---|---|---|
-| P1 | Broadcast notifications still write per recipient (notification + job + log creates in a loop, `src/lib/notifications/service.ts`); template N+1 fixed above, write fan-out remains — batching needs dedup/preference semantics review + load evidence | VERIFIED (loop read in code) |
+| P1 | Broadcast notifications still write per recipient (notification + job + log creates in a loop, `src/lib/notifications/service.ts`); template N+1 fixed above, write fan-out remained at audit time — addressed in perf/batch2-broadcast (chunked bulk writes, parity tests) | VERIFIED (loop read in code) |
 | P1 | Comments list loads ALL root ids then sorts/paginates in JS (`src/lib/comments/repository.ts` `listVisibleComments`: unbounded root-index `findMany`, `orderRoots` JS sort, cursor = findIndex) — move ordering/cursor into SQL with pinned-first semantics preserved | VERIFIED |
 | P1 | Analytics routes aggregate in JS over fetched rows (`src/app/api/admin/analytics/*`) instead of DB `groupBy`/aggregate | ASSUMED (routes exist; per-route row volumes not re-measured) |
 | P1 | `syncModRelations` (`src/lib/mod-relations.ts`, called from creator mods create/update) can diverge from the mod row it syncs (separate writes, no single transaction guarantee reviewed) | ASSUMED (call sites verified; divergence mode not reproduced) |
@@ -229,8 +229,8 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 1. 2026-12-25: review `csrf_would_block` + `tv_missing` telemetry;
    only then decide CSRF phase 2 (admin) / tv phase 4 enforcement.
 2. Comments root ordering/cursor into SQL (P1, behavior tests first).
-3. Broadcast write batching design (createMany + job/log fan-out) with
-   dedup/preference parity tests; analytics JS aggregation per route.
+3. ~~Broadcast write batching~~ done in perf/batch2-broadcast (createMany +
+   job/log fan-out, dedup/preference parity tests); analytics JS aggregation per route.
 4. Next zod clusters one at a time (scheduler, tickets, tier-rules),
    contract-preserving with malformed-422 tests, as done here.
 5. Upload hardening decision: magic bytes on upload-image; scanner
@@ -323,7 +323,7 @@ upload-image magic bytes remain open.
   target/role bounds and a 500-id cap for explicit recipients, validated
   before lookup/send/audit with the existing Arabic 422 contract.
   Residual by design: `all`/`role` broadcasts stay recipient-uncapped and
-  the per-recipient fan-out still needs the separate batching design above.
+  the per-recipient fan-out was chunked/bulk-written in perf/batch2-broadcast (500-recipient chunks, one transaction per chunk; see docs/backend/notifications.md).
 - Regression coverage: `src/__tests__/batch8-validation.test.ts` (valid
   payloads preserved; rejected bodies reach no destructive DB call, profile
   write, recipient lookup, send, or audit), plus the two pre-existing tests
