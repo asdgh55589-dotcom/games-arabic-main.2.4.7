@@ -121,7 +121,8 @@ describe('4.2 GET payload + tree-build scaling (FIXED: server pagination)', () =
       expect(body.data.comments.length).toBeLessThanOrEqual(20) // page, was N
       expect(body.data.total).toBe(n)
       expect(body.data.totalRoots).toBe(Math.ceil(n / 5))
-      if (n > 100) expect(body.data.nextCursor).toBeTruthy() // more pages remain
+      if (n > 100)
+        expect(body.data.nextCursor).toBeTruthy() // more pages remain
       else expect(body.data.nextCursor).toBeNull() // exactly one page
       expect(bytes).toBeLessThan(150 * 1024) // was ~1MB at N=2000
       // bounded transfer: page (≤21) + groupBy (≤20) rows whatever N is
@@ -202,7 +203,10 @@ describe('3.1 DB round trips per endpoint (mocked call counts)', () => {
     ;(db.modComment.findUnique as jest.Mock).mockResolvedValue({ id: 'c', likes: 1, dislikes: 0 })
     ;(db.commentLike.findUnique as jest.Mock).mockResolvedValue(null)
     ;(db.modComment.update as jest.Mock).mockResolvedValue({ likes: 2, dislikes: 0 })
-    const res = await reactionPOST({ url: 'http://x/', json: async () => ({ value: 'like' }) } as any, { params: Promise.resolve({ id: 'c' }) } as any)
+    const res = await reactionPOST(
+      { url: 'http://x/', json: async () => ({ value: 'like' }) } as any,
+      { params: Promise.resolve({ id: 'c' }) } as any,
+    )
     const body = await res.json()
     expect(body.data.likes).toBe(2)
     expect((db.modComment.findUnique as jest.Mock).mock.calls.length).toBe(1)

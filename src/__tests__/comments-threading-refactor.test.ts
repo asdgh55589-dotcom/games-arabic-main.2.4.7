@@ -32,7 +32,17 @@ describe('comments threading refactor', () => {
 
   it('returns comments without replies field', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -43,9 +53,39 @@ describe('comments threading refactor', () => {
 
   it('adds replyCount to each comment', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
-      { id: 'c2', parentId: 'r1', likes: 0, isPinned: false, createdAt: new Date(), depth: 1, user: null, modId: 'm', isHidden: false },
-      { id: 'c3', parentId: 'r1', likes: 0, isPinned: false, createdAt: new Date(), depth: 1, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
+      {
+        id: 'c2',
+        parentId: 'r1',
+        likes: 0,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 1,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
+      {
+        id: 'c3',
+        parentId: 'r1',
+        likes: 0,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 1,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -55,7 +95,17 @@ describe('comments threading refactor', () => {
 
   it('replyCount is 0 when no direct replies', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -64,7 +114,17 @@ describe('comments threading refactor', () => {
 
   it('preserves total and totalRoots', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -83,7 +143,11 @@ describe('comments threading refactor', () => {
   it('clients do not reference .replies', async () => {
     const fs = await import('node:fs')
     const path = await import('node:path')
-    for (const f of ['src/components/comments/comment-card.tsx', 'src/components/creator/comments-manager.tsx', 'src/components/comments/use-comments.ts']) {
+    for (const f of [
+      'src/components/comments/comment-card.tsx',
+      'src/components/creator/comments-manager.tsx',
+      'src/components/comments/use-comments.ts',
+    ]) {
       const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8')
       expect(src).not.toMatch(/\.replies/)
     }
