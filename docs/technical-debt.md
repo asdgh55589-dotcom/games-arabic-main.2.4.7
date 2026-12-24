@@ -206,7 +206,7 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 | Pri | Finding | Verdict |
 |---|---|---|
 | P1 | Broadcast notifications still write per recipient (notification + job + log creates in a loop, `src/lib/notifications/service.ts`); template N+1 fixed above, write fan-out remained at audit time — addressed in perf/batch2-broadcast (chunked bulk writes, parity tests) | VERIFIED (loop read in code) |
-| P1 | Comments list loads ALL root ids then sorts/paginates in JS (`src/lib/comments/repository.ts` `listVisibleComments`: unbounded root-index `findMany`, `orderRoots` JS sort, cursor = findIndex) — move ordering/cursor into SQL with pinned-first semantics preserved | VERIFIED |
+| P1 | Comments list loads ALL root ids then sorts/paginates in JS (`src/lib/comments/repository.ts` `listVisibleComments`: unbounded root-index `findMany`, `orderRoots` JS sort, cursor = findIndex) — addressed in perf/batch2-comments (DB orderBy + lexicographic keyset cursor, pinned-first preserved, one `groupBy` for reply counts; no schema/index change, see `docs/backend/database.md`) | VERIFIED |
 | P1 | Analytics routes aggregate in JS over fetched rows (`src/app/api/admin/analytics/*`) instead of DB `groupBy`/aggregate | ASSUMED (routes exist; per-route row volumes not re-measured) |
 | P1 | `syncModRelations` (`src/lib/mod-relations.ts`, called from creator mods create/update) can diverge from the mod row it syncs (separate writes, no single transaction guarantee reviewed) | ASSUMED (call sites verified; divergence mode not reproduced) |
 | P1 | Query fan-out hotspots remain (homepage fan-out is cached per `src/lib/home-cache.ts`; admin dashboard fires 12 parallel queries incl. two separate `mod.aggregate` sums that could merge into one) | VERIFIED for dashboard; ASSUMED elsewhere |
@@ -228,7 +228,9 @@ dependency, removal, production-env, or CSRF/tv enforcement changes.
 
 1. 2026-12-25: review `csrf_would_block` + `tv_missing` telemetry;
    only then decide CSRF phase 2 (admin) / tv phase 4 enforcement.
-2. Comments root ordering/cursor into SQL (P1, behavior tests first).
+2. ~~Comments root ordering/cursor into SQL~~ done in perf/batch2-comments
+   (keyset pagination + `groupBy` reply counts, behavior/perf tests);
+   residual: no new index, so confirm DB query plans at production scale.
 3. ~~Broadcast write batching~~ done in perf/batch2-broadcast (createMany +
    job/log fan-out, dedup/preference parity tests); analytics JS aggregation per route.
 4. Next zod clusters one at a time (scheduler, tickets, tier-rules),

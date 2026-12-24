@@ -17,6 +17,19 @@
   legacy and is not written by public routes. The public comments list exposes an optional
   `rating` field; ordinary comments keep it null. Rating aggregates are recomputed by
   `src/lib/ratings.ts` (`recomputeModRatings`) shared with the admin ratings route.
+- Public comments list (`listVisibleComments`, `src/lib/comments/repository.ts`,
+  perf/batch2-comments): ordering and pagination live in the DB, not JS.
+  Roots are ordered pinned-first, then the sort key (`newest`/`oldest`
+  `createdAt`, `popular` `likes` then `createdAt`), then `id` as the final
+  tiebreaker (tie order is now deterministic; it was unspecified before).
+  The cursor is a lexicographic keyset condition on that same order with
+  `take = limit + 1`; an invalid/deleted/hidden/other-mod cursor returns
+  the first page, as before. `total`/`totalRoots` are parallel counts and
+  direct visible reply counts come from one `groupBy` over the page roots,
+  so a first page is 4 queries transferring at most `(limit + 1) + limit`
+  rows however large the thread is (cursor page: +1 bounded cursor lookup).
+  No schema/index change: the DB still sorts/scans existing indexes, so
+  verify query plans on production-sized data before assuming index help.
 
 ## Environment split (Neon)
 
