@@ -220,13 +220,13 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
   }, [])
 
   return (
-    <div
-      ref={searchRef}
-      className="relative min-w-0 max-w-[140px] shrink flex-1 transition-all duration-200 focus-within:max-w-[260px] sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[180px]"
-    >
+    <div ref={searchRef} className="relative w-full min-w-0">
       <form onSubmit={onSearch} role="search">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             ref={inputRef}
             value={q}
@@ -244,7 +244,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
             aria-expanded={showSuggestions && hasSuggestions}
             aria-autocomplete="list"
             aria-controls="search-suggestions"
-            className="h-8 border-border bg-secondary/50 pl-10 pr-4 text-xs"
+            className="h-10 rounded-full border-white/10 bg-white/5 ps-10 pe-9 text-sm shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
           />
           {q && (
             <button
@@ -256,7 +256,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
                 setShowSuggestions(true)
                 inputRef.current?.focus()
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-4 w-4" />
             </button>
@@ -269,7 +269,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
         <div
           id="search-suggestions"
           role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-none border-2 border-border bg-popover shadow-2xl"
+          className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
         >
           {/* قسم: التعريبات */}
           {suggestions.mods.length > 0 && (
@@ -424,7 +424,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
 
       {/* عمليات البحث الأخيرة — لما الحقل فاضي */}
       {showSuggestions && !hasSuggestions && !q.trim() && recent.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-none border-2 border-border bg-popover shadow-2xl">
+        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl">
           <div className="border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             🕘 عمليات بحث أخيرة
           </div>
@@ -448,7 +448,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
 
       {/* اقتراحات لما لا توجد نتائج */}
       {showSuggestions && !hasSuggestions && q.trim() && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-none border-2 border-border bg-popover shadow-2xl">
+        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl">
           <div className="px-4 py-3 text-center text-sm text-muted-foreground">
             🔍 لا توجد نتائج لـ &quot;{q}&quot;
           </div>

@@ -53,7 +53,7 @@ export function NotificationBell({ currentUser }: NotificationBellProps) {
       <Button
         variant="ghost"
         size="sm"
-        className="relative h-9 w-9 p-0 text-muted-foreground hover:text-foreground min-h-[44px]"
+        className="relative h-11 w-11 shrink-0 rounded-full border border-white/10 bg-white/5 p-0 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
         onClick={() => setOpen(!open)}
       >
         <Bell className="h-5 w-5" />
