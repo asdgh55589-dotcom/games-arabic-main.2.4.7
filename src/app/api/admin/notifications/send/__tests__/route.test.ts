@@ -477,6 +477,28 @@ describe('POST /api/admin/notifications/send — idempotency + poison reporting'
     expect(body.error.details).toMatchObject({ idempotencyKey: minted })
   })
 
+  it('returns 503 + Retry-After + key on bounded database wait timeout', async () => {
+    mockSend.mockRejectedValueOnce(
+      Object.assign(new Error('broadcast chunk aborted'), {
+        code: 'BROADCAST_DATABASE_TIMEOUT',
+        status: 503,
+        pgCode: '55P03',
+      }),
+    )
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('10')
+    expect(res.headers.get('Idempotency-Key')).toBe('key-1')
+    const body = await res.json()
+    expect(body.error.code).toBe('BROADCAST_DATABASE_TIMEOUT')
+    expect(body.error.details).toMatchObject({
+      idempotencyKey: 'key-1',
+      retryWithSameIdempotencyKey: true,
+      retryAfterSeconds: 10,
+    })
+    expect(mockLogAction).not.toHaveBeenCalled()
+  })
+
   it('echoes the key on a 409 conflict', async () => {
     mockSend.mockRejectedValue(
       Object.assign(new Error('conflict'), { code: 'IDEMPOTENCY_CONFLICT', status: 409 }),

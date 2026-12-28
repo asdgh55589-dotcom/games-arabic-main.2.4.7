@@ -9,6 +9,8 @@ import { CHANNEL_ORDER } from '@/lib/notifications/admin-labels'
 import { sendNotification } from '@/lib/notifications/service'
 import {
   BROADCAST_IDEMPOTENCY_KEY_RE,
+  BROADCAST_TIMEOUT_RETRY_AFTER_SECONDS,
+  broadcastDatabaseTimeoutPgCode,
   type NotificationChannel,
   NotificationType,
 } from '@/lib/notifications/types'
@@ -280,6 +282,37 @@ export async function POST(req: NextRequest) {
         undefined,
         req.nextUrl.pathname,
       )
+      if (retryIdempotencyKey) response.headers.set('Idempotency-Key', retryIdempotencyKey)
+      return response
+    }
+    // Bounded database waiting expired inside a chunk transaction
+    // (55P03 lock timeout / 57014 statement timeout): that chunk
+    // rolled back atomically, earlier chunks stay committed, and a
+    // same-key retry resumes without duplicates. Predictable 503 +
+    // Retry-After instead of a generic 500, with the key echoed so
+    // even a server-minted-key caller can resume. Also covers a
+    // role-level statement_timeout cancelling a pre-send read (no key
+    // echoed then — nothing was sent, retry the whole request).
+    const timeoutPgCode = broadcastDatabaseTimeoutPgCode(error)
+    if (timeoutPgCode) {
+      logger.warn(
+        { pgCode: timeoutPgCode, route: 'POST /api/admin/notifications/send' },
+        'Broadcast chunk aborted on bounded database wait; same-key retry resumes',
+      )
+      const response = fail(
+        'BROADCAST_DATABASE_TIMEOUT',
+        'قاعدة البيانات مشغولة حالياً — أعد المحاولة بعد قليل بنفس مفتاح منع التكرار',
+        503,
+        {
+          ...(retryIdempotencyKey
+            ? { idempotencyKey: retryIdempotencyKey, retryWithSameIdempotencyKey: true }
+            : {}),
+          retryAfterSeconds: BROADCAST_TIMEOUT_RETRY_AFTER_SECONDS,
+        },
+        undefined,
+        req.nextUrl.pathname,
+      )
+      response.headers.set('Retry-After', String(BROADCAST_TIMEOUT_RETRY_AFTER_SECONDS))
       if (retryIdempotencyKey) response.headers.set('Idempotency-Key', retryIdempotencyKey)
       return response
     }

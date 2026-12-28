@@ -141,9 +141,9 @@ recipients reached only in a later chunk can still leave the loser's
 earlier fresh chunks committed before its 409 (same payload, so the
 scope re-probe cannot distinguish it from a legitimate expansion;
 only exact-id row hashes can, when that chunk is reached). Keyed
-sends add preflight + existence + lock + re-probe per chunk
-(N=10000: 182 queries keyed — which, since the route always keys
-its sends, is the route's count — vs 101 for an unkeyed direct
+sends add preflight + existence + timeout settings + lock + re-probe
+per chunk (N=10000: 202 queries keyed — which, since the route always
+keys its sends, is the route's count — vs 121 for an unkeyed direct
 service call, vs the 30003 pre-chunking baseline);
 already-present recipients count as `alreadyDelivered` and
 get no new notification/job/log rows, including under concurrent
@@ -173,6 +173,32 @@ connection, transaction timeout) still propagate after earlier chunks
 commit — retry with the same key to resume. Counts always reconcile:
 created + skipped + deduplicated + alreadyDelivered + failed =
 recipients.
+
+Bounded database waiting: every chunk transaction first applies
+transaction-local `lock_timeout=10s` and `statement_timeout=25s`
+(`set_config(..., true)`, a separate statement before the advisory
+lock so the bound is active before any waiting starts; the settings
+die with the transaction and never leak into the pooled session).
+Without this, an advisory-lock wait was effectively unbounded —
+Prisma's 30s transaction timeout does not interrupt an in-flight
+statement, the 30s socket timeout kills the connection instead of
+rolling back cleanly, and five contending same-scope broadcasts could
+pin the whole `connection_limit=5` pool until unrelated queries
+failed with P2024. 10s frees a waiting chunk's connection before the
+15s pool timeout; 25s aborts a stuck statement in the database before
+the 30s Prisma/socket timeouts. On expiry (PostgreSQL 55P03 lock
+timeout / 57014 statement timeout) the chunk rolls back atomically —
+no partial notification/job/log rows from it, earlier chunks stay
+committed — and the service throws `BroadcastDatabaseTimeoutError`;
+the send route answers 503 `BROADCAST_DATABASE_TIMEOUT` with
+`Retry-After: 10` and the idempotency key echoed, so the operator
+retry (same key, same payload) resumes without duplicates. A timeout
+is never classified as poison: no bisect, no per-recipient failure
+entries. The bound also covers row/FK lock waits during the bulk
+inserts of unkeyed direct service calls. It does not bound the
+pre-send reads (preflight/existence/recipient selection), which rely
+on the socket timeout and any role-level `statement_timeout`; a
+role-level cancellation there also maps to the same 503.
 
 ### Idempotency lifecycle & residual risks
 
@@ -251,15 +277,15 @@ recipients.
   those modelled semantics; they do not prove real-PostgreSQL
   behaviour: `hashtext` is 32-bit, so unrelated scopes can collide
   on the lock key (false serialisation — a latency cost, not a
-  correctness break); lock waits interact with the 30s transaction
-  timeout and the `connection_limit=5` pool under Neon pooling
-  (transaction-scoped locks are pooler-safe, session locks would
-  not be); Prisma's real error-code mapping for FK/unique/
+  correctness break); lock waits are now bounded transaction-locally
+  (above), but their interaction with the `connection_limit=5` pool
+  under Neon pooling is modelled, not measured (transaction-scoped
+  locks/settings are pooler-safe, session ones would not be); Prisma's real error-code mapping for FK/unique/
   value-too-long (P2003/P2002/P2000) is assumed, not observed;
   `ON CONFLICT` speculative waits, `RETURNING` order, JSONB
   round-tripping of `data._broadcast`, and the PK-range scope probe
   under the database collation are all modelled, not exercised.
-  Query counts (182 keyed / 101 unkeyed at N=10000, vs the 30003
+  Query counts (202 keyed / 121 unkeyed at N=10000, vs the 30003
   pre-chunking baseline) exclude the `$transaction` wrapper and
   count calls, not round-trip latency, pool contention, or the
   materialised recipient-id list; fake-DB elapsed times are shape

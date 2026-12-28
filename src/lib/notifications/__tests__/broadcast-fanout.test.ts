@@ -19,6 +19,8 @@ jest.mock('@/lib/db', () => {
     notificationJob: { create: jest.fn(), createMany: jest.fn() },
     notificationLog: { create: jest.fn(), createMany: jest.fn() },
     notificationTemplate: { findFirst: jest.fn() },
+    // Transaction-local timeout settings (set_config) — accepted, not simulated.
+    $executeRaw: jest.fn(async () => 1),
   }
   return {
     db: {
@@ -39,6 +41,7 @@ const mockDb = db as unknown as {
   notificationJob: { create: jest.Mock; createMany: jest.Mock }
   notificationLog: { create: jest.Mock; createMany: jest.Mock }
   notificationTemplate: { findFirst: jest.Mock }
+  $executeRaw: jest.Mock
   $transaction: jest.Mock
 }
 

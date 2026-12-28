@@ -44,6 +44,7 @@ jest.mock('@/lib/db', () => {
     jobFailure: null as Error | null,
     afterTxCommit: null as ((txCalls: number) => void) | null,
     queries: {} as Record<string, number>,
+    executeRawCalls: [] as Array<{ sql: string; values: unknown[] }>,
   }
   const count = (name: string) => {
     state.queries[name] = (state.queries[name] ?? 0) + 1
@@ -164,8 +165,9 @@ jest.mock('@/lib/db', () => {
     },
     // Advisory-lock SQL is accepted but NOT simulated in this fake;
     // lock semantics are covered by broadcast-conflict-409.test.ts.
-    $executeRaw: jest.fn(async () => {
+    $executeRaw: jest.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
       count('tx.$executeRaw')
+      state.executeRawCalls.push({ sql: strings.join('?'), values })
       return 1
     }),
     $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => {
@@ -193,6 +195,7 @@ jest.mock('@/lib/db', () => {
 
 import { db } from '@/lib/db'
 import {
+  BroadcastDatabaseTimeoutError,
   BroadcastIdempotencyConflictError,
   InvalidBroadcastIdempotencyKeyError,
   sendNotification,
@@ -218,6 +221,7 @@ interface FakeState {
   jobFailure: Error | null
   afterTxCommit: ((txCalls: number) => void) | null
   queries: Record<string, number>
+  executeRawCalls: Array<{ sql: string; values: unknown[] }>
 }
 
 const state = (db as unknown as { __state: FakeState }).__state
@@ -273,6 +277,7 @@ beforeEach(() => {
   state.jobFailure = null
   state.afterTxCommit = null
   state.queries = {}
+  state.executeRawCalls = []
   seedUsers(['admin'])
 })
 
@@ -730,6 +735,80 @@ describe('actor handling', () => {
   })
 })
 
+describe('bounded database waiting (lock/statement timeout)', () => {
+  const prismaTimeout = (pgCode: string) =>
+    Object.assign(new Error('Raw query failed'), {
+      code: 'P2010',
+      meta: {
+        code: pgCode,
+        message:
+          pgCode === '55P03'
+            ? 'canceling statement due to lock timeout'
+            : 'canceling statement due to statement timeout',
+      },
+    })
+
+  it('sets transaction-local lock/statement timeouts before the advisory lock', async () => {
+    seedUsers(['a', 'b', 'c'])
+    await sendNotification(broadcast())
+    expect(state.executeRawCalls).toHaveLength(2)
+    const [settings, lock] = state.executeRawCalls
+    expect(settings.sql).toContain("set_config('lock_timeout'")
+    expect(settings.sql).toContain("set_config('statement_timeout'")
+    // is_local=true is in the SQL text: settings die with the transaction.
+    expect(settings.sql).toContain('true')
+    expect(settings.values).toEqual(['10000ms', '25000ms'])
+    expect(lock.sql).toContain('pg_advisory_xact_lock')
+  })
+
+  it('lock timeout after a committed chunk: retryable error, same-key retry resumes, no duplicates', async () => {
+    const all = ids(1200)
+    seedUsers(all)
+    // Chunk 1 commits; chunk 2's transaction aborts on lock timeout.
+    state.failTxCalls.set(2, prismaTimeout('55P03'))
+
+    const failure = await sendNotification(broadcast({ recipients: recipients(all) })).catch(
+      (error: unknown) => error,
+    )
+    expect(failure).toBeInstanceOf(BroadcastDatabaseTimeoutError)
+    expect((failure as BroadcastDatabaseTimeoutError).code).toBe('BROADCAST_DATABASE_TIMEOUT')
+    expect((failure as BroadcastDatabaseTimeoutError).status).toBe(503)
+    expect((failure as BroadcastDatabaseTimeoutError).pgCode).toBe('55P03')
+    expect(state.notifications.size).toBe(500)
+    expect(state.jobs).toHaveLength(500)
+
+    const retry = await sendNotification(broadcast({ recipients: recipients(all) }))
+    expect(retry.alreadyDelivered).toBe(500)
+    expect(retry.created).toBe(700)
+    expect(retry.failed).toBe(0)
+    reconcile(retry, 1200)
+    expect(state.notifications.size).toBe(1200)
+    expect(state.jobs).toHaveLength(1200)
+    expect(state.logs).toHaveLength(1200)
+  })
+
+  it('statement timeout during job insert rolls the chunk back atomically; retry creates exactly once', async () => {
+    seedUsers(['a', 'b', 'c'])
+    state.failJobCreateManyTimes = 1
+    state.jobFailure = prismaTimeout('57014')
+
+    const failure = await sendNotification(broadcast()).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(BroadcastDatabaseTimeoutError)
+    expect((failure as BroadcastDatabaseTimeoutError).pgCode).toBe('57014')
+    // No partial writes: notification rows inserted before the job
+    // insert rolled back with the chunk.
+    expect(state.notifications.size).toBe(0)
+    expect(state.jobs).toHaveLength(0)
+    expect(state.logs).toHaveLength(0)
+
+    const retry = await sendNotification(broadcast())
+    expect(retry.created).toBe(3)
+    expect(retry.alreadyDelivered).toBe(0)
+    expect(state.notifications.size).toBe(3)
+    expect(state.jobs).toHaveLength(3)
+  })
+})
+
 describe('query counts (synthetic)', () => {
   it('N=10000 keyed: preflight + existence + lock/re-probe per chunk', async () => {
     const all = ids(10_000)
@@ -740,8 +819,9 @@ describe('query counts (synthetic)', () => {
 
     expect(result.created).toBe(10_000)
     reconcile(result, 10_000)
-    // 20 chunks x (prefs + users + preflight + existence + advisory
-    // lock + in-tx scope re-probe + tx + 3 bulk writes)
+    // 20 chunks x (prefs + users + preflight + existence + tx-local
+    // timeout settings + advisory lock + in-tx scope re-probe + tx +
+    // 3 bulk writes)
     // + 1 upfront conflict probe + 1 template load.
     expect(state.queries).toEqual({
       'notificationPreference.findMany': 20,
@@ -750,7 +830,7 @@ describe('query counts (synthetic)', () => {
       'notification.findMany': 40,
       // 1 upfront probe + 20 in-transaction scope re-probes
       'notification.findFirst': 21,
-      'tx.$executeRaw': 20,
+      'tx.$executeRaw': 40,
       'notificationTemplate.findFirst': 1,
       $transaction: 20,
       'notification.createManyAndReturn': 20,
@@ -758,17 +838,18 @@ describe('query counts (synthetic)', () => {
       'notificationLog.createMany': 20,
     })
     // Query count excludes the $transaction wrapper, matching the
-    // PR #115 accounting (101 unkeyed): keyed adds 20 preflight +
-    // 20 existence + 20 locks + 20 re-probes + 1 upfront probe = 182.
+    // PR #115 accounting (121 unkeyed incl. 20 tx-local timeout
+    // settings): keyed adds 20 preflight + 20 existence + 20 locks +
+    // 20 re-probes + 1 upfront probe = 202.
     const totalQueries = Object.entries(state.queries)
       .filter(([name]) => name !== '$transaction')
       .reduce((sum, [, n]) => sum + n, 0)
-    expect(totalQueries).toBe(182)
+    expect(totalQueries).toBe(202)
     // Synthetic fake-DB timing only — reported for shape, not a DB benchmark.
     console.log(`[broadcast-reliability] N=10000 keyed fake-DB elapsed ${elapsedMs.toFixed(1)}ms`)
   })
 
-  it('N=10000 unkeyed keeps the PR #115 query shape (101 calls)', async () => {
+  it('N=10000 unkeyed query shape (121 calls incl. tx-local timeout settings)', async () => {
     const all = ids(10_000)
     seedUsers(all)
     const result = await sendNotification(
@@ -778,7 +859,7 @@ describe('query counts (synthetic)', () => {
     const totalQueries = Object.entries(state.queries)
       .filter(([name]) => name !== '$transaction')
       .reduce((sum, [, n]) => sum + n, 0)
-    expect(totalQueries).toBe(101)
+    expect(totalQueries).toBe(121)
     expect(state.queries.$transaction).toBe(20)
     expect(state.queries['notification.findMany']).toBeUndefined()
     expect(state.queries['notification.findFirst']).toBeUndefined()

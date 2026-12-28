@@ -70,6 +70,82 @@ export function isValidBroadcastIdempotencyKey(key: unknown): key is string {
   return typeof key === 'string' && BROADCAST_IDEMPOTENCY_KEY_RE.test(key)
 }
 
+/**
+ * Bounded database waiting inside one broadcast chunk transaction.
+ *
+ * `lock_timeout` (10s) is deliberately below the 15s pool/transaction
+ * start timeouts in lib/db.ts: a chunk waiting on the per-scope advisory
+ * lock (or a row/FK lock during the bulk inserts) must give its pooled
+ * connection back before unrelated queries start failing with P2024
+ * against the 5-connection pool. `statement_timeout` (25s) is below
+ * Prisma's 30s interactive-transaction timeout and the 30s socket
+ * timeout, so a stuck statement aborts cleanly in the database (chunk
+ * rolls back atomically) instead of dying at the socket with the
+ * connection in an unknown state. Both are applied transaction-locally
+ * (`set_config(..., true)`) as the first statement of every chunk
+ * transaction, so nothing leaks into the pooled session afterwards.
+ * Legitimate chunk statements (500-row notification insert, <=1500
+ * job/log rows) are orders of magnitude below 25s; the bound only
+ * bites under real contention or a stalled database.
+ */
+export const BROADCAST_CHUNK_LOCK_TIMEOUT_MS = 10_000
+export const BROADCAST_CHUNK_STATEMENT_TIMEOUT_MS = 25_000
+/** Suggested client backoff after a bounded-wait timeout (seconds). */
+export const BROADCAST_TIMEOUT_RETRY_AFTER_SECONDS = 10
+
+/**
+ * A chunk transaction aborted because bounded database waiting expired
+ * (PostgreSQL 55P03 lock timeout, or 57014 statement timeout). The
+ * chunk rolled back atomically — no partial notification/job/log rows
+ * from it — while earlier chunks stay committed. Retryable: retrying
+ * with the same idempotency key resumes exactly where it stopped.
+ * Mapped to 503 + Retry-After at the send route; never treated as a
+ * poison recipient (no bisect, no per-recipient failure entries).
+ */
+export class BroadcastDatabaseTimeoutError extends Error {
+  readonly code = 'BROADCAST_DATABASE_TIMEOUT'
+  readonly status = 503
+  readonly retryAfterSeconds = BROADCAST_TIMEOUT_RETRY_AFTER_SECONDS
+  /** PostgreSQL SQLSTATE that caused the abort: 55P03 | 57014. */
+  readonly pgCode: string
+  constructor(pgCode: string) {
+    super('broadcast chunk aborted: bounded database wait timed out; retry with the same key')
+    this.name = 'BroadcastDatabaseTimeoutError'
+    this.pgCode = pgCode
+  }
+}
+
+const DATABASE_TIMEOUT_PG_CODES = new Set(['55P03', '57014'])
+
+/**
+ * Extract the PostgreSQL SQLSTATE from a Prisma error, if it is a
+ * bounded-wait timeout. Raw queries surface as Prisma P2010 with the
+ * SQLSTATE in `meta.code`; model queries may carry it in `meta.code`
+ * or directly on `code`. Message text is only a fallback for the two
+ * exact server messages, never a substring guess on other errors.
+ */
+export function broadcastDatabaseTimeoutPgCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+  if (error instanceof BroadcastDatabaseTimeoutError) return error.pgCode
+  const err = error as { code?: unknown; meta?: unknown; message?: unknown; pgCode?: unknown }
+  const meta =
+    err.meta && typeof err.meta === 'object' ? (err.meta as Record<string, unknown>) : null
+  for (const candidate of [meta?.code, err.pgCode, err.code]) {
+    if (typeof candidate === 'string' && DATABASE_TIMEOUT_PG_CODES.has(candidate)) {
+      return candidate
+    }
+  }
+  const metaMessage = typeof meta?.message === 'string' ? meta.message : ''
+  const message = `${metaMessage} ${typeof err.message === 'string' ? err.message : ''}`
+  if (message.includes('canceling statement due to lock timeout')) return '55P03'
+  if (message.includes('canceling statement due to statement timeout')) return '57014'
+  return null
+}
+
+export function isBroadcastDatabaseTimeoutError(error: unknown): boolean {
+  return broadcastDatabaseTimeoutPgCode(error) !== null
+}
+
 export interface NotificationRecipient {
   userId: string
   channels: NotificationChannel[]

@@ -23,7 +23,17 @@ import {
   loadNotificationContentRenderer,
   type NotificationContentRenderer,
 } from './template-renderer'
-import { isValidBroadcastIdempotencyKey, type NotificationEvent, NotificationType } from './types'
+import {
+  BROADCAST_CHUNK_LOCK_TIMEOUT_MS,
+  BROADCAST_CHUNK_STATEMENT_TIMEOUT_MS,
+  BroadcastDatabaseTimeoutError,
+  broadcastDatabaseTimeoutPgCode,
+  isValidBroadcastIdempotencyKey,
+  type NotificationEvent,
+  NotificationType,
+} from './types'
+
+export { BroadcastDatabaseTimeoutError } from './types'
 
 /** مستلم واحد فشل صراحةً — لا يُبتلع بصمت ولا يُسقط بقية الدفعة. */
 export interface SendNotificationFailure {
@@ -410,6 +420,20 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
     try {
       const outcome = await db.$transaction(
         async (tx) => {
+          // حدود انتظار محدودة داخل المعاملة فقط (set_config بقيمة
+          // is_local=true): انتظار القفل الاستشاري أدناه — أو أقفال
+          // الصفوف/FK أثناء الإدخال المجمّع — كان بلا حدّ فعلياً؛
+          // مهلة معاملة Prisma (30s) لا تقطع عبارة عالقة، ومهلة
+          // المقبس (30s) تقتل الوصلة بدل إلغاء نظيف، وخمس محاولات
+          // متنازعة كانت تحجز وصلات التجمع كلها (connection_limit=5)
+          // حتى تفشل استعلامات لا علاقة لها بـ P2024. lock_timeout
+          // 10s يحرّر الوصلة قبل مهلة التجمع (15s)، وstatement_timeout
+          // 25s يلغي العبارة العالقة في القاعدة قبل مهلتي Prisma
+          // والمقبس (30s). الإعداد محلي للمعاملة: لا يتسرب إلى جلسة
+          // الوصلة المجمّعة بعد الالتزام/الإلغاء. عبارة منفصلة قبل
+          // عبارة القفل عمداً — ترتيب تقييم SELECT واحد غير مضمون،
+          // فقد يُؤخذ القفل قبل تفعيل الحدّ.
+          await tx.$executeRaw`SELECT set_config('lock_timeout', ${`${BROADCAST_CHUNK_LOCK_TIMEOUT_MS}ms`}, true), set_config('statement_timeout', ${`${BROADCAST_CHUNK_STATEMENT_TIMEOUT_MS}ms`}, true)`
           if (scope && payloadHash) {
             // قفل استشاري بمعاملة واحدة لكل دفعة على نطاق البثّ
             // (سابقة backup.ts): محاولتان متزامنتان بنفس المفتاح لا
@@ -579,6 +603,13 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
       }
     } catch (error) {
       if (error instanceof BroadcastIdempotencyConflictError) throw error
+      // انتهاء حدّ الانتظار (55P03/57014): المعاملة أُلغيت ذرياً فلا
+      // صفوف جزئية من هذه الدفعة، والدفعات السابقة ملتزمة. خطأ
+      // قابل لإعادة المحاولة بنفس المفتاح (503 في المسار) — ليس
+      // صفاً ساماً، فلا تنصيف ولا فشل لكل مستلم: التنصيف ضد قفل
+      // متنازع عليه كان سيضاعف الانتظار نفسه.
+      const timeoutPgCode = broadcastDatabaseTimeoutPgCode(error)
+      if (timeoutPgCode) throw new BroadcastDatabaseTimeoutError(timeoutPgCode)
       if (!isPoisonError(error)) throw error
 
       // إعادة تحقق وجود واحدة لكل دفعة (مسار فشل فقط) قبل التنصيف:

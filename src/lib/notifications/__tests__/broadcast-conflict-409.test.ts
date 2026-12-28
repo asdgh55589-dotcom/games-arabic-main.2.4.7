@@ -498,11 +498,19 @@ describe('concurrent same-key attempts (advisory lock + in-tx re-probe)', () => 
     const result = await sendNotification(broadcast({ recipients: recipients(all) }))
     expect(result.broadcastId).toMatch(/^nb_[0-9a-f]{32}$/)
     const scope = (result.broadcastId as string).slice(3)
-    expect(state.lockCalls).toHaveLength(2) // one per chunk transaction
-    for (const call of state.lockCalls) {
-      expect(call.sql).toContain('pg_advisory_xact_lock')
+    const advisoryCalls = state.lockCalls.filter((call) =>
+      call.sql.includes('pg_advisory_xact_lock'),
+    )
+    expect(advisoryCalls).toHaveLength(2) // one per chunk transaction
+    for (const call of advisoryCalls) {
       expect(call.value).toBe(`nb:${scope}`)
     }
+    // Transaction-local timeout settings precede each advisory lock, so
+    // the lock wait itself is bounded (lock_timeout=10s).
+    const settingsCalls = state.lockCalls.filter((call) => call.sql.includes('set_config'))
+    expect(settingsCalls).toHaveLength(2)
+    expect(state.lockCalls[0].sql).toContain("set_config('lock_timeout'")
+    expect(state.lockCalls[1].sql).toContain('pg_advisory_xact_lock')
     // Lock precedes the insert inside each chunk transaction.
     const lockIdx = state.events.indexOf('tx.$executeRaw')
     const insertIdx = state.events.indexOf('notification.createManyAndReturn')
@@ -511,7 +519,12 @@ describe('concurrent same-key attempts (advisory lock + in-tx re-probe)', () => 
 
     state.lockCalls = []
     await sendNotification(broadcast({ recipients: recipients(['u0']), idempotencyKey: undefined }))
-    expect(state.lockCalls).toHaveLength(0)
+    // Unkeyed: no advisory lock, but chunk writes still get bounded
+    // transaction-local timeout settings.
+    expect(
+      state.lockCalls.filter((call) => call.sql.includes('pg_advisory_xact_lock')),
+    ).toHaveLength(0)
+    expect(state.lockCalls.filter((call) => call.sql.includes('set_config'))).toHaveLength(1)
   })
 })
 
