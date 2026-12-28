@@ -76,7 +76,7 @@ const LazySearchBox = dynamic(
     loading: () => (
       <div
         aria-hidden="true"
-        className="h-8 min-w-0 max-w-[140px] flex-1 animate-pulse rounded-md bg-secondary/50 sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[180px]"
+        className="h-8 min-w-0 max-w-[140px] flex-1 animate-pulse rounded-md bg-secondary/50 sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[120px] xl:min-w-[180px]"
       />
     ),
   },
@@ -105,7 +105,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         type="button"
         aria-label="ابحث عن تعريب"
         onClick={() => setActive(true)}
-        className="flex h-8 min-w-0 max-w-[140px] flex-1 items-center gap-2 rounded-md border border-border bg-secondary/50 px-3 text-xs text-muted-foreground transition-all sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[180px]"
+        className="flex h-8 min-w-0 max-w-[140px] flex-1 items-center gap-2 rounded-md border border-border bg-secondary/50 px-3 text-xs text-muted-foreground transition-all sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[120px] xl:min-w-[180px]"
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="truncate">ابحث عن تعريب…</span>
@@ -139,6 +139,38 @@ export function Navbar({ games, currentView }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const libraryCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const libraryTriggerRef = useRef<HTMLButtonElement>(null)
+  const libraryPanelRef = useRef<HTMLDivElement>(null)
+  const openLibrary = () => {
+    if (libraryCloseTimer.current) clearTimeout(libraryCloseTimer.current)
+    setLibraryOpen(true)
+  }
+  const scheduleCloseLibrary = () => {
+    if (libraryCloseTimer.current) clearTimeout(libraryCloseTimer.current)
+    libraryCloseTimer.current = setTimeout(() => setLibraryOpen(false), 180)
+  }
+  const platformGroups: { label: string; keys: string[] }[] = [
+    { label: 'PC', keys: ['PC'] },
+    { label: 'PlayStation', keys: ['PS5', 'PS4', 'PS3', 'PS2', 'PS1'] },
+    { label: 'Xbox', keys: ['X360'] },
+    { label: 'Nintendo', keys: ['NS'] },
+    { label: 'Android', keys: ['ANDROID'] },
+  ]
+  const primaryLinkClass = (active: boolean) =>
+    `flex min-h-[44px] items-center whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+      active
+        ? 'bg-white/10 text-foreground'
+        : 'text-muted-foreground hover:bg-white/10 hover:text-foreground'
+    }`
+
+  useEffect(
+    () => () => {
+      if (libraryCloseTimer.current) clearTimeout(libraryCloseTimer.current)
+    },
+    [],
+  )
 
   const { user: currentUser, logout } = useAuth()
   const { settings } = useSettings()
@@ -146,11 +178,8 @@ export function Navbar({ games, currentView }: NavbarProps) {
 
   // الشريط العلوي — موسّع، اللوجو على اليسار
   return (
-    <header
-      className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/75 backdrop-blur-md"
-      dir="ltr"
-    >
-      <div className="flex h-11 max-w-[1700px] items-center gap-2 px-3">
+    <header className="sticky top-3 z-50 w-full px-3 pt-3 sm:px-4" dir="ltr">
+      <div className="mx-auto flex min-h-14 max-w-[1600px] items-center gap-2 rounded-2xl border border-white/10 bg-background/70 px-3 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:px-4">
         {/* Left group: Logo + Desktop nav — يبقى على اليسار مع بعض */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Logo — English, على اليسار */}
@@ -168,77 +197,136 @@ export function Navbar({ games, currentView }: NavbarProps) {
             </span>
           </Link>
 
-          {/* Desktop nav — الأقسام الديناميكية */}
-          <nav className="hidden items-center gap-0 lg:flex" aria-label="Main">
-            {sections.map((s) => {
-              const isActive = resolvedView === 'platform' && resolvedPlatform === s.key
-              const Icon = getSectionIcon(s.icon)
-              return (
-                <Link
-                  key={s.id}
-                  href={`/platform/${s.key}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                    isActive
-                      ? 'bg-white/10 text-gray-200'
-                      : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-                  }`}
-                >
-                  {s.shortLabel ?? s.name}{' '}
-                  <Icon
-                    width={12}
-                    height={12}
-                    color={s.color}
-                    className="inline-block align-middle ms-0.5"
-                  />
-                </Link>
-              )
-            })}
-
-            {/* Vertical divider */}
-            <div className="mx-0.5 h-4 w-px bg-border/60" />
-
-            <Link
-              href="/series"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                resolvedView === 'series' || resolvedView === 'series-detail'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
+          {/* Desktop nav — primary sections only; platforms live in the library mega-menu */}
+          <nav className="hidden items-center gap-1 lg:flex" dir="rtl" aria-label="التنقل الرئيسي">
+            <div
+              className="relative"
+              onMouseEnter={openLibrary}
+              onMouseLeave={scheduleCloseLibrary}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) scheduleCloseLibrary()
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setLibraryOpen(false)
+                  libraryTriggerRef.current?.focus()
+                }
+                if (e.key === 'ArrowDown' && document.activeElement === libraryTriggerRef.current) {
+                  e.preventDefault()
+                  openLibrary()
+                  requestAnimationFrame(() =>
+                    libraryPanelRef.current?.querySelector<HTMLElement>('a')?.focus(),
+                  )
+                }
+              }}
             >
-              <Package
-                width={12}
-                height={12}
-                style={{ color: 'var(--gold)' }}
-                className="inline-block align-middle"
-              />
-              السلاسل
+              <button
+                ref={libraryTriggerRef}
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={libraryOpen}
+                aria-controls="library-mega-menu"
+                aria-current={resolvedView === 'platform' ? 'page' : undefined}
+                onClick={() => setLibraryOpen((v) => !v)}
+                className={primaryLinkClass(resolvedView === 'platform')}
+              >
+                مكتبة التعريبات
+                <ChevronDown
+                  className={`ms-1 h-3.5 w-3.5 transition-transform ${libraryOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {libraryOpen && (
+                <div className="absolute start-0 top-full z-50 pt-3">
+                  <div
+                    ref={libraryPanelRef}
+                    id="library-mega-menu"
+                    aria-label="مكتبة التعريبات حسب المنصة"
+                    className="grid max-h-[calc(100dvh-7rem)] w-[min(680px,calc(100vw-2rem))] grid-cols-2 overflow-y-auto overscroll-contain gap-x-6 gap-y-5 rounded-2xl border border-white/10 bg-background/95 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl xl:grid-cols-3"
+                  >
+                    {platformGroups.map((group) => (
+                      <div key={group.label}>
+                        <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                          {group.label}
+                        </p>
+                        <ul className="space-y-1">
+                          {group.keys.map((key) => {
+                            const section = sections.find((x) => x.key === key)
+                            if (!section) return null
+                            const Icon = getSectionIcon(section.icon)
+                            const isActive =
+                              resolvedView === 'platform' && resolvedPlatform === section.key
+                            return (
+                              <li key={section.id}>
+                                <Link
+                                  href={`/platform/${section.key}`}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  onClick={() => setLibraryOpen(false)}
+                                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isActive ? 'bg-primary/15 text-primary' : 'text-foreground/85 hover:bg-white/10 hover:text-foreground'}`}
+                                >
+                                  <Icon
+                                    width={16}
+                                    height={16}
+                                    color={section.color}
+                                    className="shrink-0"
+                                  />
+                                  <span>{section.shortLabel ?? section.name}</span>
+                                </Link>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    ))}
+                    <div className="col-span-2 border-t border-white/10 pt-3 xl:col-span-3">
+                      <Link
+                        role="menuitem"
+                        href="/series"
+                        onClick={() => setLibraryOpen(false)}
+                        aria-current={
+                          resolvedView === 'series' || resolvedView === 'series-detail'
+                            ? 'page'
+                            : undefined
+                        }
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-sm font-bold text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <Package width={14} height={14} style={{ color: 'var(--gold)' }} /> السلاسل
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <Link
+              href="/"
+              aria-current={pathname === '/' ? 'page' : undefined}
+              className={primaryLinkClass(pathname === '/')}
+            >
+              الأخبار
+            </Link>
+            <Link
+              href="/docs"
+              aria-current={resolvedView === 'docs' ? 'page' : undefined}
+              className={primaryLinkClass(resolvedView === 'docs')}
+            >
+              الشروحات والأدوات
             </Link>
             <Link
               href="/teams"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                resolvedView === 'teams' || resolvedView === 'team-detail'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
+              aria-current={
+                resolvedView === 'teams' || resolvedView === 'team-detail' ? 'page' : undefined
+              }
+              className={primaryLinkClass(
+                resolvedView === 'teams' || resolvedView === 'team-detail',
+              )}
             >
-              <Users
-                width={12}
-                height={12}
-                style={{ color: 'var(--gold)' }}
-                className="inline-block align-middle"
-              />
-              الفرق
+              فرق التعريب
             </Link>
             <Link
               href="/request"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                pathname === '/request'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
+              aria-current={pathname === '/request' ? 'page' : undefined}
+              className={primaryLinkClass(pathname === '/request')}
             >
-              <span className="text-[11px]">📝</span> طلب تعريب
+              طلب تعريب
             </Link>
           </nav>
         </div>
@@ -277,7 +365,7 @@ export function Navbar({ games, currentView }: NavbarProps) {
                         currentUser.username)[0]?.toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden md:inline">
+                  <span className="hidden max-w-[120px] truncate xl:inline">
                     {(currentUser as unknown as { displayName?: string }).displayName ||
                       currentUser.username}
                   </span>
@@ -491,33 +579,54 @@ export function Navbar({ games, currentView }: NavbarProps) {
                 {/* الأقسام — قائمة منسدلة */}
                 <div className="p-3">
                   <button
+                    aria-expanded={sectionsOpen}
                     onClick={() => setSectionsOpen(!sectionsOpen)}
-                    className="flex w-full items-center justify-between rounded-md border border-border bg-card px-3 py-2.5 text-sm font-bold hover:bg-accent"
+                    className="flex min-h-[44px] w-full items-center justify-between rounded-md border border-border bg-card px-3 py-2.5 text-sm font-bold hover:bg-accent"
+                    aria-controls="mobile-library-menu"
                   >
                     <span className="flex items-center gap-2">
                       <Package className="h-4 w-4 text-primary" />
-                      الأقسام
+                      مكتبة التعريبات
                     </span>
                     <ChevronDown
                       className={`h-4 w-4 text-muted-foreground transition-transform ${sectionsOpen ? 'rotate-180' : ''}`}
                     />
                   </button>
                   {sectionsOpen && (
-                    <div className="mt-2 space-y-0.5 border-s-2 border-primary/20 ps-2">
-                      {sections.map((s) => {
-                        const Icon = getSectionIcon(s.icon)
-                        return (
-                          <MobileLink
-                            key={s.id}
-                            href={`/platform/${s.key}`}
-                            onClick={() => setMobileOpen(false)}
-                            isActive={resolvedView === 'platform' && resolvedPlatform === s.key}
-                          >
-                            <Icon width={14} height={14} color={s.color} className="shrink-0" />
-                            <span className="flex-1">{s.name}</span>
-                          </MobileLink>
-                        )
-                      })}
+                    <div
+                      id="mobile-library-menu"
+                      className="mt-2 space-y-4 border-s-2 border-primary/20 ps-2"
+                    >
+                      {platformGroups.map((group) => (
+                        <div key={group.label}>
+                          <p className="px-3 pb-1 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                            {group.label}
+                          </p>
+                          {group.keys.map((key) => {
+                            const section = sections.find((x) => x.key === key)
+                            if (!section) return null
+                            const Icon = getSectionIcon(section.icon)
+                            return (
+                              <MobileLink
+                                key={section.id}
+                                href={`/platform/${section.key}`}
+                                onClick={() => setMobileOpen(false)}
+                                isActive={
+                                  resolvedView === 'platform' && resolvedPlatform === section.key
+                                }
+                              >
+                                <Icon
+                                  width={14}
+                                  height={14}
+                                  color={section.color}
+                                  className="shrink-0"
+                                />
+                                <span className="flex-1">{section.shortLabel ?? section.name}</span>
+                              </MobileLink>
+                            )
+                          })}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -525,6 +634,20 @@ export function Navbar({ games, currentView }: NavbarProps) {
                 <div className="mx-3 h-px bg-border" />
 
                 <div className="space-y-0.5 p-3">
+                  <MobileLink
+                    href="/"
+                    onClick={() => setMobileOpen(false)}
+                    isActive={pathname === '/'}
+                  >
+                    الأخبار
+                  </MobileLink>
+                  <MobileLink
+                    href="/docs"
+                    onClick={() => setMobileOpen(false)}
+                    isActive={resolvedView === 'docs'}
+                  >
+                    الشروحات والأدوات
+                  </MobileLink>
                   <MobileLink
                     href="/series"
                     onClick={() => setMobileOpen(false)}
@@ -539,7 +662,7 @@ export function Navbar({ games, currentView }: NavbarProps) {
                     isActive={resolvedView === 'teams' || resolvedView === 'team-detail'}
                   >
                     <Users width={16} height={16} style={{ color: 'var(--gold)' }} />
-                    الفرق
+                    فرق التعريب
                   </MobileLink>
                   <MobileLink
                     href="/request"
@@ -583,7 +706,8 @@ function MobileLink({
     <Link
       href={href}
       onClick={onClick}
-      className={`flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors ${
+      aria-current={isActive ? 'page' : undefined}
+      className={`flex min-h-[44px] items-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors ${
         isActive
           ? 'bg-primary/15 text-primary border border-primary/30'
           : 'text-foreground/80 hover:bg-accent hover:text-primary'

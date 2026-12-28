@@ -51,4 +51,4 @@ state lives in the bar (`useFetch` + `apiFetch`).
 
 ## Design V2 platform sections
 
-`src/lib/sections.ts` is the shared fallback platform-section model for the navbar and home views. Full section names stay in headings; `shortLabel` is the compact desktop-header label. API-provided sections still replace the fallback on the home page.
+`src/lib/sections.ts` is the shared fallback platform-section model for the navbar and home views. Full section names stay in headings; `shortLabel` is the compact label inside the navbar library mega-menu (Batch 1.1: floating header, primary nav only, platforms grouped PC/PlayStation/Xbox/Nintendo/Android). API-provided sections still replace the fallback on the home page.
