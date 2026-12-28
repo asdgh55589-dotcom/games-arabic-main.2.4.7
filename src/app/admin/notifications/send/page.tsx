@@ -1,7 +1,7 @@
 'use client'
 
 import { Loader2, Send, UserCheck, Users, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -22,8 +22,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/auth-context'
+import { useToast } from '@/hooks/use-toast'
 import { CHANNEL_ORDER, channelLabel, formatArNumber } from '@/lib/notifications/admin-labels'
 import { NOTIFICATION_TYPE_LABELS } from '@/lib/notifications/types'
 import { ROLE_LABELS, ROLE_ORDER } from '@/lib/roles'
@@ -114,10 +114,21 @@ export default function SendNotificationPage() {
 
   const validation = validateSendForm({ type, title, message, channels, target, selectedUsers })
 
-  const sendToRecipients = useCallback(async (body: SendPayload) => {
+  // Broadcast identity for safe retry: one key per exact payload, kept
+  // across a failed attempt so pressing send again resumes the same
+  // broadcast instead of duplicating committed chunks. Editing the
+  // payload mints a new key (a changed payload under the old key would
+  // 409); success clears it so an intentional identical re-send is a
+  // genuinely new broadcast.
+  const broadcastKeyRef = useRef<{ fingerprint: string; key: string } | null>(null)
+
+  const sendToRecipients = useCallback(async (body: SendPayload, idempotencyKey?: string) => {
     const res = await fetch('/api/admin/notifications/send', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
       body: JSON.stringify(body),
     })
     if (!res.ok) {
@@ -139,7 +150,12 @@ export default function SendNotificationPage() {
         role,
         selectedUsers,
       })
-      const result = await sendToRecipients(payload)
+      const fingerprint = JSON.stringify(payload)
+      broadcastKeyRef.current = nextBroadcastKey(broadcastKeyRef.current, fingerprint, () =>
+        crypto.randomUUID(),
+      )
+      const result = await sendToRecipients(payload, broadcastKeyRef.current.key)
+      broadcastKeyRef.current = null
       setConfirmOpen(false)
       toast(sentToast(result))
       setTitle('')
@@ -505,6 +521,18 @@ export function buildSendPayload(form: {
 }
 
 /**
+ * مفتاح هوية البثّ: نفس الحمولة بالضبط ⇒ نفس المفتاح (إعادة محاولة
+ * آمنة تستأنف)، أي تعديل ⇒ مفتاح جديد (بثّ جديد، لا تعارض 409).
+ */
+export function nextBroadcastKey(
+  current: { fingerprint: string; key: string } | null,
+  fingerprint: string,
+  mint: () => string,
+): { fingerprint: string; key: string } {
+  return current?.fingerprint === fingerprint ? current : { fingerprint, key: mint() }
+}
+
+/**
  * ما حدث فعلاً عند الإرسال — كما تعيده الخدمة، لا كما نتوقّعها.
  *
  * `queued` تعني "مهمة طابور جاهزة" لا "وصلت الرسالة": قنوات مثل البريد
@@ -520,6 +548,8 @@ export interface SendResult {
   skipped: number
   queued: number
   deduplicated: number
+  alreadyDelivered: number
+  failed: number
 }
 
 interface SendResponse {
@@ -528,6 +558,8 @@ interface SendResponse {
     skipped?: unknown
     queued?: unknown
     deduplicated?: unknown
+    alreadyDelivered?: unknown
+    failed?: unknown
   }
 }
 
@@ -543,6 +575,8 @@ export function parseSendResult(body: SendResponse | null | undefined): SendResu
     skipped: count(body?.data?.skipped),
     queued: count(body?.data?.queued),
     deduplicated: count(body?.data?.deduplicated),
+    alreadyDelivered: count(body?.data?.alreadyDelivered),
+    failed: count(body?.data?.failed),
   }
 }
 
@@ -561,6 +595,14 @@ function sentToastNotes(result: SendResult): string[] {
   if (result.deduplicated > 0) {
     notes.push(`استُبعد ${formatArNumber(result.deduplicated)} بنافذة منع التكرار.`)
   }
+  if (result.alreadyDelivered > 0) {
+    notes.push(
+      `كان الإشعار قد وصل أصلاً إلى ${formatArNumber(result.alreadyDelivered)} من محاولة سابقة لنفس البثّ — لم يُكرَّر.`,
+    )
+  }
+  if (result.failed > 0) {
+    notes.push(`فشل صراحةً ${formatArNumber(result.failed)} — راجع تفاصيل الاستجابة/التدقيق.`)
+  }
   return notes
 }
 
@@ -574,7 +616,10 @@ export function sentToast(result: SendResult): {
   return {
     title: `أُنشئ الإشعار داخل التطبيق لـ ${formatArNumber(result.created)} مستخدم`,
     ...(notes.length > 0 ? { description: notes.join(' ') } : {}),
-    variant: result.created === 0 && result.queued === 0 ? 'destructive' : 'default',
+    variant:
+      result.created === 0 && result.queued === 0 && result.alreadyDelivered === 0
+        ? 'destructive'
+        : 'default',
   }
 }
 

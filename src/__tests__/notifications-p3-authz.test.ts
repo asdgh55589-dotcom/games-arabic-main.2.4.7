@@ -246,7 +246,17 @@ describe('P1: capability inversion — send requires the template-editing role',
       created: 1,
       skipped: 1,
       queued: 0,
+      deduplicated: undefined,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
       channels: ['in_app'],
+      // Unkeyed request: route mints and returns a key for safe retry.
+      idempotencyKey: expect.any(String),
+      idempotencyKeyGenerated: true,
     })
     expect(body.data).not.toHaveProperty('sent')
     // P1 audit behavior intact

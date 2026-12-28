@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   buildSendPayload,
+  nextBroadcastKey,
+  parseSendResult,
   resolveRecipientCount,
+  sentToast,
   validateSendForm,
 } from '@/app/admin/notifications/send/page'
 
@@ -141,5 +144,64 @@ describe('controls present on the page', () => {
 
   it('estimates recipients from the users API', () => {
     expect(PAGE).toContain('/api/admin/users?')
+  })
+})
+
+describe('broadcast idempotency key', () => {
+  it('reuses the key for the identical payload (safe retry)', () => {
+    let minted = 0
+    const mint = () => `key-${++minted}`
+    const first = nextBroadcastKey(null, '{"title":"x"}', mint)
+    const retry = nextBroadcastKey(first, '{"title":"x"}', mint)
+    expect(retry).toBe(first)
+    expect(minted).toBe(1)
+  })
+
+  it('mints a new key when the payload changes', () => {
+    let minted = 0
+    const mint = () => `key-${++minted}`
+    const first = nextBroadcastKey(null, '{"title":"x"}', mint)
+    const edited = nextBroadcastKey(first, '{"title":"y"}', mint)
+    expect(edited.key).toBe('key-2')
+  })
+
+  it('sends the key as the Idempotency-Key header', () => {
+    expect(PAGE).toContain("'Idempotency-Key': idempotencyKey")
+    expect(PAGE).toContain('broadcastKeyRef.current = null')
+  })
+})
+
+describe('send result honesty', () => {
+  it('parses alreadyDelivered and failed counts', () => {
+    const result = parseSendResult({
+      data: { created: 1, skipped: 0, queued: 0, deduplicated: 0, alreadyDelivered: 5, failed: 2 },
+    })
+    expect(result.alreadyDelivered).toBe(5)
+    expect(result.failed).toBe(2)
+  })
+
+  it('a full replay is not presented as a failure', () => {
+    const toast = sentToast({
+      created: 0,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 10,
+      failed: 0,
+    })
+    expect(toast.variant).toBe('default')
+    expect(toast.description).toContain('لم يُكرَّر')
+  })
+
+  it('explicit failures are surfaced in the toast', () => {
+    const toast = sentToast({
+      created: 3,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 1,
+    })
+    expect(toast.description).toContain('فشل صراحةً')
   })
 })
