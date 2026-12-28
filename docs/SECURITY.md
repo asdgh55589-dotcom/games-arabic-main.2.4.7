@@ -167,8 +167,8 @@ write or broadcast fan-out (`src/__tests__/batch8-validation.test.ts`):
   lookup, `sendNotification`, or audit; malformed JSON is 422, not 500.
   Compatibility/residual: `all`/`role` broadcasts are deliberately not
   recipient-capped (a cap would silently change broadcast reach); the
-  per-recipient write fan-out remains the separate batching design item in
-  `docs/technical-debt.md`.
+  write fan-out is chunked/bulk-written inside `sendNotification`
+  (perf/batch2-broadcast, see `docs/backend/notifications.md`).
 
 ## Rate limits
 

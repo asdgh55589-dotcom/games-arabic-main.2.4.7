@@ -1,10 +1,13 @@
 import { listVisibleComments } from '@/lib/comments/repository'
+import { createFakeCommentTable } from './comments-fake-db'
 
 jest.mock('@/lib/db', () => ({
   db: {
     mod: { findUnique: jest.fn(), update: jest.fn() },
     modComment: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
+      groupBy: jest.fn(),
       count: jest.fn(),
     },
     $transaction: jest.fn(async (ops: any) => Promise.all(ops)),
@@ -14,25 +17,32 @@ jest.mock('@/lib/db', () => ({
 import { db } from '@/lib/db'
 
 function mockFindMany(rows: any[]) {
-  ;(db.modComment.findMany as jest.Mock).mockImplementation(async (args: any) => {
-    const w = args?.where ?? {}
-    if (w.id?.in) return rows.filter((c) => w.id.in.includes(c.id))
-    if (w.parentId && typeof w.parentId === 'object' && 'in' in w.parentId)
-      return rows.filter((c) => c.parentId && w.parentId.in.includes(c.parentId))
-    if (w.parentId === null) return rows.filter((c) => c.parentId == null)
-    return rows
-  })
+  // Faithful fake: evaluates where/orderBy/take/count/groupBy like Prisma
+  const fake = createFakeCommentTable(rows, { modId: 'm' })
+  ;(db.modComment.findMany as jest.Mock).mockImplementation(fake.findMany)
+  ;(db.modComment.findFirst as jest.Mock).mockImplementation(fake.findFirst)
+  ;(db.modComment.groupBy as jest.Mock).mockImplementation(fake.groupBy)
+  ;(db.modComment.count as jest.Mock).mockImplementation(fake.count)
 }
 
 describe('comments threading refactor', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    ;(db.modComment.count as jest.Mock).mockResolvedValue(3)
   })
 
   it('returns comments without replies field', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -43,9 +53,39 @@ describe('comments threading refactor', () => {
 
   it('adds replyCount to each comment', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
-      { id: 'c2', parentId: 'r1', likes: 0, isPinned: false, createdAt: new Date(), depth: 1, user: null, modId: 'm', isHidden: false },
-      { id: 'c3', parentId: 'r1', likes: 0, isPinned: false, createdAt: new Date(), depth: 1, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
+      {
+        id: 'c2',
+        parentId: 'r1',
+        likes: 0,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 1,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
+      {
+        id: 'c3',
+        parentId: 'r1',
+        likes: 0,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 1,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -55,7 +95,17 @@ describe('comments threading refactor', () => {
 
   it('replyCount is 0 when no direct replies', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
@@ -64,12 +114,21 @@ describe('comments threading refactor', () => {
 
   it('preserves total and totalRoots', async () => {
     const rows = [
-      { id: 'r1', parentId: null, likes: 1, isPinned: false, createdAt: new Date(), depth: 0, user: null, modId: 'm', isHidden: false },
+      {
+        id: 'r1',
+        parentId: null,
+        likes: 1,
+        isPinned: false,
+        createdAt: new Date(),
+        depth: 0,
+        user: null,
+        modId: 'm',
+        isHidden: false,
+      },
     ]
     mockFindMany(rows)
-    ;(db.modComment.count as jest.Mock).mockResolvedValue(5)
     const res = await listVisibleComments('m', { sort: 'newest', limit: 20, cursor: null })
-    expect(res.total).toBe(5)
+    expect(res.total).toBe(1)
     expect(res.totalRoots).toBe(1)
   })
 
@@ -84,7 +143,11 @@ describe('comments threading refactor', () => {
   it('clients do not reference .replies', async () => {
     const fs = await import('node:fs')
     const path = await import('node:path')
-    for (const f of ['src/components/comments/comment-card.tsx', 'src/components/creator/comments-manager.tsx', 'src/components/comments/use-comments.ts']) {
+    for (const f of [
+      'src/components/comments/comment-card.tsx',
+      'src/components/creator/comments-manager.tsx',
+      'src/components/comments/use-comments.ts',
+    ]) {
       const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8')
       expect(src).not.toMatch(/\.replies/)
     }

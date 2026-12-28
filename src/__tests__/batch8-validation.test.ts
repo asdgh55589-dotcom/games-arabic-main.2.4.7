@@ -460,7 +460,7 @@ describe('Batch 8: POST /api/admin/notifications/send bounds', () => {
     await postSend({ ...base, target: 'role', role: 'moderator' })
     expect(mockUserFindMany).toHaveBeenCalledWith({
       where: { role: 'moderator', banStatus: 'active' },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true },
     })
 
     jest.clearAllMocks()
@@ -475,7 +475,7 @@ describe('Batch 8: POST /api/admin/notifications/send bounds', () => {
     await postSend({ ...base, target: 'users', userIds: ['u1', 'u1', 'u2'] })
     expect(mockUserFindMany).toHaveBeenCalledWith({
       where: { id: { in: ['u1', 'u2'] } },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true },
     })
   })
 

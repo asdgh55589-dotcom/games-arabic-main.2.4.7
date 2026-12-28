@@ -46,6 +46,27 @@ interface RecipientRow {
 }
 
 /**
+ * حجم دفعة البث الواحدة. البثّ all/role غير محدود العدد عمداً (PR #111:
+ * حدّ صامت يغيّر من يصله الإشعار)، لذا يُقسَّم هنا بدل تقييده:
+ * - الذاكرة: التفضيلات/المستخدمون/الخرائط/صفوف الكتابة بحجم الدفعة لا N.
+ * - الاستعلامات: 3 كتابات مجمّعة لكل دفعة بدل (1 + 2×قنوات) لكل مستلم.
+ * - التجمع (pool): الدفعات متسلسلة عمداً — التوازي على المستلمين كان
+ *   سيحجز وصلات التجمع الخمس كلها (connection_limit=5 في lib/db.ts)
+ *   ويجوّع بقية التطبيق حتى P2024. أقصى تزامن هنا استعلاما القراءة.
+ * 500 تطابق حدّ المستلمين الصريحين في PR #111 وتبقى معاملات الإدخال
+ * المجمّع (500×~13 عموداً، و1500 صف مهام/سجلات كحد أقصى) دون حدّ
+ * PostgreSQL البالغ 65535 معاملاً بهامش واسع.
+ */
+export const NOTIFICATION_FANOUT_CHUNK_SIZE = 500
+
+interface DeliverableRecipient {
+  userId: string
+  channels: NotificationEvent['recipients'][number]['channels']
+  username: string
+  displayName: string | null
+}
+
+/**
  * إرسال إشعار عبر القنوات المتاحة
  */
 export async function sendNotification(event: NotificationEvent): Promise<SendNotificationResult> {
@@ -61,35 +82,7 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
 
   if (recipients.length === 0) return { created, skipped, queued, deduplicated }
 
-  const userIds = recipients.map((r) => r.userId)
-
-  // استعلامان مجمّعان بدل استعلام لكل مستلم (الإرسال الجماعي قد يصل لكل المستخدمين)
-  const [preferences, users] = await Promise.all([
-    db.notificationPreference.findMany({ where: { userId: { in: userIds } } }),
-    db.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, username: true, displayName: true, telegramUrl: true },
-    }),
-  ])
-  const preferencesByUser = new Map(preferences.map((p) => [p.userId, p]))
-  const usersById = new Map<string, RecipientRow>(users.map((u) => [u.id, u]))
-
-  // منع التكرار: استعلام واحد لكل المستلمين داخل النافذة الزمنية
   const windowMinutes = event.skipDeduplication ? 0 : dedupWindowMinutes(event.type)
-  const recentByUser = new Map<string, boolean>()
-  if (windowMinutes > 0) {
-    // استعلام واحد يجمع المستلمين الذين لديهم إشعار مماثل داخل النافذة
-    const recent = await db.notification.groupBy({
-      by: ['userId'],
-      where: {
-        userId: { in: userIds },
-        type: event.type,
-        createdAt: { gte: dedupCutoff(now, windowMinutes) },
-      },
-      _count: { _all: true },
-    })
-    for (const row of recent) recentByUser.set(row.userId, true)
-  }
 
   // Batch 6: template fetch+compile hoisted out of the recipient loop
   // (was one findFirst + two Handlebars compiles per recipient). Loaded
@@ -97,61 +90,111 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
   // still performs no template query, exactly as before.
   let renderContent: NotificationContentRenderer | null = null
 
-  for (const recipient of recipients) {
-    const preferences = preferencesByUser.get(recipient.userId) ?? null
+  // مستلمون أُنشئ لهم إشعار في دفعة سابقة من هذا الاستدعاء نفسه: استعلام
+  // منع التكرار للدفعة التالية سيرى تلك الصفوف، لكن السلوك السابق كان
+  // يلتقط لقطة واحدة قبل الحلقة فيُنشئ للمكرَّر مرة أخرى. نحفظ ذلك.
+  // (المسار الإداري لا يمرّر مكرَّرين أصلاً: all/role فريدة من القاعدة
+  // وusers تُزال مكرَّراتها في المسار.)
+  const createdInThisCall = new Set<string>()
 
-    // القنوات التي لم يعطّلها المستخدم (عام + خاص بالنوع) — نفس فحص
-    // domain PreferencePolicy.canDeliver. عامل التصريف يعيد الفحص قبل
-    // الإرسال، فالتفضيلات التي تتغير بعد الكتابة ما تزال مُحترمة.
-    let channels = recipient.channels.filter((c) => isChannelEnabled(preferences, c, event.type))
+  for (let offset = 0; offset < recipients.length; offset += NOTIFICATION_FANOUT_CHUNK_SIZE) {
+    const chunk = recipients.slice(offset, offset + NOTIFICATION_FANOUT_CHUNK_SIZE)
+    const userIds = chunk.map((r) => r.userId)
 
-    const user = usersById.get(recipient.userId) ?? null
+    // استعلامان مجمّعان لكل دفعة بدل استعلام لكل مستلم. التفضيلات
+    // تُجلب بالأعمدة التي يقرأها isChannelEnabled فقط، لا الصف كاملاً.
+    const [preferences, users] = await Promise.all([
+      db.notificationPreference.findMany({
+        where: { userId: { in: userIds } },
+        select: { userId: true, emailEnabled: true, pushEnabled: true, typePreferences: true },
+      }),
+      db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, username: true, displayName: true, telegramUrl: true },
+      }),
+    ])
+    const preferencesByUser = new Map(preferences.map((p) => [p.userId, p]))
+    const usersById = new Map<string, RecipientRow>(users.map((u) => [u.id, u]))
 
-    // Telegram requires telegramUrl — فلترة القناة إذا لم يكن موجوداً
-    if (channels.includes('telegram') && !user?.telegramUrl) {
-      channels = channels.filter((c) => c !== 'telegram')
+    // منع التكرار: استعلام واحد لمستلمي الدفعة داخل النافذة الزمنية
+    const recentByUser = new Set<string>()
+    if (windowMinutes > 0) {
+      const recent = await db.notification.groupBy({
+        by: ['userId'],
+        where: {
+          userId: { in: userIds },
+          type: event.type,
+          createdAt: { gte: dedupCutoff(now, windowMinutes) },
+        },
+        _count: { _all: true },
+      })
+      for (const row of recent) recentByUser.add(row.userId)
     }
 
-    if (channels.length === 0) {
-      skipped++
-      continue
+    const deliverable: DeliverableRecipient[] = []
+    for (const recipient of chunk) {
+      const recipientPreferences = preferencesByUser.get(recipient.userId) ?? null
+
+      // القنوات التي لم يعطّلها المستخدم (عام + خاص بالنوع) — نفس فحص
+      // domain PreferencePolicy.canDeliver. عامل التصريف يعيد الفحص قبل
+      // الإرسال، فالتفضيلات التي تتغير بعد الكتابة ما تزال مُحترمة.
+      let channels = recipient.channels.filter((c) =>
+        isChannelEnabled(recipientPreferences, c, event.type),
+      )
+
+      const user = usersById.get(recipient.userId) ?? null
+
+      // Telegram requires telegramUrl — فلترة القناة إذا لم يكن موجوداً
+      if (channels.includes('telegram') && !user?.telegramUrl) {
+        channels = channels.filter((c) => c !== 'telegram')
+      }
+
+      if (channels.length === 0) {
+        skipped++
+        continue
+      }
+
+      // منع التكرار قبل أي كتابة في القاعدة (وبعد فحص القنوات، كما كان:
+      // من لا قناة له يُحسب skipped لا deduplicated)
+      if (
+        windowMinutes > 0 &&
+        recentByUser.has(recipient.userId) &&
+        !createdInThisCall.has(recipient.userId)
+      ) {
+        deduplicated++
+        continue
+      }
+
+      deliverable.push({
+        userId: recipient.userId,
+        channels,
+        username: user?.username ?? '',
+        displayName: user?.displayName ?? null,
+      })
     }
 
-    // منع التكرار قبل أي كتابة في القاعدة
-    if (windowMinutes > 0 && recentByUser.get(recipient.userId)) {
-      deduplicated++
-      continue
-    }
+    if (deliverable.length === 0) continue
 
-    const recipientInfo = {
-      username: user?.username ?? '',
-      displayName: user?.displayName ?? null,
-    }
-
-    const variables = buildVariables(
-      {
-        type: event.type,
-        title: event.title,
-        message: event.message,
-        data: event.data,
-        targetUrl: event.targetUrl,
-        targetTitle: event.targetTitle,
-        targetSlug: event.targetSlug,
-        actorUsername: event.actorUsername,
-      },
-      recipientInfo,
-    )
-
-    // عرض المحتوى من القالب (in_app) مع fallback
     renderContent ??= await loadNotificationContentRenderer(event.type, 'in_app')
-    const content = renderContent(variables, {
-      title: event.title,
-      message: event.message,
-    })
+    const render = renderContent
 
-    // إنشاء إشعار واحد مشترك لكل القنوات بمحتوى مُصيّر
-    const notification = await db.notification.create({
-      data: {
+    const notificationRows = deliverable.map((recipient) => {
+      const variables = buildVariables(
+        {
+          type: event.type,
+          title: event.title,
+          message: event.message,
+          data: event.data,
+          targetUrl: event.targetUrl,
+          targetTitle: event.targetTitle,
+          targetSlug: event.targetSlug,
+          actorUsername: event.actorUsername,
+        },
+        { username: recipient.username, displayName: recipient.displayName },
+      )
+      // عرض المحتوى من القالب (in_app) مع fallback
+      const content = render(variables, { title: event.title, message: event.message })
+      return {
         userId: recipient.userId,
         actorId: event.actorId,
         type: event.type,
@@ -165,51 +208,89 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
         targetUrl: event.targetUrl || null,
         actorUsername: event.actorUsername || null,
         actorAvatarUrl: event.actorAvatarUrl || null,
-      },
-    })
-    created++
-
-    // إنشاء مهمة + سجل لكل قناة مرتبطة بنفس الإشعار
-    for (const channel of channels) {
-      if (channel === 'in_app') {
-        // داخل التطبيق: التسليم = وجود الصف، لذا تُغلق المهمة والسجل فوراً.
-        await db.notificationJob.create({
-          data: {
-            notificationId: notification.id,
-            channel: 'in_app',
-            status: 'sent',
-            processedAt: new Date(),
-          },
-        })
-        await db.notificationLog.create({
-          data: {
-            notificationId: notification.id,
-            channel: 'in_app',
-            status: 'sent',
-            sentAt: new Date(),
-          },
-        })
-      } else {
-        await db.notificationJob.create({
-          data: {
-            notificationId: notification.id,
-            channel,
-            status: 'pending',
-            scheduledFor: now,
-          },
-        })
-        // سجل من البداية: عامل التصريف يحدّث هذا الصف بنفسه (logId ثابت
-        // يُستخدم كـ requestId/بيكسل في البريد).
-        await db.notificationLog.create({
-          data: {
-            notificationId: notification.id,
-            channel,
-            status: 'queued',
-          },
-        })
-        queued++
       }
-    }
+    })
+
+    // ثلاث كتابات مجمّعة في معاملة واحدة لكل دفعة: إشعارات، ثم مهام،
+    // ثم سجلات. فشل الدفعة يلغيها كاملة (لا إشعار يتيم بلا مهمة/سجل
+    // كما كان ممكناً بين الإنشاءات المتسلسلة)، والدفعات السابقة تبقى
+    // ملتزمة — نفس فئة «بث جزئي عند الفشل» السابقة، بحدود أنظف.
+    // maxWait يوافق pool_timeout=15 في lib/db.ts حتى لا تفشل الدفعة
+    // تحت ضغط التجمع أبكر مما كانت تفشل الإنشاءات المفردة.
+    const sentAt = new Date()
+    await db.$transaction(
+      async (tx) => {
+        const inserted = await tx.notification.createManyAndReturn({
+          data: notificationRows,
+          select: { id: true, userId: true },
+        })
+
+        // ترتيب RETURNING غير مضمون تعاقدياً: نطابق بـ userId. صفوف
+        // المستلم المكرَّر متماثلة المحتوى، فأي إسناد داخل طابوره صحيح.
+        const idsByUser = new Map<string, string[]>()
+        for (const row of inserted) {
+          const queue = idsByUser.get(row.userId)
+          if (queue) queue.push(row.id)
+          else idsByUser.set(row.userId, [row.id])
+        }
+
+        const jobRows: Array<{
+          notificationId: string
+          channel: string
+          status: string
+          processedAt?: Date
+          scheduledFor?: Date
+        }> = []
+        const logRows: Array<{
+          notificationId: string
+          channel: string
+          status: string
+          sentAt?: Date
+        }> = []
+
+        for (const recipient of deliverable) {
+          const notificationId = idsByUser.get(recipient.userId)?.shift()
+          if (!notificationId) {
+            // لا يحدث إلا إن أعاد الإدخال المجمّع صفوفاً أقل مما أُرسل؛
+            // إلغاء المعاملة كلها أصحّ من مهام تشير لإشعار خاطئ.
+            throw new Error('notification fan-out: inserted row missing for recipient')
+          }
+          for (const channel of recipient.channels) {
+            if (channel === 'in_app') {
+              // داخل التطبيق: التسليم = وجود الصف، لذا تُغلق المهمة والسجل فوراً.
+              jobRows.push({
+                notificationId,
+                channel: 'in_app',
+                status: 'sent',
+                processedAt: sentAt,
+              })
+              logRows.push({ notificationId, channel: 'in_app', status: 'sent', sentAt })
+            } else {
+              jobRows.push({
+                notificationId,
+                channel,
+                status: 'pending',
+                scheduledFor: now,
+              })
+              // سجل من البداية: عامل التصريف يحدّث هذا الصف بنفسه (logId ثابت
+              // يُستخدم كـ requestId/بيكسل في البريد).
+              logRows.push({ notificationId, channel, status: 'queued' })
+            }
+          }
+        }
+
+        await tx.notificationJob.createMany({ data: jobRows })
+        await tx.notificationLog.createMany({ data: logRows })
+      },
+      { maxWait: 15_000, timeout: 30_000 },
+    )
+
+    created += deliverable.length
+    queued += deliverable.reduce(
+      (sum, recipient) => sum + recipient.channels.filter((c) => c !== 'in_app').length,
+      0,
+    )
+    for (const recipient of deliverable) createdInThisCall.add(recipient.userId)
   }
 
   return { created, skipped, queued, deduplicated }

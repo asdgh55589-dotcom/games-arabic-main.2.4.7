@@ -7,7 +7,6 @@ import {
   creatorSetHidden,
   creatorSetPinned,
   getCommentModAuthor,
-  getCommentOwner,
 } from '@/lib/comments/repository'
 import { rateLimitMiddleware } from '@/lib/rate-limit'
 
@@ -63,9 +62,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
   if (action === 'edit') {
     // Edit own replies only (admins may edit any reply on the mod).
-    const full = await getCommentOwner(id)
-    if (!full) return notFound('التعليق غير موجود')
-    if (full.userId !== user.id && !isAdmin) {
+    // userId جاء مع قراءة الصلاحية الأولى — لا قراءة ثانية لنفس الصف.
+    if (comment.userId !== user.id && !isAdmin) {
       return forbidden('يمكنك تعديل ردودك فقط')
     }
     const clean = typeof text === 'string' ? text.trim() : ''

@@ -5,7 +5,8 @@
  * 2. Admin special-roles POST/PUT zod validation (malformed -> 422,
  *    previously-valid payloads keep their exact contract/defaults).
  * 3. Broadcast sendNotification fetches+compiles the in_app template
- *    once for all recipients, still rendering per-recipient variables.
+ *    once for all recipients, still rendering per-recipient variables,
+ *    and bulk-writes notifications/jobs/logs per chunk.
  */
 
 jest.mock('@/lib/auth', () => ({
@@ -15,8 +16,8 @@ jest.mock('@/lib/auth', () => ({
 jest.mock('@/lib/logger', () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
 }))
-jest.mock('@/lib/db', () => ({
-  db: {
+jest.mock('@/lib/db', () => {
+  const db = {
     user: {
       findFirst: jest.fn(async () => ({ id: 'user-1', username: 'u' })),
       findMany: jest.fn(async () => []),
@@ -34,12 +35,23 @@ jest.mock('@/lib/db', () => ({
     notification: {
       groupBy: jest.fn(async () => []),
       create: jest.fn(async ({ data }: never) => ({ id: 'notif-1', ...(data as object) })),
+      // Broadcast fan-out is bulk-written per chunk (createManyAndReturn +
+      // job/log createMany in one transaction), not one create per recipient.
+      createManyAndReturn: jest.fn(async ({ data }: { data: Array<{ userId: string }> }) =>
+        data.map((row, i) => ({ id: `notif-${i + 1}`, userId: row.userId })),
+      ),
     },
-    notificationJob: { create: jest.fn(async () => ({})) },
-    notificationLog: { create: jest.fn(async () => ({})) },
+    notificationJob: { create: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})) },
+    notificationLog: { create: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})) },
     notificationTemplate: { findFirst: jest.fn(async () => null) },
-  },
-}))
+  }
+  return {
+    db: {
+      ...db,
+      $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db)),
+    },
+  }
+})
 
 import { PUT as updateSpecialRole } from '@/app/api/admin/special-roles/[key]/route'
 import { POST as createSpecialRole } from '@/app/api/admin/special-roles/route'
@@ -189,10 +201,11 @@ describe('batch 6: broadcast template hoist', () => {
     expect(mockDb.notificationTemplate.findFirst).toHaveBeenCalledWith({
       where: { type: 'system_alert', channel: 'in_app', isActive: true },
     })
-    const titles = mockDb.notification.create.mock.calls.map(
-      (call) => (call[0] as { data: { title: string } }).data.title,
+    const titles = mockDb.notification.createManyAndReturn.mock.calls.flatMap((call) =>
+      (call[0] as { data: Array<{ title: string }> }).data.map((row) => row.title),
     )
     expect(titles).toEqual(['مرحباً سارة', 'مرحباً عمر', 'مرحباً laila'])
+    expect(mockDb.notification.create).not.toHaveBeenCalled()
   })
 
   it('falls back for every recipient when no template exists (one fetch)', async () => {
@@ -215,9 +228,10 @@ describe('batch 6: broadcast template hoist', () => {
 
     expect(result.created).toBe(2)
     expect(mockDb.notificationTemplate.findFirst).toHaveBeenCalledTimes(1)
-    const titles = mockDb.notification.create.mock.calls.map(
-      (call) => (call[0] as { data: { title: string } }).data.title,
+    const titles = mockDb.notification.createManyAndReturn.mock.calls.flatMap((call) =>
+      (call[0] as { data: Array<{ title: string }> }).data.map((row) => row.title),
     )
     expect(titles).toEqual(['fallback title', 'fallback title'])
+    expect(mockDb.notification.create).not.toHaveBeenCalled()
   })
 })
