@@ -589,7 +589,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     <div className="flex gap-2">
                       <Button
                         asChild
-                        className="min-h-[44px] flex-1 rounded-xl bg-primary font-bold text-ga-violet-foreground shadow-none hover:bg-primary/90"
+                        className="min-h-[44px] flex-1 rounded-xl bg-primary font-bold text-primary-foreground shadow-none hover:bg-primary/90"
                       >
                         <Link href="/login" onClick={() => setMobileOpen(false)}>
                           <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
@@ -814,7 +814,7 @@ export function Navbar({ currentView }: NavbarProps) {
                 <Button
                   asChild
                   size="sm"
-                  className="min-h-[38px] rounded-xl bg-primary px-3.5 text-sm font-bold text-ga-violet-foreground shadow-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="min-h-[38px] rounded-xl bg-primary px-3.5 text-sm font-bold text-primary-foreground shadow-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   <Link href="/login">
                     <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
