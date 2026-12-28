@@ -190,7 +190,7 @@ export function SearchBox({
     if (activeSuggestionIdx >= 0)
       document
         .getElementById(`search-option-${activeSuggestionIdx}`)
-        ?.scrollIntoView({ block: 'nearest' })
+        ?.scrollIntoView?.({ block: 'nearest' })
   }, [activeSuggestionIdx])
 
   const hasSuggestions =
