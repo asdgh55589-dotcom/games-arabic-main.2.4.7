@@ -264,9 +264,13 @@ export async function POST(req: NextRequest) {
     const status = (error as { status?: number })?.status
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للمديرين فقط')
-    // Same key, different payload: nothing was written for the
-    // conflicting broadcast identity; the caller must pick a new key
-    // for a genuinely new broadcast.
+    // Same key, different payload/channels: the caller must pick a
+    // new key for a genuinely new broadcast. Sequential reuse writes
+    // nothing (whole-broadcast preflight); the one exception is the
+    // concurrent mixed-channel residual — a loser whose contested
+    // recipients sit in a later chunk may already have committed
+    // earlier fresh chunks before this 409 (see
+    // docs/backend/notifications.md, "Later-chunk 409").
     if ((error as { code?: string })?.code === 'IDEMPOTENCY_CONFLICT') {
       const response = fail(
         'IDEMPOTENCY_CONFLICT',

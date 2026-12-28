@@ -112,8 +112,8 @@ minted key cannot help when the response itself is lost (timeout,
 process death), so callers that retry blindly must supply their own
 key up front. Direct service callers remain opt-in: no key there still
 means random cuid ids and duplicate-on-retry. Route broadcasts are
-therefore always keyed (deterministic ids + `data._broadcast` hashes,
-one existence read per chunk).
+therefore always keyed (deterministic ids + `data._broadcast` hashes;
+per-chunk query cost below).
 
 No schema change: `Notification.id` is a String PK with a cuid default
 and no other unique constraint, so keyed sends derive deterministic ids
@@ -173,3 +173,96 @@ connection, transaction timeout) still propagate after earlier chunks
 commit — retry with the same key to resume. Counts always reconcile:
 created + skipped + deduplicated + alreadyDelivered + failed =
 recipients.
+
+### Idempotency lifecycle & residual risks
+
+- **No key registry, no TTL.** There is no idempotency table and no
+  expiry: a broadcast identity is exactly the set of deterministic
+  `Notification` rows under its scope, and it lives as long as they
+  do. The cleanup cron prunes `NotificationLog`/`NotificationJob`
+  only, never `Notification` rows, so in practice the identity is
+  indefinite — treat a key as single-broadcast forever and never
+  recycle one for a different broadcast. The flip side: if a
+  recipient deletes their notification (single/bulk delete), a later
+  same-key retry recreates that row plus fresh job/log rows; and if
+  every row of a scope is deleted, the payload binding is gone with
+  them, so the same key with different content no longer 409s.
+- **Identity is (actor, key).** The scope hashes `actorId` + key, so
+  the same key under a different manager is a different broadcast and
+  duplicates. A retry must come from the same account; if that actor
+  was deleted between attempts the scope still derives from the id
+  string and already-delivered rows are recognised (new rows are
+  written actor-less, `actorDropped`).
+- **What is / is not bound.** Content + requested channels are bound
+  (409 on change); the recipient list is not — an expanded retry
+  reaches new recipients, a shrunk one simply does not address the
+  removed ones, and preference changes between attempts neither
+  conflict nor re-deliver (delivered channels are filtered at write
+  time, requested channels are what the row hash binds). Duplicate
+  recipients keep occurrence-indexed ids, which assumes the retry
+  list order matches the original for duplicated users (route
+  recipients are unique, so this only affects direct service
+  callers). `data._broadcast` hashes are visible to recipients via
+  the notifications list API — hashes only, never the raw key.
+- **Lost response.** Only a client-supplied key survives a lost
+  response (timeout, process death, network drop): retry blindly
+  with the same key + payload and the broadcast resumes. The admin
+  send page holds its key in an in-memory ref only — same page,
+  same payload, retry resumes; reload/navigation/new tab loses the
+  key, mints a new one, and duplicates whatever already committed.
+  Editing the payload mints a new key and success clears it, so an
+  intentional identical re-send is a new broadcast. A server-minted
+  key (unkeyed API callers, test-to-me) exists only in the response
+  (`Idempotency-Key` header + `data.idempotencyKey`, or
+  `error.details.idempotencyKey` on a post-send 500/409, including
+  the audit-write-failure 500): if that response is lost the key is
+  unrecoverable and a blind retry mints a fresh key and duplicates
+  committed chunks. Auth/validation failures echo no key — nothing
+  was sent, none is needed. Unkeyed direct service calls have no
+  broadcast identity at all.
+- **Later-chunk 409, mixed channels (concurrent only).** Sequential
+  reuse is safe: the whole-broadcast preflight 409s before any
+  write, even when the conflicting row sits in a later chunk. The
+  residual needs two concurrent same-key attempts with the *same*
+  payload but *different* channels whose contested recipients appear
+  only in a later chunk: the per-chunk advisory lock + in-lock
+  payload re-probe cannot tell the loser's disjoint fresh chunks
+  from a legitimate recipient expansion (same payload hash; only
+  exact-id row hashes differ, and those are compared when the
+  contested chunk is reached). The loser can therefore commit its
+  earlier fresh chunks with its own channel set, then 409 at the
+  contested chunk. Result: one scope with mixed channel sets across
+  recipient subsets — contested recipients keep the winner's
+  channels, loser-only recipients keep the loser's, no recipient is
+  duplicated, and the loser's committed chunks are **not** rolled
+  back. So in this one case a 409 does not mean "nothing was
+  written". Retrying the loser unchanged 409s again (preflight now
+  sees the contested rows) and undoes nothing; remediation is to
+  accept the mixed delivery or send a genuinely new broadcast under
+  a new key to the intended subset. Concurrent different-*content*
+  attempts do not have this hole: the in-lock scope re-probe 409s
+  the second attempt with zero writes of its own.
+- **Fake-DB tests vs real PostgreSQL.** The reliability/conflict
+  suites run on stateful fakes: snapshot/staging transaction
+  rollback, FK/unique enforcement, `skipDuplicates`, speculative-
+  insert waits, and (conflict suite only — the reliability fake's
+  `$executeRaw` is a no-op) a FIFO mutex standing in for
+  `pg_advisory_xact_lock`. They prove the service logic against
+  those modelled semantics; they do not prove real-PostgreSQL
+  behaviour: `hashtext` is 32-bit, so unrelated scopes can collide
+  on the lock key (false serialisation — a latency cost, not a
+  correctness break); lock waits interact with the 30s transaction
+  timeout and the `connection_limit=5` pool under Neon pooling
+  (transaction-scoped locks are pooler-safe, session locks would
+  not be); Prisma's real error-code mapping for FK/unique/
+  value-too-long (P2003/P2002/P2000) is assumed, not observed;
+  `ON CONFLICT` speculative waits, `RETURNING` order, JSONB
+  round-tripping of `data._broadcast`, and the PK-range scope probe
+  under the database collation are all modelled, not exercised.
+  Query counts (182 keyed / 101 unkeyed at N=10000, vs the 30003
+  pre-chunking baseline) exclude the `$transaction` wrapper and
+  count calls, not round-trip latency, pool contention, or the
+  materialised recipient-id list; fake-DB elapsed times are shape
+  only, not a database benchmark. A throwaway local-PostgreSQL run
+  narrows this gap but still says nothing about Neon latency,
+  pooler behaviour, or production data volume.
