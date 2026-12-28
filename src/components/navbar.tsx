@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   User,
+  UserPlus,
   Users,
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
@@ -51,7 +52,7 @@ const LazySearchBox = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div aria-hidden="true" className="h-10 w-full animate-pulse rounded-full bg-secondary/60" />
+      <div aria-hidden="true" className="h-9 w-full animate-pulse rounded-[10px] bg-secondary/60" />
     ),
   },
 )
@@ -96,7 +97,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="dialog"
         aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
@@ -165,7 +166,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
- * Site header (Design V2, Batch 1.2).
+ * Site header (Design V2, Batch 1.4 Swiss).
  *
  * RTL-first: the header is dir="rtl" and the DOM order matches the visual
  * order — primary nav starts at the right, then search, then account
@@ -298,10 +299,10 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      'flex min-h-[38px] items-center whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-bold transition-colors xl:px-3.5 xl:text-sm',
+      'flex h-9 items-center whitespace-nowrap rounded-[10px] px-3 text-sm font-semibold transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       active
-        ? 'bg-primary/15 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/25'
+        ? 'bg-primary/12 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/25'
         : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
     )
 
@@ -311,7 +312,7 @@ export function Navbar({ currentView }: NavbarProps) {
       dir="ltr"
       aria-label="Games Arabic home"
       aria-current={pathname === '/' ? 'page' : undefined}
-      className="ms-auto flex shrink-0 items-center rounded-full px-1 py-1 text-base font-extrabold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-lg lg:text-base xl:text-xl"
+      className="ms-auto flex h-9 shrink-0 items-center rounded-[10px] px-1 text-base font-extrabold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-lg lg:text-base xl:text-xl"
     >
       <span className="text-ga-violet">{logoFirst}</span>
       <span className="text-foreground">&nbsp;{logoRest}</span>
@@ -319,11 +320,8 @@ export function Navbar({ currentView }: NavbarProps) {
   )
 
   return (
-    <header
-      dir="rtl"
-      className="sticky top-0 z-50 w-full bg-gradient-to-b from-background via-background/85 to-transparent px-3 pb-2 pt-2 sm:px-5"
-    >
-      <div className="mx-auto flex min-h-12 max-w-[1440px] items-center gap-2 rounded-[20px] border border-white/10 bg-[var(--ga-glass)] px-3 shadow-[0_10px_32px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:px-4 xl:gap-4">
+    <header dir="rtl" className="sticky top-0 z-50 w-full px-[clamp(10px,2.5vw,36px)] pb-2 pt-2">
+      <div className="ga-header-bar mx-auto flex h-12 items-center gap-2 rounded-[14px] border border-white/10 px-3 sm:px-4 xl:gap-3">
         {/* 1 — Primary nav (inline start = right in RTL) */}
         <nav className="hidden shrink-0 items-center gap-0.5 lg:flex" aria-label="التنقل الرئيسي">
           <div
@@ -470,10 +468,10 @@ export function Navbar({ currentView }: NavbarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 shrink-0 rounded-full border border-white/10 bg-white/5 text-foreground hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-primary"
+                className="ga-icon-hit h-9 w-9 shrink-0 rounded-[10px] border border-white/10 bg-white/5 text-foreground hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label="القائمة"
               >
-                <Menu className="h-5 w-5" aria-hidden="true" />
+                <Menu className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">Open menu</span>
               </Button>
             </SheetTrigger>
@@ -504,7 +502,7 @@ export function Navbar({ currentView }: NavbarProps) {
                         type="button"
                         aria-expanded={profileOpen}
                         onClick={() => setProfileOpen(!profileOpen)}
-                        className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="flex min-h-[44px] w-full items-center gap-3 rounded-[10px] border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         <Avatar className="h-8 w-8 shrink-0">
                           <AvatarImage
@@ -589,7 +587,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     <div className="flex gap-2">
                       <Button
                         asChild
-                        className="min-h-[44px] flex-1 rounded-xl bg-primary font-bold text-primary-foreground shadow-none hover:bg-primary/90"
+                        className="min-h-[44px] flex-1 rounded-[10px] bg-primary-dark font-bold text-primary-foreground shadow-none hover:bg-primary"
                       >
                         <Link href="/login" onClick={() => setMobileOpen(false)}>
                           <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
@@ -599,7 +597,7 @@ export function Navbar({ currentView }: NavbarProps) {
                       <Button
                         asChild
                         variant="outline"
-                        className="min-h-[44px] flex-1 rounded-xl border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
+                        className="min-h-[44px] flex-1 rounded-[10px] border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
                       >
                         <Link href="/login" onClick={() => setMobileOpen(false)}>
                           إنشاء حساب
@@ -618,7 +616,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     aria-current={resolvedView === 'platform' ? 'page' : undefined}
                     onClick={() => setSectionsOpen(!sectionsOpen)}
                     className={cn(
-                      'flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                      'flex min-h-[44px] w-full items-center justify-between rounded-[10px] border px-3 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                       resolvedView === 'platform'
                         ? 'border-primary/30 bg-primary/10 text-foreground'
                         : 'border-white/10 bg-white/5 text-foreground hover:bg-white/10',
@@ -704,14 +702,14 @@ export function Navbar({ currentView }: NavbarProps) {
         </div>
 
         {/* 2 — Search, proportional between nav and actions */}
-        <div className="flex min-w-0 flex-1 justify-center px-1 lg:px-6">
-          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[260px] xl:max-w-[320px]">
+        <div className="flex min-w-0 flex-1 justify-center px-1 lg:px-4">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[240px] xl:max-w-[340px]">
             <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
 
         {/* 3 — Account actions, aligned with nav/search height */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <NotificationBell currentUser={currentUser} />
           <div className="hidden lg:block">
             {currentUser ? (
@@ -720,7 +718,7 @@ export function Navbar({ currentView }: NavbarProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex min-h-[40px] items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                    className="ga-icon-hit flex h-9 items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <Avatar className="h-6 w-6">
                       <AvatarImage
@@ -802,25 +800,26 @@ export function Navbar({ currentView }: NavbarProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1.5">
-                <Button
-                  asChild
-                  size="sm"
-                  variant="ghost"
-                  className="hidden min-h-[38px] rounded-xl px-3 text-sm font-bold text-muted-foreground shadow-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary xl:inline-flex"
+              <div className="flex items-center gap-2">
+                {/* Icon-only account actions (Batch 1.4): 36px visual,
+                    44px coarse-pointer hit area via .ga-icon-hit; full
+                    text labels stay in the mobile sheet. */}
+                <Link
+                  href="/login"
+                  aria-label="إنشاء حساب"
+                  title="إنشاء حساب"
+                  className="ga-icon-hit flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <Link href="/login">إنشاء حساب</Link>
-                </Button>
-                <Button
-                  asChild
-                  size="sm"
-                  className="min-h-[38px] rounded-xl bg-primary px-3.5 text-sm font-bold text-primary-foreground shadow-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/login"
+                  aria-label="تسجيل الدخول"
+                  title="تسجيل الدخول"
+                  className="ga-icon-hit flex h-9 w-9 items-center justify-center rounded-[10px] bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  <Link href="/login">
-                    <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
-                    تسجيل الدخول
-                  </Link>
-                </Button>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </div>
             )}
           </div>
@@ -850,7 +849,7 @@ function MobileLink({
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'flex min-h-[44px] items-center gap-2 rounded-[10px] px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         isActive
           ? 'border border-primary/30 bg-primary/15 text-foreground'
           : 'text-foreground/85 hover:bg-white/5 hover:text-foreground',

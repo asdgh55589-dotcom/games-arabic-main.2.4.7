@@ -53,10 +53,10 @@ export function NotificationBell({ currentUser }: NotificationBellProps) {
       <Button
         variant="ghost"
         size="sm"
-        className="relative h-11 w-11 shrink-0 rounded-full border border-white/10 bg-white/5 p-0 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+        className="ga-icon-hit relative h-9 w-9 shrink-0 rounded-[10px] border border-white/10 bg-white/5 p-0 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
         onClick={() => setOpen(!open)}
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
           <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
             {unreadCount > 99 ? '99+' : unreadCount}

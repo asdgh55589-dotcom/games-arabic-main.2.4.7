@@ -76,6 +76,28 @@ Both views of `/mod/[slug]` share a visual language (branch `design/swiss-mod-pa
   Review comments show a neutral star badge (`comment.rating`) in `comment-card.tsx`,
   whose surface is the same Swiss `rounded-md` 1px-border card with a primary thumbs-up.
 
+## Design V2 tokens + Swiss header (Batch 1.3 identity, Batch 1.4 header)
+
+- **Identity tokens** (`:root` in globals.css, exposed via `@theme` as `ga-*`):
+  `--ga-navy oklch(0.16 0.03 262)`, `--ga-charcoal oklch(0.20 0.015 260)`,
+  `--ga-blue oklch(0.62 0.16 258)`, `--ga-violet oklch(0.74 0.13 288)`,
+  `--ga-cyan oklch(0.72 0.11 215)`. One accent family only; platform hues are
+  local accents (dots / 10-14% tint chips in menus), never saturated header surfaces.
+- **Primary:** `--primary oklch(0.54 0.19 280)`; solid fills use
+  `--primary-dark oklch(0.50 0.19 280)` (`bg-primary-dark`) for contrast with
+  `--primary-foreground`. `--muted-foreground oklch(0.74 0.01 260)`.
+- **Glass header bar** (`.ga-header-bar`): `--ga-glass oklch(0.18 0.025 262 / 0.62)`,
+  `backdrop-filter: blur(16px) saturate(1.4)`, 1px `white/10` border, radius 14px,
+  shadow `0 8px 24px rgb(0 0 0 / 0.28)` + inset top highlight. No opaque gradient
+  layer behind the bar. Fallbacks: `@supports not (backdrop-filter)` alpha 0.92;
+  `prefers-reduced-transparency` alpha 0.94 with no blur.
+- **Header geometry:** bar is ~94-96% of viewport width at every breakpoint
+  (wrapper `padding-inline: clamp(10px, 2.5vw, 36px)`, no max-width cap), fixed
+  48px height, controls 36px tall with 10px radius. Icon-only account actions
+  (login/register, bell, avatar, mobile menu) are 36px visual with a 44px
+  coarse-pointer hit area (`.ga-icon-hit`); full text labels remain in the
+  mobile sheet (44px rows). `scroll-padding-top: 4.25rem` matches the footprint.
+
 ## Images (next.config.ts)
 
 - `formats: ['image/avif','image/webp']`, `qualities: [50, 75, 85]`, `minimumCacheTTL` 30 days,
