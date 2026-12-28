@@ -3,8 +3,8 @@
 import { ArrowLeft } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { HeroSlider } from '@/components/hero-slider'
 import { ErrorBoundary } from '@/components/error-boundary'
+import { HeroSlider } from '@/components/hero-slider'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { NewsFeatured } from '@/components/news-featured'
 // Sidebar blocks removed for phone — kept in desktop home.tsx
@@ -13,18 +13,8 @@ import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
 import { getSectionIcon } from '@/lib/section-icons'
+import type { SectionItem } from '@/lib/sections'
 import type { HomeData } from '@/lib/types'
-
-interface SectionItem {
-  id: string
-  slug: string
-  name: string
-  nameEn: string
-  key: string
-  icon: string
-  color: string
-  order: number
-}
 
 interface TeamSummary {
   id: string
@@ -175,31 +165,31 @@ export function HomeMobile({
                 <ErrorBoundary key={s.name} label="series card" fallback={null}>
                   <Link
                     href={s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`}
-                  className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
-                >
-                  {s.thumbnailUrl ? (
-                    <Image
-                      src={s.thumbnailUrl}
-                      alt=""
-                      fill
-                      sizes="100vw"
-                      quality={75}
-                      loading="lazy"
-                      placeholder="blur"
-                      blurDataURL={BLUR_PLACEHOLDER}
-                      className="object-cover opacity-55"
-                    />
-                  ) : null}
-                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                  <div className="relative">
-                    <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
-                      {s.name}
-                    </h3>
-                    <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
-                      {formatNumber(s.count)} تعريب
-                    </p>
-                  </div>
-                </Link>
+                    className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
+                  >
+                    {s.thumbnailUrl ? (
+                      <Image
+                        src={s.thumbnailUrl}
+                        alt=""
+                        fill
+                        sizes="100vw"
+                        quality={75}
+                        loading="lazy"
+                        placeholder="blur"
+                        blurDataURL={BLUR_PLACEHOLDER}
+                        className="object-cover opacity-55"
+                      />
+                    ) : null}
+                    <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
+                    <div className="relative">
+                      <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
+                        {s.name}
+                      </h3>
+                      <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                        {formatNumber(s.count)} تعريب
+                      </p>
+                    </div>
+                  </Link>
                 </ErrorBoundary>
               ))}
         </div>
@@ -236,31 +226,31 @@ export function HomeMobile({
               <ErrorBoundary key={t.id} label="team card" fallback={null}>
                 <Link
                   href={`/teams/${t.slug}`}
-                className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
-              >
-                {t.bannerUrl || t.logoUrl ? (
-                  <Image
-                    src={t.bannerUrl || t.logoUrl}
-                    alt=""
-                    fill
-                    sizes="100vw"
-                    quality={75}
-                    loading="lazy"
-                    placeholder="blur"
-                    blurDataURL={BLUR_PLACEHOLDER}
-                    className="object-cover opacity-55"
-                  />
-                ) : null}
-                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                <div className="relative">
-                  <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
-                    {t.name}
-                  </h3>
-                  <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
-                    {formatNumber(t.modCount)} تعريب
-                  </p>
-                </div>
-              </Link>
+                  className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
+                >
+                  {t.bannerUrl || t.logoUrl ? (
+                    <Image
+                      src={t.bannerUrl || t.logoUrl}
+                      alt=""
+                      fill
+                      sizes="100vw"
+                      quality={75}
+                      loading="lazy"
+                      placeholder="blur"
+                      blurDataURL={BLUR_PLACEHOLDER}
+                      className="object-cover opacity-55"
+                    />
+                  ) : null}
+                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
+                  <div className="relative">
+                    <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
+                      {t.name}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                      {formatNumber(t.modCount)} تعريب
+                    </p>
+                  </div>
+                </Link>
               </ErrorBoundary>
             ))
           ) : teamsError ? (

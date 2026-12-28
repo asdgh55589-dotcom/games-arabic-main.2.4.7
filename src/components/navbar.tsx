@@ -20,9 +20,9 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NotificationBell } from '@/components/notification-bell'
@@ -32,6 +32,7 @@ import {
   PlayStationIcon,
   Xbox360Icon,
 } from '@/components/platform-icons'
+import { highlightMatch } from '@/components/search-highlight'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -47,11 +48,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { useAuth } from '@/contexts/auth-context'
 import { useSettings } from '@/contexts/settings-context'
 import { useDebounced } from '@/hooks/use-debounced'
-import { highlightMatch } from '@/components/search-highlight'
-import { PLATFORM_COLORS, type PlatformKey } from '@/lib/constants/platforms'
 import { formatNumber } from '@/lib/format'
 import { dashboardPathForRole } from '@/lib/roles'
 import { getSectionIcon } from '@/lib/section-icons'
+import { FALLBACK_SECTIONS } from '@/lib/sections'
 import type { SearchResponse } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -115,111 +115,6 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
   return <LazySearchBox onNavigate={onNavigate} autoFocus />
 }
 
-interface SectionItem {
-  id: string
-  slug: string
-  name: string
-  nameEn: string
-  key: string
-  icon: string
-  color: string
-  order: number
-}
-
-// Fallback sections for when API hasn't loaded yet
-const FALLBACK_SECTIONS: SectionItem[] = [
-  {
-    id: '1',
-    slug: 'pc',
-    name: 'PC ARABIC',
-    nameEn: 'PC Arabic',
-    key: 'PC',
-    icon: 'PcIcon',
-    color: PLATFORM_COLORS.pc,
-    order: 1,
-  },
-  {
-    id: '2',
-    slug: 'xbox-360',
-    name: 'XBOX 360 ARABIC',
-    nameEn: 'Xbox 360 Arabic',
-    key: 'X360',
-    icon: 'Xbox360Icon',
-    color: PLATFORM_COLORS.xbox360,
-    order: 2,
-  },
-  {
-    id: '3',
-    slug: 'ns',
-    name: 'NS ARABIC',
-    nameEn: 'NS Arabic',
-    key: 'NS',
-    icon: 'NintendoSwitchIcon',
-    color: PLATFORM_COLORS.switch,
-    order: 3,
-  },
-  {
-    id: '4',
-    slug: 'ps4',
-    name: 'PS4 ARABIC',
-    nameEn: 'PS4 Arabic',
-    key: 'PS4',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps4,
-    order: 4,
-  },
-  {
-    id: '5',
-    slug: 'ps3',
-    name: 'PS3 ARABIC',
-    nameEn: 'PS3 Arabic',
-    key: 'PS3',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps3,
-    order: 5,
-  },
-  {
-    id: '6',
-    slug: 'ps2',
-    name: 'PS2 ARABIC',
-    nameEn: 'PS2 Arabic',
-    key: 'PS2',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps2,
-    order: 6,
-  },
-  {
-    id: '7',
-    slug: 'ps1',
-    name: 'PS1 ARABIC',
-    nameEn: 'PS1 Arabic',
-    key: 'PS1',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps1,
-    order: 7,
-  },
-  {
-    id: '8',
-    slug: 'ps5',
-    name: 'PS5 ARABIC',
-    nameEn: 'PS5 Arabic',
-    key: 'PS5',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps5,
-    order: 8,
-  },
-  {
-    id: '9',
-    slug: 'android',
-    name: 'ANDROID ARABIC',
-    nameEn: 'Android Arabic',
-    key: 'ANDROID',
-    icon: 'Smartphone',
-    color: PLATFORM_COLORS.android,
-    order: 9,
-  },
-]
-
 export function Navbar({ games, currentView }: NavbarProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -282,13 +177,14 @@ export function Navbar({ games, currentView }: NavbarProps) {
                 <Link
                   key={s.id}
                   href={`/platform/${s.key}`}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
                     isActive
                       ? 'bg-white/10 text-gray-200'
                       : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
                   }`}
                 >
-                  {s.name}{' '}
+                  {s.shortLabel ?? s.name}{' '}
                   <Icon
                     width={12}
                     height={12}
@@ -415,7 +311,9 @@ export function Navbar({ games, currentView }: NavbarProps) {
                       href={dashboardPathForRole(currentUser.role) as string}
                       className="flex items-center gap-2 flex-row-reverse text-sm text-muted-foreground"
                     >
-                      {dashboardPathForRole(currentUser.role) === '/admin' ? 'لوحة الإدارة' : 'لوحة التحكم'}
+                      {dashboardPathForRole(currentUser.role) === '/admin'
+                        ? 'لوحة الإدارة'
+                        : 'لوحة التحكم'}
                     </Link>
                   </DropdownMenuItem>
                 )}
@@ -546,7 +444,9 @@ export function Navbar({ games, currentView }: NavbarProps) {
                               onClick={() => setMobileOpen(false)}
                             >
                               <Activity className="h-3.5 w-3.5" />
-                              {dashboardPathForRole(currentUser.role) === '/admin' ? 'لوحة الإدارة' : 'لوحة التحكم'}
+                              {dashboardPathForRole(currentUser.role) === '/admin'
+                                ? 'لوحة الإدارة'
+                                : 'لوحة التحكم'}
                             </MobileLink>
                           )}
                           <MobileLink href="/notifications" onClick={() => setMobileOpen(false)}>

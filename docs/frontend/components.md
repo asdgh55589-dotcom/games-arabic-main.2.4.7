@@ -48,3 +48,7 @@ for admin tables; `recharts` for charts; `motion` (Framer) for animation; `react
 (desktop + mobile views pass `authorId`/`workflowStatus`); `comment-card.tsx` renders
 the optional review star badge from `ModCommentType.rating`. No rating hook module —
 state lives in the bar (`useFetch` + `apiFetch`).
+
+## Design V2 platform sections
+
+`src/lib/sections.ts` is the shared fallback platform-section model for the navbar and home views. Full section names stay in headings; `shortLabel` is the compact desktop-header label. API-provided sections still replace the fallback on the home page.

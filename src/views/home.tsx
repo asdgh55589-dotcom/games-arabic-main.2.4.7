@@ -1,9 +1,9 @@
 'use client'
 
 import { ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
-import Image from 'next/image'
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { CreatorLeaderboardCard } from '@/components/creator-leaderboard-card'
 import { ErrorBoundary } from '@/components/error-boundary'
@@ -16,10 +16,11 @@ import { SiteTeamCard } from '@/components/site-team-card'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
-import { formatNumber } from '@/lib/format'
 import { reportError } from '@/lib/error-reporting'
+import { formatNumber } from '@/lib/format'
 import { HOME_TEAMS_STALE_MS, normalizeHomeData } from '@/lib/home-data'
 import { getSectionIcon } from '@/lib/section-icons'
+import { FALLBACK_SECTIONS, type SectionItem } from '@/lib/sections'
 import type { HomeData, ModSummary } from '@/lib/types'
 import { HomeMobile } from './home-mobile'
 
@@ -33,17 +34,6 @@ const AdSection = dynamic(() => import('@/components/ad-section').then((m) => m.
 // المحتوى الرئيسي ياخد العرض كامل. للرجوع: بدّل القيمة لـ true
 const SIDEBAR_ENABLED = false
 
-interface SectionItem {
-  id: string
-  slug: string
-  name: string
-  nameEn: string
-  key: string
-  icon: string
-  color: string
-  order: number
-}
-
 interface TeamSummary {
   id: string
   slug: string
@@ -52,99 +42,6 @@ interface TeamSummary {
   bannerUrl: string
   modCount: number
 }
-
-const FALLBACK_SECTIONS: SectionItem[] = [
-  {
-    id: '1',
-    slug: 'pc',
-    name: 'PC ARABIC',
-    nameEn: 'PC Arabic',
-    key: 'PC',
-    icon: 'PcIcon',
-    color: '#66c0f4',
-    order: 1,
-  },
-  {
-    id: '2',
-    slug: 'xbox-360',
-    name: 'XBOX 360 ARABIC',
-    nameEn: 'Xbox 360 Arabic',
-    key: 'X360',
-    icon: 'Xbox360Icon',
-    color: '#107C10',
-    order: 2,
-  },
-  {
-    id: '3',
-    slug: 'ns',
-    name: 'NS ARABIC',
-    nameEn: 'NS Arabic',
-    key: 'NS',
-    icon: 'NintendoSwitchIcon',
-    color: '#E60012',
-    order: 3,
-  },
-  {
-    id: '4',
-    slug: 'ps4',
-    name: 'PS4 ARABIC',
-    nameEn: 'PS4 Arabic',
-    key: 'PS4',
-    icon: 'PlayStationIcon',
-    color: '#0070D1',
-    order: 4,
-  },
-  {
-    id: '5',
-    slug: 'ps3',
-    name: 'PS3 ARABIC',
-    nameEn: 'PS3 Arabic',
-    key: 'PS3',
-    icon: 'PlayStationIcon',
-    color: '#06b6d4',
-    order: 5,
-  },
-  {
-    id: '6',
-    slug: 'ps2',
-    name: 'PS2 ARABIC',
-    nameEn: 'PS2 Arabic',
-    key: 'PS2',
-    icon: 'PlayStationIcon',
-    color: '#6366f1',
-    order: 6,
-  },
-  {
-    id: '7',
-    slug: 'ps1',
-    name: 'PS1 ARABIC',
-    nameEn: 'PS1 Arabic',
-    key: 'PS1',
-    icon: 'PlayStationIcon',
-    color: '#94a3b8',
-    order: 7,
-  },
-  {
-    id: '8',
-    slug: 'ps5',
-    name: 'PS5 ARABIC',
-    nameEn: 'PS5 Arabic',
-    key: 'PS5',
-    icon: 'PlayStationIcon',
-    color: '#0E6FFF',
-    order: 8,
-  },
-  {
-    id: '9',
-    slug: 'android',
-    name: 'ANDROID ARABIC',
-    nameEn: 'Android Arabic',
-    key: 'ANDROID',
-    icon: 'Smartphone',
-    color: '#3DDC84',
-    order: 9,
-  },
-]
 
 export function HomePage() {
   useDocumentTitle(null)
@@ -301,35 +198,35 @@ export function HomePage() {
           >
             {/* ===== اليمين: الشريط الجانبي (sticky متأخر — نقطة الوقفة تُحسب تلقائياً) — معطل مؤقتاً ===== */}
             {SIDEBAR_ENABLED && (
-            <div
-              ref={sidebarRef}
-              className="order-2 w-full space-y-4 lg:order-1 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-[60px] lg:self-start"
-            >
-              <ErrorBoundary label="ad section" fallback={null}>
-                <AdSection />
-              </ErrorBoundary>
-              <ErrorBoundary label="site team card" fallback={null}>
-                <SiteTeamCard />
-              </ErrorBoundary>
-              <ErrorBoundary label="creator leaderboard" fallback={null}>
-                <CreatorLeaderboardCard />
-              </ErrorBoundary>
-              {showSkeleton ? (
-                <div className="space-y-4">
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                </div>
-              ) : (
-                <ErrorBoundary label="home sidebar" fallback={null}>
-                  <HomeSidebar
-                    latest={withoutGridDuplicates(homeData?.latestMods || [])}
-                    trending={withoutGridDuplicates(homeData?.trendingMods || [])}
-                    topEndorsed={withoutGridDuplicates(homeData?.topEndorsed || [])}
-                  />
+              <div
+                ref={sidebarRef}
+                className="order-2 w-full space-y-4 lg:order-1 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-[60px] lg:self-start"
+              >
+                <ErrorBoundary label="ad section" fallback={null}>
+                  <AdSection />
                 </ErrorBoundary>
-              )}
-            </div>
+                <ErrorBoundary label="site team card" fallback={null}>
+                  <SiteTeamCard />
+                </ErrorBoundary>
+                <ErrorBoundary label="creator leaderboard" fallback={null}>
+                  <CreatorLeaderboardCard />
+                </ErrorBoundary>
+                {showSkeleton ? (
+                  <div className="space-y-4">
+                    <div className="h-64 animate-pulse rounded-lg bg-secondary" />
+                    <div className="h-64 animate-pulse rounded-lg bg-secondary" />
+                    <div className="h-64 animate-pulse rounded-lg bg-secondary" />
+                  </div>
+                ) : (
+                  <ErrorBoundary label="home sidebar" fallback={null}>
+                    <HomeSidebar
+                      latest={withoutGridDuplicates(homeData?.latestMods || [])}
+                      trending={withoutGridDuplicates(homeData?.trendingMods || [])}
+                      topEndorsed={withoutGridDuplicates(homeData?.topEndorsed || [])}
+                    />
+                  </ErrorBoundary>
+                )}
+              </div>
             )}
 
             {/* ===== المحتوى الرئيسي — في المنتصف ===== */}
@@ -420,29 +317,31 @@ export function HomePage() {
                     : homeData?.topSeries?.slice(0, 6).map((s) => (
                         <ErrorBoundary key={s.name} label="series card" fallback={null}>
                           <Link
-                            href={s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`}
-                          className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
-                        >
-                          {s.thumbnailUrl ? (
-                            <Image
-                              src={s.thumbnailUrl}
-                              alt=""
-                              fill
-                              loading="lazy"
-                              className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
-                              unoptimized
-                            />
-                          ) : null}
-                          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                          <div className="relative">
-                            <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
-                              {s.name}
-                            </h3>
-                            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                              {formatNumber(s.count)} تعريب
-                            </p>
-                          </div>
-                        </Link>
+                            href={
+                              s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`
+                            }
+                            className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
+                          >
+                            {s.thumbnailUrl ? (
+                              <Image
+                                src={s.thumbnailUrl}
+                                alt=""
+                                fill
+                                loading="lazy"
+                                className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
+                                unoptimized
+                              />
+                            ) : null}
+                            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
+                            <div className="relative">
+                              <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
+                                {s.name}
+                              </h3>
+                              <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
+                                {formatNumber(s.count)} تعريب
+                              </p>
+                            </div>
+                          </Link>
                         </ErrorBoundary>
                       ))}
                 </div>
@@ -469,23 +368,23 @@ export function HomePage() {
                       <ErrorBoundary key={t.id} label="team card" fallback={null}>
                         <Link
                           href={`/teams/${t.slug}`}
-                        className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
-                      >
-                        {t.bannerUrl || t.logoUrl ? (
-                          <Image
-                            src={t.bannerUrl || t.logoUrl}
-                            alt=""
-                            fill
-                            loading="lazy"
-                            className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
-                            unoptimized
-                          />
-                        ) : null}
-                        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                        <div className="relative">
-                          <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
-                            {t.name}
-                          </h3>
+                          className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
+                        >
+                          {t.bannerUrl || t.logoUrl ? (
+                            <Image
+                              src={t.bannerUrl || t.logoUrl}
+                              alt=""
+                              fill
+                              loading="lazy"
+                              className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
+                              unoptimized
+                            />
+                          ) : null}
+                          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
+                          <div className="relative">
+                            <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
+                              {t.name}
+                            </h3>
                             <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
                               {formatNumber(t.modCount)} تعريب
                             </p>
