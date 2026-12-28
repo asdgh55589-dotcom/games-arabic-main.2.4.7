@@ -406,7 +406,7 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
    * المتكرر عند أخطاء القيود. العدّادات لا تُمسّ إلا بعد التزام
    * المعاملة، فلا يُحسب صف أُلغي مع دفعته.
    */
-  const writeItems = async (items: PreparedItem[], actorRechecked: boolean): Promise<void> => {
+  const writeItems = async (items: PreparedItem[], existenceRechecked: boolean): Promise<void> => {
     try {
       const outcome = await db.$transaction(
         async (tx) => {
@@ -581,21 +581,49 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
       if (error instanceof BroadcastIdempotencyConflictError) throw error
       if (!isPoisonError(error)) throw error
 
-      // فاعل حُذف بعد فحص الدفعة الأولى يُسمّم كل الصفوف: إعادة تحقق
-      // واحدة (مسار فشل فقط) قبل التنصيف حتى لا ننصّف 500 صف سليم
-      // إلى فشل فردي جماعي.
-      if (effectiveActorId && !actorRechecked) {
-        const actorRows = await db.user.findMany({
-          where: { id: { in: [effectiveActorId] } },
+      // إعادة تحقق وجود واحدة لكل دفعة (مسار فشل فقط) قبل التنصيف:
+      // فاعل حُذف بعد فحص الدفعة الأولى يُسمّم كل الصفوف، ومستلمون
+      // حُذفوا سباقاً بين قراءة الدفعة والإدخال يُسمّمونها بـ FK —
+      // تنصيفهما كان يكلّف O(k log n) معاملة (كل واحدة بقفل استشاري
+      // وإعادة فحص نطاق في المسار المفتاحي) لعزل صفوف نعرف سببها.
+      // استعلام وجود واحد (فاعل + مستلمو الدفعة) يُسقط الفاعل
+      // المفقود (actorDropped، دلالة onDelete:SetNull) ويُبلّغ عن
+      // المستلمين المفقودين فشلاً صريحاً recipient_not_found، ثم
+      // تُعاد محاولة الباقي مرة واحدة. إن لم يختفِ أحد (سمّ غير FK
+      // كقيمة أطول من العمود، أو مستلم موجود ما يزال يفشل) أو فشلت
+      // إعادة المحاولة، يبقى التنصيف هو الاحتياط كما كان — ولا
+      // يُعاد التحقق داخل أنصاف التنصيف حتى تبقى التكلفة استعلاماً
+      // واحداً + معاملة إعادة واحدة لكل دفعة فاشلة. خطأ بنية في
+      // استعلام التحقق نفسه ينتشر (500 صادقة، إعادة بالمفتاح تستأنف)
+      // ولا يُحوَّل إلى فشل جماعي مُبلَّغ.
+      if (!existenceRechecked) {
+        const recipientIds = [...new Set(items.map((item) => item.recipient.userId))]
+        const existingRows = await db.user.findMany({
+          where: {
+            id: { in: effectiveActorId ? [...recipientIds, effectiveActorId] : recipientIds },
+          },
           select: { id: true },
         })
-        if (actorRows.length === 0) {
+        const existingIds = new Set(existingRows.map((row) => row.id))
+        let droppedSomething = false
+        if (effectiveActorId && !existingIds.has(effectiveActorId)) {
           actorDropped = true
           effectiveActorId = null
           for (const item of items) item.row.actorId = null
-          return writeItems(items, true)
+          droppedSomething = true
         }
-        actorRechecked = true
+        const remaining = items.filter((item) => existingIds.has(item.recipient.userId))
+        for (const item of items) {
+          if (!existingIds.has(item.recipient.userId)) {
+            recordFailure(item.recipient.userId, 'recipient_not_found')
+            droppedSomething = true
+          }
+        }
+        if (droppedSomething) {
+          if (remaining.length === 0) return
+          return writeItems(remaining, true)
+        }
+        existenceRechecked = true
       }
 
       if (items.length === 1) {
@@ -603,8 +631,8 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
         return
       }
       const mid = Math.floor(items.length / 2)
-      await writeItems(items.slice(0, mid), actorRechecked)
-      await writeItems(items.slice(mid), actorRechecked)
+      await writeItems(items.slice(0, mid), existenceRechecked)
+      await writeItems(items.slice(mid), existenceRechecked)
     }
   }
 

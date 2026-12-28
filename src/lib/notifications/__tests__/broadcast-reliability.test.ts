@@ -30,6 +30,13 @@ jest.mock('@/lib/db', () => {
     seq: 0,
     /** userIds whose insert FK-fails despite existing at read time (race delete) */
     poisonUserIds: new Set<string>(),
+    /**
+     * userIds actually deleted from `users` when an insert referencing
+     * them (as recipient or actor) is attempted — a true race delete
+     * between the chunk read and the bulk insert, so a later existence
+     * recheck sees them gone (unlike poisonUserIds, who still exist).
+     */
+    deleteUserIdsOnInsert: new Set<string>(),
     /** 1-based $transaction call numbers that throw before running */
     failTxCalls: new Map<number, Error>(),
     txCalls: 0,
@@ -93,6 +100,18 @@ jest.mock('@/lib/db', () => {
           skipDuplicates?: boolean
         }) => {
           count('notification.createManyAndReturn')
+          // Race delete lands between the chunk read and this insert.
+          for (const row of data) {
+            for (const referencedId of [row.userId, row.actorId]) {
+              if (
+                typeof referencedId === 'string' &&
+                state.deleteUserIdsOnInsert.has(referencedId)
+              ) {
+                state.deleteUserIdsOnInsert.delete(referencedId)
+                state.users.delete(referencedId)
+              }
+            }
+          }
           // Validate the whole batch first: a real bulk INSERT is atomic.
           for (const row of data) {
             if (state.poisonUserIds.has(row.userId as string)) throw fkError()
@@ -192,6 +211,7 @@ interface FakeState {
   logs: Array<{ notificationId: string; channel: string; status: string }>
   seq: number
   poisonUserIds: Set<string>
+  deleteUserIdsOnInsert: Set<string>
   failTxCalls: Map<number, Error>
   txCalls: number
   failJobCreateManyTimes: number
@@ -246,6 +266,7 @@ beforeEach(() => {
   state.logs.length = 0
   state.seq = 0
   state.poisonUserIds.clear()
+  state.deleteUserIdsOnInsert.clear()
   state.failTxCalls.clear()
   state.txCalls = 0
   state.failJobCreateManyTimes = 0
@@ -500,6 +521,127 @@ describe('poison isolation', () => {
     expect(retry.alreadyDelivered).toBe(8)
     expect(state.notifications.size).toBe(10)
     expect(state.jobs).toHaveLength(10)
+  })
+
+  it('actually-deleted recipients are dropped by one existence recheck per chunk, no bisect', async () => {
+    const all = ids(1200)
+    seedUsers(all)
+    // True race deletes spread across all three chunks (two in chunk 1).
+    for (const id of ['u10', 'u11', 'u510', 'u1010']) state.deleteUserIdsOnInsert.add(id)
+    const event = broadcast({ recipients: recipients(all) })
+
+    const result = await sendNotification(event)
+    expect(result.created).toBe(1196)
+    expect(result.failed).toBe(4)
+    expect(result.failures).toEqual(
+      expect.arrayContaining(
+        ['u10', 'u11', 'u510', 'u1010'].map((userId) => ({
+          userId,
+          reason: 'recipient_not_found',
+        })),
+      ),
+    )
+    reconcile(result, 1200)
+    expect(state.notifications.size).toBe(1196)
+    expect(state.jobs).toHaveLength(1196)
+    expect(state.logs).toHaveLength(1196)
+    // Per affected chunk: failed insert + one retry of the remainder.
+    // Bisecting each chunk instead would cost O(k log n) transactions.
+    expect(state.txCalls).toBe(6)
+
+    // Retry with the same key: valid recipients are alreadyDelivered,
+    // the deleted ones fail explicitly at read time, nothing duplicates.
+    const retry = await sendNotification(event)
+    expect(retry.created).toBe(0)
+    expect(retry.alreadyDelivered).toBe(1196)
+    expect(retry.failed).toBe(4)
+    reconcile(retry, 1200)
+    expect(state.jobs).toHaveLength(1196)
+  })
+
+  it('all recipients deleted on insert: every occurrence fails explicitly, no retry tx', async () => {
+    seedUsers(['a', 'b'])
+    state.deleteUserIdsOnInsert.add('a')
+    state.deleteUserIdsOnInsert.add('b')
+    const result = await sendNotification(
+      broadcast({
+        recipients: [
+          { userId: 'a', channels: ['in_app'] },
+          { userId: 'a', channels: ['in_app', 'email'] },
+          { userId: 'b', channels: ['in_app'] },
+        ],
+      }),
+    )
+    expect(result.created).toBe(0)
+    expect(result.failed).toBe(3)
+    expect(result.failures).toEqual([
+      { userId: 'a', reason: 'recipient_not_found' },
+      { userId: 'a', reason: 'recipient_not_found' },
+      { userId: 'b', reason: 'recipient_not_found' },
+    ])
+    reconcile(result, 3)
+    expect(state.notifications.size).toBe(0)
+    expect(state.jobs).toHaveLength(0)
+    // Nothing remains to retry after the recheck drops everyone.
+    expect(state.txCalls).toBe(1)
+  })
+
+  it('deleted recipient dropped by recheck; still-existing poison still bisects', async () => {
+    const all = ids(10)
+    seedUsers(all)
+    state.deleteUserIdsOnInsert.add('u3')
+    state.poisonUserIds.add('u7')
+    const result = await sendNotification(broadcast({ recipients: recipients(all) }))
+    expect(result.created).toBe(8)
+    expect(result.failed).toBe(2)
+    expect(result.failures).toEqual(
+      expect.arrayContaining([
+        { userId: 'u3', reason: 'recipient_not_found' },
+        { userId: 'u7', reason: 'foreign_key_violation' },
+      ]),
+    )
+    reconcile(result, 10)
+    expect(state.notifications.size).toBe(8)
+    expect(state.jobs).toHaveLength(8)
+    expect(state.logs).toHaveLength(8)
+    // Failed chunk + retry of 9 (still poisoned by u7) + bisect of the
+    // remainder — the recheck does not mask the non-deletion poison.
+    expect(state.txCalls).toBe(8)
+  })
+
+  it('non-FK poison with everyone existing falls back to bisect after the recheck', async () => {
+    const all = ids(8)
+    seedUsers(all)
+    state.failJobCreateManyTimes = 1
+    state.jobFailure = Object.assign(new Error('value too long'), { code: 'P2000' })
+    const result = await sendNotification(broadcast({ recipients: recipients(all) }))
+    expect(result.created).toBe(8)
+    expect(result.failed).toBe(0)
+    reconcile(result, 8)
+    expect(state.jobs).toHaveLength(8)
+    // Failed chunk + two bisect halves; the recheck found nobody
+    // missing, so no whole-chunk retry was wasted.
+    expect(state.txCalls).toBe(3)
+  })
+
+  it('actor and recipient deleted together: one recheck drops both, one retry', async () => {
+    const all = ids(502)
+    seedUsers(all)
+    state.afterTxCommit = (txCalls) => {
+      if (txCalls === 1) state.users.delete('admin')
+    }
+    state.deleteUserIdsOnInsert.add('u500')
+    const result = await sendNotification(broadcast({ recipients: recipients(all) }))
+    expect(result.created).toBe(501)
+    expect(result.failed).toBe(1)
+    expect(result.failures).toEqual([{ userId: 'u500', reason: 'recipient_not_found' }])
+    expect(result.actorDropped).toBe(true)
+    reconcile(result, 502)
+    // Chunk 1 + failed chunk 2 + single retry (u501, actor null).
+    expect(state.txCalls).toBe(3)
+    const rows = [...state.notifications.values()]
+    expect(rows.filter((r) => r.actorId === 'admin')).toHaveLength(500)
+    expect(rows.filter((r) => r.actorId === null)).toHaveLength(1)
   })
 
   it('poison isolation also protects unkeyed sends', async () => {

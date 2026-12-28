@@ -142,8 +142,10 @@ earlier fresh chunks committed before its 409 (same payload, so the
 scope re-probe cannot distinguish it from a legitimate expansion;
 only exact-id row hashes can, when that chunk is reached). Keyed
 sends add preflight + existence + lock + re-probe per chunk
-(N=10000: 182 queries vs 101 unkeyed, vs the 30003 pre-chunking
-baseline); already-present recipients count as `alreadyDelivered` and
+(N=10000: 182 queries keyed — which, since the route always keys
+its sends, is the route's count — vs 101 for an unkeyed direct
+service call, vs the 30003 pre-chunking baseline);
+already-present recipients count as `alreadyDelivered` and
 get no new notification/job/log rows, including under concurrent
 same-key attempts (`skipDuplicates` + in-transaction hash verification
 of skipped rows). `NotificationBatch`/`batchId` exist in the schema
@@ -153,11 +155,20 @@ Poison isolation: recipients that do not exist count as explicit
 `failed` entries (`recipient_not_found`, including explicit `userIds`
 matching no user at the route), and a missing actor is dropped
 (`actorDropped`, matching the schema's `onDelete: SetNull`) instead of
-FK-failing every chunk. A constraint/data error during a chunk write
-(FK race-delete, value-too-long, ...) bisects the chunk recursively so
-only the poison rows fail (`failures: [{userId, reason}]`, list capped
-at 1000 with `failuresTruncated`, `failed` count exact); valid rows
-commit with their jobs/logs. Infrastructure errors (pool timeout,
+FK-failing every chunk. On the first constraint/data error during a
+chunk write (FK race-delete, value-too-long, ...), one existence
+recheck for that chunk (actor + recipients, failure path only, so
+the happy-path counts above are unchanged) drops a since-deleted
+actor (`actorDropped`) and reports since-deleted recipients as
+explicit `recipient_not_found` failures, then retries the remainder
+once — spread race-deletes therefore cost one extra query + one
+retry transaction per affected chunk instead of bisecting every
+chunk (each bisect node also pays the advisory lock + scope
+re-probe when keyed). If nobody is missing, or the retry still
+fails, the chunk bisects recursively as before so only the poison
+rows fail (`failures: [{userId, reason}]`, list capped at 1000 with
+`failuresTruncated`, `failed` count exact); valid rows commit with
+their jobs/logs and are never silently skipped. Infrastructure errors (pool timeout,
 connection, transaction timeout) still propagate after earlier chunks
 commit — retry with the same key to resume. Counts always reconcile:
 created + skipped + deduplicated + alreadyDelivered + failed =
