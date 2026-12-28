@@ -265,9 +265,13 @@ export function LibraryMenuPanel({
   return (
     <div
       id="library-menu-panel"
+      role="group"
       aria-label="مكتبة التعريبات حسب المنصة"
       onKeyDown={onPanelKeyDown}
-      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(640px,calc(100vw-2rem))] grid-cols-[9.5rem_8.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+      // Solid opaque surface, no backdrop-filter: nested blur inside the
+      // header bar made this panel translucent over busy page content.
+      style={{ backgroundColor: 'var(--popover)' }}
+      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(640px,calc(100vw-2rem))] grid-cols-[9.5rem_8.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* L1 — families */}
       <div className="border-e border-white/5 p-2">
@@ -401,6 +405,19 @@ export function LibraryMenuMobile({
   const family = LIBRARY_FAMILIES.find((f) => f.label === selection.family) ?? LIBRARY_FAMILIES[0]
   const activeSection = sections.find((s) => s.key === selection.key)
 
+  // Drilling replaces the clicked button, which would drop focus to <body>;
+  // move focus to the new level's first control (back button, or the first
+  // family when returning to L1). Skip the initial mount.
+  const drillRef = useRef<HTMLDivElement>(null)
+  const mountedRef = useRef(false)
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
+    drillRef.current?.querySelector<HTMLElement>('button, a')?.focus()
+  }, [level])
+
   const backButton = (label: string, to: 1 | 2) => (
     <button
       type="button"
@@ -414,39 +431,41 @@ export function LibraryMenuMobile({
 
   if (level === 1) {
     return (
-      <ul className="space-y-0.5" aria-label="منصات مكتبة التعريبات">
-        {LIBRARY_FAMILIES.map((f) => {
-          const first = sections.find((s) => s.key === f.keys[0])
-          const Icon = first ? getSectionIcon(first.icon) : Package
-          return (
-            <li key={f.label}>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelection({ family: f.label, key: f.keys[0] })
-                  setLevel(2)
-                }}
-                className={cn(rowClass(false), 'min-h-[44px] text-foreground/90')}
-              >
-                <Icon width={16} height={16} className="shrink-0 text-muted-foreground" />
-                <span dir="ltr" className="flex-1 text-start">
-                  {f.label}
-                </span>
-                <ChevronLeft
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      <div ref={drillRef}>
+        <ul className="space-y-0.5" aria-label="منصات مكتبة التعريبات">
+          {LIBRARY_FAMILIES.map((f) => {
+            const first = sections.find((s) => s.key === f.keys[0])
+            const Icon = first ? getSectionIcon(first.icon) : Package
+            return (
+              <li key={f.label}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelection({ family: f.label, key: f.keys[0] })
+                    setLevel(2)
+                  }}
+                  className={cn(rowClass(false), 'min-h-[44px] text-foreground/90')}
+                >
+                  <Icon width={16} height={16} className="shrink-0 text-muted-foreground" />
+                  <span dir="ltr" className="flex-1 text-start">
+                    {f.label}
+                  </span>
+                  <ChevronLeft
+                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     )
   }
 
   if (level === 2) {
     return (
-      <div>
+      <div ref={drillRef}>
         <div className="flex items-center gap-2">
           {backButton('كل المنصات', 1)}
           <span dir="ltr" className="text-sm font-bold text-foreground">
@@ -492,7 +511,7 @@ export function LibraryMenuMobile({
   }
 
   return (
-    <div>
+    <div ref={drillRef}>
       <div className="flex items-center gap-2">
         {backButton(family.label, 2)}
         <span dir="ltr" className="text-sm font-bold text-foreground">

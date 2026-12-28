@@ -154,15 +154,49 @@ describe('navbar (batch 1.2)', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('touch click toggles the panel', () => {
+  it('touch/pen first tap opens despite compatibility mouseenter, second tap closes', () => {
     render(<Navbar />)
     const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
-    pointerDown(trigger, 'touch')
-    fireEvent.click(trigger)
+    const wrap = trigger.parentElement as HTMLElement
+    // Realistic tap order: pointerdown -> pointerup -> mouseenter
+    // (compatibility hover) -> mousedown -> mouseup -> click. The hover
+    // must not open-then-toggle-shut on the first tap.
+    for (const pointerType of ['touch', 'pen']) {
+      pointerDown(trigger, pointerType)
+      fireEvent.mouseEnter(wrap)
+      fireEvent.click(trigger)
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      // Second tap: panel was open at pointerdown, so it closes.
+      pointerDown(trigger, pointerType)
+      fireEvent.mouseEnter(wrap)
+      fireEvent.click(trigger)
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    }
+  })
+
+  it('panel is a solid portalled group outside the header backdrop bar', async () => {
+    const { container } = render(<Navbar />)
+    const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
+    fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
+    const panel = await screen.findByRole('group', { name: 'مكتبة التعريبات حسب المنصة' })
+    // Portalled to body: not nested in the header's backdrop-filter bar.
+    expect(container.querySelector('header')?.contains(panel)).toBe(false)
+    expect(document.body.contains(panel)).toBe(true)
+    // Opaque surface: solid popover background, no backdrop blur.
+    expect(panel.className).toContain('bg-popover')
+    expect(panel.className).not.toContain('backdrop-blur')
+    expect((panel as HTMLElement).style.backgroundColor).toBe('var(--popover)')
+  })
+
+  it('Escape closes from anywhere in the document and refocuses the trigger', async () => {
+    render(<Navbar />)
+    const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
+    fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    pointerDown(trigger, 'touch')
-    fireEvent.click(trigger)
-    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    ;(document.body as HTMLElement).focus?.()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('ArrowDown from trigger focuses the selected family; arrows move across columns', async () => {
@@ -187,7 +221,14 @@ describe('navbar (batch 1.2)', () => {
     const libraryToggle = await screen.findByRole('button', { name: /مكتبة التعريبات/ })
     fireEvent.click(libraryToggle)
     fireEvent.click(await screen.findByRole('button', { name: /PlayStation/ }))
+    // Focus follows the drill instead of dropping to <body>.
+    await waitFor(() =>
+      expect((document.activeElement as HTMLElement)?.textContent).toContain('كل المنصات'),
+    )
     fireEvent.click(await screen.findByRole('button', { name: /PS4/ }))
+    await waitFor(() =>
+      expect((document.activeElement as HTMLElement)?.textContent).toContain('PlayStation'),
+    )
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: /عرض كل تعريبات/ }).getAttribute('href')).toBe(

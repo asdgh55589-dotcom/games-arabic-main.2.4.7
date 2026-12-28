@@ -18,7 +18,8 @@ import {
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LibraryMenuMobile, LibraryMenuPanel } from '@/components/navbar-library-menu'
 import { NotificationBell } from '@/components/notification-bell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -124,15 +125,22 @@ export function Navbar({ currentView }: NavbarProps) {
   const libraryCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const libraryTriggerRef = useRef<HTMLButtonElement>(null)
   const libraryWrapRef = useRef<HTMLDivElement>(null)
-  // How the panel was opened, so a mouse click right after hover-open does
-  // not instantly close it (touch/pen clicks still toggle).
-  const libraryPointerRef = useRef<string>('mouse')
+  const libraryPanelRef = useRef<HTMLDivElement>(null)
+  const [libraryPos, setLibraryPos] = useState<{ top: number; right: number } | null>(null)
+  // Pointer state captured at pointerdown, BEFORE compatibility mouse
+  // events: a touch/pen tap fires pointerdown -> mouseenter -> click, so
+  // hover-open must not run for that tap and the click must decide from
+  // whether the panel was already open when the tap started. A mouse click
+  // after hover-open keeps the panel open instead of toggling it shut.
+  const libraryPointerRef = useRef<{ type: string; wasOpen: boolean; at: number } | null>(null)
+  const libraryHoverOpenedAtRef = useRef(0)
 
   const cancelLibraryClose = () => {
     if (libraryCloseTimer.current) clearTimeout(libraryCloseTimer.current)
   }
-  const openLibrary = () => {
+  const openLibrary = (viaHover = false) => {
     cancelLibraryClose()
+    if (viaHover && !libraryOpen) libraryHoverOpenedAtRef.current = Date.now()
     setLibraryOpen(true)
   }
   const scheduleCloseLibrary = () => {
@@ -151,14 +159,60 @@ export function Navbar({ currentView }: NavbarProps) {
   useEffect(() => {
     setLibraryOpen(false)
   }, [pathname])
-  // Outside pointer-down closes; inside interactions never do.
+  // Outside pointer-down closes; inside interactions never do. The panel is
+  // portalled to <body> (outside the header's backdrop-filter bar, which
+  // made its solid surface ghost), so it counts as "inside" explicitly.
+  // Escape closes from anywhere while open and returns focus to the trigger.
   useEffect(() => {
     if (!libraryOpen) return
     const onPointerDown = (e: PointerEvent) => {
-      if (!libraryWrapRef.current?.contains(e.target as Node)) closeLibrary()
+      const target = e.target as Node
+      if (!libraryWrapRef.current?.contains(target) && !libraryPanelRef.current?.contains(target))
+        closeLibrary()
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeLibrary()
+        libraryTriggerRef.current?.focus()
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [libraryOpen])
+  // Fixed position for the portalled panel: below the trigger, aligned to
+  // its inline-start (right in RTL) edge, clamped inside the viewport.
+  useLayoutEffect(() => {
+    if (!libraryOpen) {
+      setLibraryPos(null)
+      return
+    }
+    const update = () => {
+      // Trigger only exists at lg+; never leave the panel floating below it.
+      if (window.innerWidth < 1024) {
+        closeLibrary()
+        return
+      }
+      const rect = libraryTriggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const panelWidth = Math.min(640, window.innerWidth - 32)
+      const right = Math.max(
+        8,
+        Math.min(window.innerWidth - rect.right, window.innerWidth - panelWidth - 8),
+      )
+      setLibraryPos({ top: rect.bottom + 8, right })
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
   }, [libraryOpen])
 
   const { user: currentUser, logout } = useAuth()
@@ -200,23 +254,26 @@ export function Navbar({ currentView }: NavbarProps) {
           <div
             ref={libraryWrapRef}
             className="relative"
-            onMouseEnter={openLibrary}
+            onMouseEnter={() => {
+              // Suppress the compatibility mouseenter a touch/pen tap
+              // fires after pointerdown; that tap's click decides instead.
+              const pointer = libraryPointerRef.current
+              if (pointer && pointer.type !== 'mouse' && Date.now() - pointer.at < 1000) return
+              openLibrary(true)
+            }}
             onMouseLeave={scheduleCloseLibrary}
             onFocus={cancelLibraryClose}
             onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) scheduleCloseLibrary()
+              const next = e.relatedTarget as Node | null
+              if (!e.currentTarget.contains(next) && !libraryPanelRef.current?.contains(next))
+                scheduleCloseLibrary()
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape' && libraryOpen) {
-                e.preventDefault()
-                closeLibrary()
-                libraryTriggerRef.current?.focus()
-              }
               if (e.key === 'ArrowDown' && document.activeElement === libraryTriggerRef.current) {
                 e.preventDefault()
                 openLibrary()
                 requestAnimationFrame(() =>
-                  libraryWrapRef.current
+                  libraryPanelRef.current
                     ?.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]')
                     ?.focus(),
                 )
@@ -231,15 +288,30 @@ export function Navbar({ currentView }: NavbarProps) {
               aria-haspopup="true"
               aria-current={resolvedView === 'platform' ? 'page' : undefined}
               onPointerDown={(e) => {
-                libraryPointerRef.current = e.pointerType || 'mouse'
+                libraryPointerRef.current = {
+                  type: e.pointerType || 'mouse',
+                  wasOpen: libraryOpen,
+                  at: Date.now(),
+                }
               }}
               onClick={() => {
-                if (libraryPointerRef.current === 'mouse') {
-                  // Hover already opened it; a mouse click keeps it open
-                  // instead of toggling shut under the cursor.
+                const pointer = libraryPointerRef.current
+                if (!pointer || Date.now() - pointer.at > 1000) {
+                  // Keyboard activation (no preceding pointerdown): toggle.
+                  setLibraryOpen((v) => !v)
+                } else if (pointer.type === 'mouse' || !pointer.wasOpen) {
+                  // Mouse: hover already opened it; keep it open instead of
+                  // toggling shut under the cursor. Touch/pen first tap:
+                  // it was closed when the tap started, so open it.
+                  openLibrary()
+                } else if (
+                  pointer.type === 'pen' &&
+                  pointer.at - libraryHoverOpenedAtRef.current < 800
+                ) {
+                  // Pen hover just opened it; the tap confirms, not closes.
                   openLibrary()
                 } else {
-                  setLibraryOpen((v) => !v)
+                  closeLibrary()
                 }
               }}
               className={primaryLinkClass(resolvedView === 'platform' || libraryOpen)}
@@ -250,17 +322,39 @@ export function Navbar({ currentView }: NavbarProps) {
                 className={cn('ms-1 h-3.5 w-3.5 transition-transform', libraryOpen && 'rotate-180')}
               />
             </button>
-            {libraryOpen && (
-              // pt-2 bridge: no dead gap between trigger and panel.
-              <div className="absolute start-0 top-full z-50 pt-2">
-                <LibraryMenuPanel
-                  sections={sections}
-                  resolvedPlatform={resolvedPlatform}
-                  pathname={pathname}
-                  onNavigate={closeLibrary}
-                />
-              </div>
-            )}
+            {libraryOpen &&
+              createPortal(
+                // Portalled out of the header bar: nested inside its
+                // backdrop-filter, the panel's solid surface ghosted over
+                // page content. Fixed below the trigger (8px gap, bridged
+                // by the hover grace period); hidden until positioned.
+                <div
+                  ref={libraryPanelRef}
+                  dir="rtl"
+                  className="fixed z-50"
+                  style={
+                    libraryPos
+                      ? { top: libraryPos.top, right: libraryPos.right }
+                      : { top: 0, right: 0, visibility: 'hidden' }
+                  }
+                  onMouseEnter={cancelLibraryClose}
+                  onMouseLeave={scheduleCloseLibrary}
+                  onFocus={cancelLibraryClose}
+                  onBlur={(e) => {
+                    const next = e.relatedTarget as Node | null
+                    if (!e.currentTarget.contains(next) && !libraryWrapRef.current?.contains(next))
+                      scheduleCloseLibrary()
+                  }}
+                >
+                  <LibraryMenuPanel
+                    sections={sections}
+                    resolvedPlatform={resolvedPlatform}
+                    pathname={pathname}
+                    onNavigate={closeLibrary}
+                  />
+                </div>,
+                document.body,
+              )}
           </div>
           <Link
             href="/"
@@ -313,7 +407,7 @@ export function Navbar({ currentView }: NavbarProps) {
               className="w-[320px] max-w-[88vw] overflow-y-auto overscroll-contain touch-pan-y border-white/10 bg-background p-0 sm:w-[360px]"
               dir="rtl"
             >
-              <SheetHeader className="border-b border-white/10 px-4 py-3">
+              <SheetHeader className="border-b border-white/10 px-4 py-3 ps-14">
                 <SheetTitle className="text-start">
                   <Link
                     href="/"

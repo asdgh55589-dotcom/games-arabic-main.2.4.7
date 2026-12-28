@@ -269,7 +269,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
         <div
           id="search-suggestions"
           role="listbox"
-          className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+          className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
         >
           {/* قسم: التعريبات */}
           {suggestions.mods.length > 0 && (
@@ -424,7 +424,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
 
       {/* عمليات البحث الأخيرة — لما الحقل فاضي */}
       {showSuggestions && !hasSuggestions && !q.trim() && recent.length > 0 && (
-        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
           <div className="border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             🕘 عمليات بحث أخيرة
           </div>
@@ -448,7 +448,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
 
       {/* اقتراحات لما لا توجد نتائج */}
       {showSuggestions && !hasSuggestions && q.trim() && (
-        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
           <div className="px-4 py-3 text-center text-sm text-muted-foreground">
             🔍 لا توجد نتائج لـ &quot;{q}&quot;
           </div>
