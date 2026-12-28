@@ -71,11 +71,22 @@ interface SearchBoxProps {
   onNavigate?: () => void
   /** Focus the input on mount (used when lazily revealed via keyboard). */
   autoFocus?: boolean
+  /** 'overlay' = centered smart-search panel (Batch 1.3); results flow
+   *  statically under the input instead of an absolute dropdown. */
+  variant?: 'dropdown' | 'overlay'
+  /** Overlay close (Escape / selection); dropdown mode ignores it. */
+  onClose?: () => void
 }
 
 // Smart Search — extracted from Navbar and code-split via next/dynamic.
 // Suggestion fetching is debounced (200ms), abortable, and fires only while typing.
-export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
+export function SearchBox({
+  onNavigate,
+  autoFocus = false,
+  variant = 'dropdown',
+  onClose,
+}: SearchBoxProps) {
+  const overlay = variant === 'overlay'
   const router = useRouter()
   const [q, setQ] = useState('')
   const [suggestions, setSuggestions] = useState<SuggestionState>({ mods: [], games: [] })
@@ -83,6 +94,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
   const [recent, setRecent] = useState<string[]>([])
   const [trending, setTrending] = useState<string[]>([])
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1)
+  const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle')
 
   const searchRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -99,9 +111,11 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
       Promise.resolve().then(() => {
         setSuggestions({ mods: [], games: [] })
         setActiveSuggestionIdx(-1)
+        setSearchStatus('idle')
       })
       return
     }
+    setSearchStatus('loading')
     // Trending suggestions (lazy, once per session)
     if (!trendingTried.current) {
       trendingTried.current = true
@@ -117,17 +131,25 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
     fetch(`/api/search?q=${encodeURIComponent(debouncedQ)}&limit=5`, {
       signal: controller.signal,
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: { data: SearchResponse } | null) => {
-        if (!cancelled && json) {
+      .then((r) => {
+        if (!r.ok) throw new Error(`search ${r.status}`)
+        return r.json()
+      })
+      .then((json: { data: SearchResponse }) => {
+        if (!cancelled) {
           setSuggestions(json.data)
           setShowSuggestions(true)
           setActiveSuggestionIdx(-1)
+          setSearchStatus('ready')
         }
       })
       .catch((err) => {
         if (err instanceof Error && err.name === 'AbortError') return
         console.error('[search-box] failed:', err)
+        if (!cancelled) {
+          setShowSuggestions(true)
+          setSearchStatus('error')
+        }
       })
     return () => {
       cancelled = true
@@ -194,21 +216,43 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
     }
   }
 
+  // Flat result list for keyboard navigation across every section.
+  const flatHrefs: string[] = [
+    ...suggestions.mods.map((m) => `/mod/${m.slug}`),
+    ...suggestions.games.map((g) =>
+      g.slug ? `/games/${g.slug}` : `/search?q=${encodeURIComponent(g.name)}`,
+    ),
+    ...(suggestions.teams ?? []).map((t) =>
+      (t as { slug?: string }).slug
+        ? `/teams/${(t as { slug?: string }).slug}`
+        : `/teams/${encodeURIComponent(t.name)}`,
+    ),
+    ...(suggestions.users ?? []).map((u) => `/profile/${encodeURIComponent(u.username)}`),
+  ]
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape' && overlay) {
+      e.preventDefault()
+      onClose?.()
+      return
+    }
     if (!hasSuggestions) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActiveSuggestionIdx((i) => Math.min(i + 1, suggestions.mods.length - 1))
+      setShowSuggestions(true)
+      setActiveSuggestionIdx((i) => Math.min(i + 1, flatHrefs.length - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActiveSuggestionIdx((i) => Math.max(i - 1, -1))
     } else if (e.key === 'Enter' && activeSuggestionIdx >= 0) {
       e.preventDefault()
-      const selected = suggestions.mods[activeSuggestionIdx]
-      if (selected) {
-        router.push(`/mod/${selected.slug}`)
+      const href = flatHrefs[activeSuggestionIdx]
+      if (href) {
+        pushRecent(q.trim())
+        router.push(href)
         setShowSuggestions(false)
         setQ('')
+        onNavigate?.()
         inputRef.current?.blur()
       }
     }
@@ -230,7 +274,13 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
           <Input
             ref={inputRef}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              if (e.target.value.trim()) {
+                setShowSuggestions(true)
+                setSearchStatus('loading')
+              }
+            }}
             onFocus={() => {
               if (hasSuggestions) setShowSuggestions(true)
               else if (!q.trim()) {
@@ -244,7 +294,10 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
             aria-expanded={showSuggestions && hasSuggestions}
             aria-autocomplete="list"
             aria-controls="search-suggestions"
-            className="h-10 rounded-full border-white/10 bg-white/5 ps-10 pe-9 text-sm shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
+            className={cn(
+              'border-white/10 bg-white/5 ps-10 pe-9 shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40',
+              overlay ? 'h-12 rounded-2xl text-base' : 'h-10 rounded-full text-sm',
+            )}
           />
           {q && (
             <button
@@ -269,13 +322,18 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
         <div
           id="search-suggestions"
           role="listbox"
-          className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+          className={cn(
+            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            overlay
+              ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
+              : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
+          )}
         >
           {/* قسم: التعريبات */}
           {suggestions.mods.length > 0 && (
             <div>
               <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                <Package className="h-3.5 w-3.5 text-primary" />
+                <Package className="h-3.5 w-3.5 text-muted-foreground" />
                 التعريبات ({suggestions.mods.length})
               </div>
               {suggestions.mods.map((m, modIdx) => (
@@ -348,7 +406,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
           {(suggestions.teams?.length ?? 0) > 0 && (
             <div>
               <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                <Users className="h-3.5 w-3.5 text-primary" />
+                <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 الفرق ({suggestions.teams?.length})
               </div>
               {suggestions.teams?.map((t) => (
@@ -383,7 +441,7 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
           {(suggestions.users?.length ?? 0) > 0 && (
             <div>
               <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                <User className="h-3.5 w-3.5 text-primary" />
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
                 المستخدمون ({suggestions.users?.length})
               </div>
               {suggestions.users?.map((u) => (
@@ -424,7 +482,14 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
 
       {/* عمليات البحث الأخيرة — لما الحقل فاضي */}
       {showSuggestions && !hasSuggestions && !q.trim() && recent.length > 0 && (
-        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+        <div
+          className={cn(
+            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            overlay
+              ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
+              : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
+          )}
+        >
           <div className="border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             🕘 عمليات بحث أخيرة
           </div>
@@ -446,9 +511,44 @@ export function SearchBox({ onNavigate, autoFocus = false }: SearchBoxProps) {
         </div>
       )}
 
+      {/* حالة التحميل / الخطأ */}
+      {showSuggestions && q.trim() && searchStatus === 'loading' && !hasSuggestions && (
+        <div
+          role="status"
+          className={cn(
+            'rounded-2xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
+            overlay
+              ? 'mt-3 w-full bg-white/[0.03]'
+              : 'absolute start-0 top-full z-50 mt-2 w-[min(26rem,calc(100vw-5rem))] bg-popover',
+          )}
+        >
+          جارٍ البحث…
+        </div>
+      )}
+      {showSuggestions && q.trim() && searchStatus === 'error' && (
+        <div
+          role="alert"
+          className={cn(
+            'rounded-2xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
+            overlay
+              ? 'mt-3 w-full bg-white/[0.03]'
+              : 'absolute start-0 top-full z-50 mt-2 w-[min(26rem,calc(100vw-5rem))] bg-popover',
+          )}
+        >
+          تعذّر إتمام البحث، حاول مرة أخرى.
+        </div>
+      )}
+
       {/* اقتراحات لما لا توجد نتائج */}
-      {showSuggestions && !hasSuggestions && q.trim() && (
-        <div className="absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+      {showSuggestions && !hasSuggestions && q.trim() && searchStatus === 'ready' && (
+        <div
+          className={cn(
+            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            overlay
+              ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
+              : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
+          )}
+        >
           <div className="px-4 py-3 text-center text-sm text-muted-foreground">
             🔍 لا توجد نتائج لـ &quot;{q}&quot;
           </div>

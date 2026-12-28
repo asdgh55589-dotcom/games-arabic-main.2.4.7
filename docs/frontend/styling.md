@@ -45,7 +45,7 @@ Both views of `/mod/[slug]` share a visual language (branch `design/swiss-mod-pa
   (blue veil over banner image), `--hero-scrim-strong` / `--hero-scrim-soft` (bottom-top reading
   gradient stops), `--hero-chip` / `--hero-chip-hover` (breadcrumb chip surface over the image).
   Use `bg-hero-scrim`, `bg-hero-chip`, `var(--hero-scrim-soft)`… — never raw `#0B2A4A`/`rgba`.
-- **Single accent:** teal `primary` is the only accent; everything else neutral
+- **Single accent:** blue-violet `primary` (Batch 1.3, `--ga-navy/charcoal/blue/violet/cyan/glass` tokens in `:root`) is the only accent; everything else neutral
   (`primary-foreground`, `secondary`, `muted-foreground`, `border`, `emerald-400` for success,
   `amber-400` for warnings). Rainbow platform-title icons (21 entries in `TITLE_ICONS` /
   `MOBILE_TITLE_ICONS`) render `text-muted-foreground`.

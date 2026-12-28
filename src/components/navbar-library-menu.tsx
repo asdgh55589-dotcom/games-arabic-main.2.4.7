@@ -90,10 +90,18 @@ const rowClass = (selected: boolean) =>
   cn(
     'flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm font-semibold transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-    selected
-      ? 'bg-primary/15 text-foreground'
-      : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+    selected ? 'text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
   )
+
+/** Batch 1.3: platform identity as a translucent crystalline accent —
+ *  the section's own colour at low alpha, never a solid saturated block. */
+const accentStyle = (color: string | undefined, selected: boolean) =>
+  selected && color
+    ? {
+        backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 32%, transparent)`,
+      }
+    : undefined
 
 function ModRows({
   state,
@@ -291,11 +299,13 @@ export function LibraryMenuPanel({
                   onFocus={() => selectFamily(f.label)}
                   onClick={() => selectFamily(f.label)}
                   className={rowClass(selected)}
+                  style={accentStyle(first?.color, selected)}
                 >
                   <Icon
                     width={16}
                     height={16}
-                    className={cn('shrink-0', selected ? 'text-primary' : 'text-muted-foreground')}
+                    className="shrink-0"
+                    style={{ color: selected ? first?.color : undefined }}
                   />
                   <span dir="ltr" className="flex-1 text-start">
                     {f.label}
@@ -343,11 +353,13 @@ export function LibraryMenuPanel({
                   onFocus={() => selectKey(key)}
                   onClick={() => selectKey(key)}
                   className={rowClass(selected)}
+                  style={accentStyle(section.color, selected)}
                 >
                   <Icon
                     width={16}
                     height={16}
-                    className={cn('shrink-0', selected ? 'text-primary' : 'text-muted-foreground')}
+                    className="shrink-0"
+                    style={{ color: selected ? section.color : undefined }}
                   />
                   <span dir="ltr" className="flex-1 text-start">
                     {section.shortLabel ?? section.name}

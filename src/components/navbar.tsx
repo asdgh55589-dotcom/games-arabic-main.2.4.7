@@ -58,6 +58,11 @@ const LazySearchBox = dynamic(
 
 function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
   const [active, setActive] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closeSearch = () => {
+    setActive(false)
+    requestAnimationFrame(() => triggerRef.current?.focus())
+  }
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -73,20 +78,64 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
     return () => document.removeEventListener('keydown', handler)
   }, [])
 
-  if (!active) {
-    return (
+  return (
+    <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label="ابحث عن تعريب"
+        aria-haspopup="dialog"
+        aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-10 w-full min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
+        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-[11px] text-muted-foreground xl:inline">
+          /
+        </kbd>
       </button>
-    )
-  }
-  return <LazySearchBox onNavigate={onNavigate} autoFocus />
+      {active &&
+        createPortal(
+          // Smart search overlay (Batch 1.3): original Games Arabic take on
+          // a centered command-search surface. Backdrop click / Escape
+          // close and return focus to the header trigger; the panel is
+          // near-full-width on mobile so the keyboard cannot hide results.
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="بحث التعريبات"
+            dir="rtl"
+            className="fixed inset-0 z-[70] flex items-start justify-center bg-black/55 px-3 pt-[8vh] backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 sm:pt-[12vh]"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeSearch()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                closeSearch()
+              }
+            }}
+          >
+            <div className="w-full max-w-[640px] rounded-3xl border border-white/12 bg-[oklch(0.19_0.025_262/0.92)] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:slide-in-from-top-2 motion-safe:duration-200">
+              <LazySearchBox
+                variant="overlay"
+                autoFocus
+                onClose={closeSearch}
+                onNavigate={() => {
+                  setActive(false)
+                  onNavigate?.()
+                }}
+              />
+              <p className="px-2 pb-1 pt-2.5 text-[11px] text-muted-foreground">
+                اكتب للبحث الفوري · الأسهم للتنقل · Enter للفتح · Esc للإغلاق
+              </p>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
 }
 
 /**
@@ -95,7 +144,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
  * RTL-first: the header is dir="rtl" and the DOM order matches the visual
  * order — primary nav starts at the right, then search, then account
  * actions, with the (Latin) logo at the opposite/left end. One restrained
- * accent (teal `primary`) on a neutral dark translucent floating bar.
+ * accent (blue-violet `primary`, Batch 1.3) on a neutral dark translucent floating bar.
  */
 export function Navbar({ currentView }: NavbarProps) {
   const pathname = usePathname()
@@ -223,10 +272,10 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      'flex min-h-[40px] items-center whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-bold transition-colors xl:px-3.5 xl:text-sm',
+      'flex min-h-[38px] items-center whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-bold transition-colors xl:px-3.5 xl:text-sm',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       active
-        ? 'bg-primary/15 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/30'
+        ? 'bg-primary/15 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/25'
         : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
     )
 
@@ -246,9 +295,9 @@ export function Navbar({ currentView }: NavbarProps) {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-50 w-full bg-gradient-to-b from-background via-background/85 to-transparent px-3 pb-3 pt-3 sm:px-4"
+      className="sticky top-0 z-50 w-full bg-gradient-to-b from-background via-background/85 to-transparent px-3 pb-2 pt-2 sm:px-5"
     >
-      <div className="mx-auto flex min-h-14 max-w-[1320px] items-center gap-2 rounded-2xl border border-white/10 bg-background/75 px-2.5 shadow-[0_16px_44px_rgba(0,0,0,0.42)] backdrop-blur-xl sm:px-3.5 xl:gap-3">
+      <div className="mx-auto flex min-h-12 max-w-[1440px] items-center gap-2 rounded-[20px] border border-white/10 bg-[var(--ga-glass)] px-3 shadow-[0_10px_32px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:px-4 xl:gap-4">
         {/* 1 — Primary nav (inline start = right in RTL) */}
         <nav className="hidden shrink-0 items-center gap-0.5 lg:flex" aria-label="التنقل الرئيسي">
           <div
@@ -511,15 +560,26 @@ export function Navbar({ currentView }: NavbarProps) {
                       )}
                     </div>
                   ) : (
-                    <Button
-                      asChild
-                      className="min-h-[44px] w-full rounded-full bg-primary py-5 font-bold text-background hover:bg-primary/90"
-                    >
-                      <Link href="/login" onClick={() => setMobileOpen(false)}>
-                        <LogIn className="me-2 h-4 w-4" aria-hidden="true" />
-                        الحساب / تسجيل الدخول
-                      </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        asChild
+                        className="min-h-[44px] flex-1 rounded-xl bg-primary font-bold text-primary-foreground shadow-none hover:bg-primary/90"
+                      >
+                        <Link href="/login" onClick={() => setMobileOpen(false)}>
+                          <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
+                          تسجيل الدخول
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="min-h-[44px] flex-1 rounded-xl border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
+                      >
+                        <Link href="/login" onClick={() => setMobileOpen(false)}>
+                          إنشاء حساب
+                        </Link>
+                      </Button>
+                    </div>
                   )}
                 </div>
 
@@ -534,12 +594,12 @@ export function Navbar({ currentView }: NavbarProps) {
                     className={cn(
                       'flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                       resolvedView === 'platform'
-                        ? 'border-primary/40 bg-primary/15 text-foreground'
+                        ? 'border-primary/30 bg-primary/10 text-foreground'
                         : 'border-white/10 bg-white/5 text-foreground hover:bg-white/10',
                     )}
                   >
                     <span className="flex items-center gap-2">
-                      <Package className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                       مكتبة التعريبات
                     </span>
                     <ChevronDown
@@ -618,8 +678,10 @@ export function Navbar({ currentView }: NavbarProps) {
         </div>
 
         {/* 2 — Search, proportional between nav and actions */}
-        <div className="min-w-0 flex-1 lg:max-w-[240px] xl:max-w-[320px] 2xl:max-w-[360px]">
-          <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
+        <div className="flex min-w-0 flex-1 justify-center px-1 lg:px-6">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[260px] xl:max-w-[320px]">
+            <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
+          </div>
         </div>
 
         {/* 3 — Account actions, aligned with nav/search height */}
@@ -714,16 +776,26 @@ export function Navbar({ currentView }: NavbarProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button
-                asChild
-                size="sm"
-                className="min-h-[40px] rounded-full bg-primary px-3 xl:px-4 text-sm font-bold text-background transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Link href="/login">
-                  <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
-                  تسجيل الدخول
-                </Link>
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  asChild
+                  size="sm"
+                  variant="ghost"
+                  className="hidden min-h-[38px] rounded-xl px-3 text-sm font-bold text-muted-foreground shadow-none transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary xl:inline-flex"
+                >
+                  <Link href="/login">إنشاء حساب</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="min-h-[38px] rounded-xl bg-primary px-3.5 text-sm font-bold text-primary-foreground shadow-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <Link href="/login">
+                    <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
+                    تسجيل الدخول
+                  </Link>
+                </Button>
+              </div>
             )}
           </div>
         </div>
