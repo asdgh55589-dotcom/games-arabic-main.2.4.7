@@ -403,6 +403,120 @@ describe('POST /api/admin/notifications/send — idempotency + poison reporting'
     expect(audit).toMatchObject({ recipientsCount: 2, failedCount: 1 })
   })
 
+  it('mints a key for an unkeyed request and returns it for safe retry', async () => {
+    const res = await post({ ...BASE, target: 'all' })
+    expect(res.status).toBe(200)
+    const minted = mockSend.mock.calls[0][0].idempotencyKey as string
+    expect(minted).toMatch(/^[A-Za-z0-9_-]{1,128}$/)
+    expect(res.headers.get('Idempotency-Key')).toBe(minted)
+    const body = await res.json()
+    expect(body.data).toMatchObject({
+      idempotencyKey: minted,
+      idempotencyKeyGenerated: true,
+    })
+  })
+
+  it('mints a fresh key per unkeyed request so identical repeats stay new broadcasts', async () => {
+    await post({ ...BASE, target: 'all' })
+    await post({ ...BASE, target: 'all' })
+    const first = mockSend.mock.calls[0][0].idempotencyKey as string
+    const second = mockSend.mock.calls[1][0].idempotencyKey as string
+    expect(first).toBeTruthy()
+    expect(second).toBeTruthy()
+    expect(second).not.toBe(first)
+  })
+
+  it('marks a client-supplied key as not generated', async () => {
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    const body = await res.json()
+    expect(body.data).toMatchObject({ idempotencyKey: 'key-1', idempotencyKeyGenerated: false })
+  })
+
+  it('returns the minted key on a post-send 500 so the retry can resume', async () => {
+    mockSend.mockRejectedValueOnce(new Error('pool timeout after chunk 1 committed'))
+    const res = await post({ ...BASE, target: 'all' })
+    expect(res.status).toBe(500)
+    const minted = mockSend.mock.calls[0][0].idempotencyKey as string
+    expect(minted).toBeTruthy()
+    expect(res.headers.get('Idempotency-Key')).toBe(minted)
+    const body = await res.json()
+    expect(body.error.code).toBe('INTERNAL_ERROR')
+    expect(body.error.details).toMatchObject({
+      idempotencyKey: minted,
+      retryWithSameIdempotencyKey: true,
+    })
+    expect(JSON.stringify(body)).not.toContain('pool timeout')
+
+    // The documented operator retry: same payload + returned key.
+    mockSend.mockResolvedValue({
+      created: 1,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 1,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: 'nb_abc',
+      actorDropped: false,
+    })
+    const retry = await post({ ...BASE, target: 'all', idempotencyKey: minted })
+    expect(retry.status).toBe(200)
+    expect(mockSend.mock.calls[1][0]).toMatchObject({ idempotencyKey: minted })
+    const retryBody = await retry.json()
+    expect(retryBody.data).toMatchObject({ alreadyDelivered: 1, idempotencyKeyGenerated: false })
+  })
+
+  it('returns the key when only the audit write fails after a successful send', async () => {
+    mockLogAction.mockRejectedValueOnce(new Error('audit table locked'))
+    const res = await post({ ...BASE, target: 'all' })
+    expect(res.status).toBe(500)
+    const minted = mockSend.mock.calls[0][0].idempotencyKey as string
+    expect(res.headers.get('Idempotency-Key')).toBe(minted)
+    const body = await res.json()
+    expect(body.error.details).toMatchObject({ idempotencyKey: minted })
+  })
+
+  it('echoes the key on a 409 conflict', async () => {
+    mockSend.mockRejectedValue(
+      Object.assign(new Error('conflict'), { code: 'IDEMPOTENCY_CONFLICT', status: 409 }),
+    )
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    expect(res.status).toBe(409)
+    expect(res.headers.get('Idempotency-Key')).toBe('key-1')
+    const body = await res.json()
+    expect(body.error.details).toMatchObject({ idempotencyKey: 'key-1' })
+  })
+
+  it('does not mint or echo a key when validation fails before any send', async () => {
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'bad key!' })
+    expect(res.status).toBe(422)
+    expect(res.headers.get('Idempotency-Key')).toBeNull()
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('treats an empty Idempotency-Key header as absent and mints instead', async () => {
+    const res = await postWithHeaders({ ...BASE, target: 'all' }, { 'Idempotency-Key': '' })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.data.idempotencyKeyGenerated).toBe(true)
+    expect(body.data.idempotencyKey).toMatch(/^[A-Za-z0-9_-]{1,128}$/)
+  })
+
+  it('rejects a null body idempotencyKey instead of treating it as absent', async () => {
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: null })
+    expect(res.status).toBe(422)
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('a typo’d key field cannot silently disable retry safety: a key is minted and returned', async () => {
+    const res = await post({ ...BASE, target: 'all', idempotencykey: 'caller-key' })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.data.idempotencyKeyGenerated).toBe(true)
+    expect(body.data.idempotencyKey).not.toBe('caller-key')
+  })
+
   it('surfaces alreadyDelivered/failed from the service honestly', async () => {
     mockSend.mockResolvedValue({
       created: 0,

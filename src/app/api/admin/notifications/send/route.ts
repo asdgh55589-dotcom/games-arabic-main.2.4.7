@@ -44,8 +44,11 @@ const SendNotificationSchema = z
     // `Idempotency-Key` header, mirroring /api/reports; unlike that
     // fail-open response cache, an invalid key here is a 422 — silently
     // ignoring it would reintroduce the duplicate-on-retry hazard the
-    // caller explicitly asked to avoid. Without a key a retry is a new
-    // broadcast and duplicates committed chunks.
+    // caller explicitly asked to avoid. When the caller supplies no
+    // key the route mints one (see below) and returns it, so a retry
+    // that reuses the returned key resumes instead of duplicating
+    // committed chunks; a retry that does not reuse it is still a new
+    // broadcast.
     idempotencyKey: z.string().regex(BROADCAST_IDEMPOTENCY_KEY_RE).optional(),
   })
   .superRefine((body, ctx) => {
@@ -63,6 +66,12 @@ function validationError(req: NextRequest, message: string, details: unknown) {
 }
 
 export async function POST(req: NextRequest) {
+  // Set only once the send is about to start (partial commit possible
+  // from that point). Echoed on post-send failures so the caller can
+  // retry with the same key and resume instead of duplicating chunks
+  // that already committed. Stays undefined for auth/validation
+  // failures, where nothing was sent and no key is needed.
+  let retryIdempotencyKey: string | undefined
   try {
     // P3: الإرسال الجماعي لا يقلّ صلاحيةً عن تحرير القوالب (requireManager).
     // كان requireAdmin — أي أن المدير (admin) كان يُمنع من تعديل القالب لكنه يقدر
@@ -116,7 +125,18 @@ export async function POST(req: NextRequest) {
         fieldErrors: {},
       })
     }
-    const effectiveIdempotencyKey = idempotencyKey ?? headerKey
+    // Server-minted fallback: an unkeyed request still gets a durable
+    // broadcast identity, returned in the `Idempotency-Key` header and
+    // `data.idempotencyKey` (and on post-send 500s, in
+    // `error.details.idempotencyKey`). Retrying with that key resumes;
+    // retrying without it mints a fresh key, i.e. a genuinely new
+    // broadcast — the pre-existing unkeyed semantics, so intentional
+    // identical repeats are never suppressed. This cannot help when
+    // the response itself is lost (timeout/process death): the minted
+    // key never reaches the caller, so callers that retry blindly
+    // must still supply their own key up front.
+    const clientIdempotencyKey = idempotencyKey ?? headerKey
+    const effectiveIdempotencyKey = clientIdempotencyKey ?? crypto.randomUUID()
     if (!target) {
       return validationError(req, 'حدد المستلمين بشكل صحيح', {
         formErrors: ['حدد المستلمين بشكل صحيح'],
@@ -175,6 +195,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    retryIdempotencyKey = effectiveIdempotencyKey
     const result = await sendNotification({
       type: type || NotificationType.SystemAlert,
       title,
@@ -230,11 +251,14 @@ export async function POST(req: NextRequest) {
         broadcastId: result.broadcastId ?? null,
         actorDropped: result.actorDropped ?? false,
         channels: effectiveChannels,
+        // Additive: the key this broadcast ran under. Reuse it to
+        // retry/resume this exact broadcast; omit it (or mint a new
+        // one) for a genuinely new broadcast.
+        idempotencyKey: effectiveIdempotencyKey,
+        idempotencyKeyGenerated: clientIdempotencyKey === undefined,
       },
     })
-    if (effectiveIdempotencyKey) {
-      response.headers.set('Idempotency-Key', effectiveIdempotencyKey)
-    }
+    response.headers.set('Idempotency-Key', effectiveIdempotencyKey)
     return response
   } catch (error) {
     const status = (error as { status?: number })?.status
@@ -244,14 +268,16 @@ export async function POST(req: NextRequest) {
     // conflicting broadcast identity; the caller must pick a new key
     // for a genuinely new broadcast.
     if ((error as { code?: string })?.code === 'IDEMPOTENCY_CONFLICT') {
-      return fail(
+      const response = fail(
         'IDEMPOTENCY_CONFLICT',
         'مفتاح منع التكرار مستعمل أصلاً لبثّ مختلف — استعمل مفتاحاً جديداً لبثّ جديد',
         409,
-        undefined,
+        retryIdempotencyKey ? { idempotencyKey: retryIdempotencyKey } : undefined,
         undefined,
         req.nextUrl.pathname,
       )
+      if (retryIdempotencyKey) response.headers.set('Idempotency-Key', retryIdempotencyKey)
+      return response
     }
     if ((error as { code?: string })?.code === 'INVALID_IDEMPOTENCY_KEY') {
       return validationError(req, 'مفتاح منع التكرار غير صالح', {
@@ -263,6 +289,22 @@ export async function POST(req: NextRequest) {
       { err: error, route: 'POST /api/admin/notifications/send' },
       'Failed to send notification',
     )
+    if (retryIdempotencyKey) {
+      // Earlier chunks may already have committed (or the send may
+      // have succeeded and only the audit write failed). Returning
+      // the key lets an unkeyed caller retry as a resume instead of
+      // duplicating what committed. Generic message, no raw error.
+      const response = fail(
+        'INTERNAL_ERROR',
+        'فشل إرسال الإشعار',
+        500,
+        { idempotencyKey: retryIdempotencyKey, retryWithSameIdempotencyKey: true },
+        undefined,
+        req.nextUrl.pathname,
+      )
+      response.headers.set('Idempotency-Key', retryIdempotencyKey)
+      return response
+    }
     return internalError('فشل إرسال الإشعار')
   }
 }

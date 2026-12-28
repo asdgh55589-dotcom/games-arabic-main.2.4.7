@@ -94,14 +94,26 @@ need a cursor-paginated recipient API.
 
 ## Broadcast reliability (perf/batch2-broadcast-reliability)
 
-Retry safety is opt-in via a broadcast idempotency key: body field
+Retry safety uses a broadcast idempotency key: body field
 `idempotencyKey` or `Idempotency-Key` header on the send route (1-128
 chars `[A-Za-z0-9_-]`, invalid/mismatched keys are 422, never silently
 ignored), or `NotificationEvent.idempotencyKey` in the service. The
 admin send page mints one key per exact payload, reuses it across a
-failed attempt, and clears it on success. Without a key a retry is a
-new broadcast and duplicates committed chunks — there is no safe way to
-tell it apart from a legitimate repeat of the same content.
+failed attempt, and clears it on success. If the route caller supplies
+no key, the route mints one server-side and returns it (`Idempotency-Key`
+header + `data.idempotencyKey`, `data.idempotencyKeyGenerated: true`;
+on a post-send 500, `error.details.idempotencyKey` with
+`retryWithSameIdempotencyKey: true`): retrying with that key resumes
+the same broadcast, while retrying without it mints a fresh key, i.e.
+a genuinely new broadcast that duplicates committed chunks — there is
+no safe way to tell that apart from a legitimate repeat of the same
+content, and intentional identical repeats are never suppressed. The
+minted key cannot help when the response itself is lost (timeout,
+process death), so callers that retry blindly must supply their own
+key up front. Direct service callers remain opt-in: no key there still
+means random cuid ids and duplicate-on-retry. Route broadcasts are
+therefore always keyed (deterministic ids + `data._broadcast` hashes,
+one existence read per chunk).
 
 No schema change: `Notification.id` is a String PK with a cuid default
 and no other unique constraint, so keyed sends derive deterministic ids
