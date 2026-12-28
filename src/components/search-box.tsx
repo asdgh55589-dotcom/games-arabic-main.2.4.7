@@ -261,7 +261,8 @@ export function SearchBox({
   const clearSuggestions = useCallback(() => {
     setShowSuggestions(false)
     setQ('')
-  }, [])
+    onNavigate?.()
+  }, [onNavigate])
 
   return (
     <div ref={searchRef} className="relative w-full min-w-0">
@@ -294,6 +295,10 @@ export function SearchBox({
             aria-expanded={showSuggestions && hasSuggestions}
             aria-autocomplete="list"
             aria-controls="search-suggestions"
+            role="combobox"
+            aria-activedescendant={
+              activeSuggestionIdx >= 0 ? `search-option-${activeSuggestionIdx}` : undefined
+            }
             className={cn(
               'border-white/10 bg-white/5 ps-10 pe-9 shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40',
               overlay ? 'h-12 rounded-2xl text-base' : 'h-10 rounded-full text-sm',
@@ -309,7 +314,8 @@ export function SearchBox({
                 setShowSuggestions(true)
                 inputRef.current?.focus()
               }}
-              className="absolute end-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="مسح البحث"
+              className="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-4 w-4" />
             </button>
@@ -343,6 +349,7 @@ export function SearchBox({
                   onClick={clearSuggestions}
                   onMouseEnter={() => setActiveSuggestionIdx(modIdx)}
                   role="option"
+                  id={`search-option-${modIdx}`}
                   aria-selected={activeSuggestionIdx === modIdx}
                   className={cn(
                     'flex items-center gap-3 px-4 py-3 transition-colors',
@@ -380,25 +387,33 @@ export function SearchBox({
               <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 🎮 الألعاب ({suggestions.games.length})
               </div>
-              {suggestions.games.map((g) => (
-                <Link
-                  key={g.id}
-                  href={g.slug ? `/games/${g.slug}` : `/search?q=${encodeURIComponent(g.name)}`}
-                  onClick={clearSuggestions}
-                  role="option"
-                  aria-selected={false}
-                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-foreground">
-                      {highlight(g.name, q)}
-                    </div>
-                    {g.platform && (
-                      <div className="truncate text-xs text-muted-foreground">{g.platform}</div>
+              {suggestions.games.map((g, gi) => {
+                const idx = suggestions.mods.length + gi
+                return (
+                  <Link
+                    key={g.id}
+                    href={g.slug ? `/games/${g.slug}` : `/search?q=${encodeURIComponent(g.name)}`}
+                    onClick={clearSuggestions}
+                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    role="option"
+                    id={`search-option-${idx}`}
+                    aria-selected={activeSuggestionIdx === idx}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
                     )}
-                  </div>
-                </Link>
-              ))}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        {highlight(g.name, q)}
+                      </div>
+                      {g.platform && (
+                        <div className="truncate text-xs text-muted-foreground">{g.platform}</div>
+                      )}
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           )}
 
@@ -409,31 +424,39 @@ export function SearchBox({
                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 الفرق ({suggestions.teams?.length})
               </div>
-              {suggestions.teams?.map((t) => (
-                <Link
-                  key={t.id}
-                  href={
-                    (t as { slug?: string }).slug
-                      ? `/teams/${(t as { slug?: string }).slug}`
-                      : `/teams/${encodeURIComponent(t.name)}`
-                  }
-                  onClick={clearSuggestions}
-                  role="option"
-                  aria-selected={false}
-                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-foreground">
-                      {highlight(t.name, q)}
-                    </div>
-                    {typeof t.modCount === 'number' && (
-                      <div className="truncate text-xs text-muted-foreground">
-                        {t.modCount} تعريب
-                      </div>
+              {suggestions.teams?.map((t, ti) => {
+                const idx = suggestions.mods.length + suggestions.games.length + ti
+                return (
+                  <Link
+                    key={t.id}
+                    href={
+                      (t as { slug?: string }).slug
+                        ? `/teams/${(t as { slug?: string }).slug}`
+                        : `/teams/${encodeURIComponent(t.name)}`
+                    }
+                    onClick={clearSuggestions}
+                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    role="option"
+                    id={`search-option-${idx}`}
+                    aria-selected={activeSuggestionIdx === idx}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
                     )}
-                  </div>
-                </Link>
-              ))}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        {highlight(t.name, q)}
+                      </div>
+                      {typeof t.modCount === 'number' && (
+                        <div className="truncate text-xs text-muted-foreground">
+                          {t.modCount} تعريب
+                        </div>
+                      )}
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           )}
 
@@ -444,25 +467,37 @@ export function SearchBox({
                 <User className="h-3.5 w-3.5 text-muted-foreground" />
                 المستخدمون ({suggestions.users?.length})
               </div>
-              {suggestions.users?.map((u) => (
-                <Link
-                  key={u.id}
-                  href={`/profile/${encodeURIComponent(u.username)}`}
-                  onClick={clearSuggestions}
-                  role="option"
-                  aria-selected={false}
-                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-foreground">
-                      {highlight(u.displayName || u.username, q)}
+              {suggestions.users?.map((u, ui) => {
+                const idx =
+                  suggestions.mods.length +
+                  suggestions.games.length +
+                  (suggestions.teams?.length ?? 0) +
+                  ui
+                return (
+                  <Link
+                    key={u.id}
+                    href={`/profile/${encodeURIComponent(u.username)}`}
+                    onClick={clearSuggestions}
+                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    role="option"
+                    id={`search-option-${idx}`}
+                    aria-selected={activeSuggestionIdx === idx}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
+                    )}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        {highlight(u.displayName || u.username, q)}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground" dir="ltr">
+                        @{u.username}
+                      </div>
                     </div>
-                    <div className="truncate text-xs text-muted-foreground" dir="ltr">
-                      @{u.username}
-                    </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                )
+              })}
             </div>
           )}
 
@@ -500,6 +535,7 @@ export function SearchBox({
               onClick={() => {
                 setQ(r)
                 setShowSuggestions(false)
+                onNavigate?.()
                 router.push(`/search?q=${encodeURIComponent(r)}`)
               }}
               className="flex w-full items-center gap-2 px-4 py-2.5 text-right text-sm text-foreground transition-colors hover:bg-accent/50"
@@ -525,7 +561,7 @@ export function SearchBox({
           جارٍ البحث…
         </div>
       )}
-      {showSuggestions && q.trim() && searchStatus === 'error' && (
+      {showSuggestions && q.trim() && searchStatus === 'error' && !hasSuggestions && (
         <div
           role="alert"
           className={cn(
@@ -565,6 +601,7 @@ export function SearchBox({
                       pushRecent(t)
                       router.push(`/search?q=${encodeURIComponent(t)}`)
                       setShowSuggestions(false)
+                      onNavigate?.()
                     }}
                     className="rounded-full border border-border bg-secondary/50 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                   >

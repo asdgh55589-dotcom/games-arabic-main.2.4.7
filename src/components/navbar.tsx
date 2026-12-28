@@ -63,6 +63,15 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
     setActive(false)
     requestAnimationFrame(() => triggerRef.current?.focus())
   }
+  // Modal behaviour: lock body scroll while the overlay is open.
+  useEffect(() => {
+    if (!active) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [active])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -114,6 +123,21 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
               if (e.key === 'Escape') {
                 e.preventDefault()
                 closeSearch()
+              }
+              if (e.key === 'Tab') {
+                // Focus trap: cycle within the dialog.
+                const focusables =
+                  e.currentTarget.querySelectorAll<HTMLElement>('input, button, a[href]')
+                if (focusables.length === 0) return
+                const first = focusables[0]
+                const last = focusables[focusables.length - 1]
+                if (e.shiftKey && document.activeElement === first) {
+                  e.preventDefault()
+                  last.focus()
+                } else if (!e.shiftKey && document.activeElement === last) {
+                  e.preventDefault()
+                  first.focus()
+                }
               }
             }}
           >

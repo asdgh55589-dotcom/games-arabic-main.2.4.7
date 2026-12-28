@@ -56,6 +56,16 @@ describe('smart search overlay (Batch 1.3)', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/games/gta-v'))
   })
 
+  it('clicking a result closes the overlay via onNavigate', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => result }) as never
+    const onNavigate = jest.fn()
+    render(<SearchBox variant="overlay" onNavigate={onNavigate} />)
+    fireEvent.change(screen.getByLabelText('ابحث عن تعريب'), { target: { value: 'gta' } })
+    const options = await screen.findAllByRole('option')
+    fireEvent.click(options[0])
+    expect(onNavigate).toHaveBeenCalled()
+  })
+
   it('shows an error state when the API fails and Escape closes the overlay', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 }) as never
     const onClose = jest.fn()
