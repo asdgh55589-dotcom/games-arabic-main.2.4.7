@@ -145,7 +145,18 @@ describe('broadcast fan-out query counts (synthetic)', () => {
     })
 
     const chunks = Math.ceil(10_000 / NOTIFICATION_FANOUT_CHUNK_SIZE)
-    expect(result).toEqual({ created: 10_000, skipped: 0, queued: 0, deduplicated: 0 })
+    expect(result).toEqual({
+      created: 10_000,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
     expect(mockDb.notificationPreference.findMany).toHaveBeenCalledTimes(chunks)
     expect(mockDb.user.findMany).toHaveBeenCalledTimes(chunks)
     // system_alert has no dedup window: no groupBy at all, as before.
@@ -178,7 +189,18 @@ describe('broadcast fan-out query counts (synthetic)', () => {
       recipients: recipients(all, ['in_app', 'email', 'telegram']),
     })
 
-    expect(result).toEqual({ created: 1000, skipped: 0, queued: 2000, deduplicated: 0 })
+    expect(result).toEqual({
+      created: 1000,
+      skipped: 0,
+      queued: 2000,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
     const jobRows = mockDb.notificationJob.createMany.mock.calls.flatMap((c) => c[0].data)
     const logRows = mockDb.notificationLog.createMany.mock.calls.flatMap((c) => c[0].data)
     expect(jobRows).toHaveLength(3000)
@@ -223,7 +245,18 @@ describe('broadcast fan-out query counts (synthetic)', () => {
       message: 'm',
       recipients: [],
     })
-    expect(result).toEqual({ created: 0, skipped: 0, queued: 0, deduplicated: 0 })
+    expect(result).toEqual({
+      created: 0,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
     expect(mockDb.user.findMany).not.toHaveBeenCalled()
     expect(mockDb.$transaction).not.toHaveBeenCalled()
   })
@@ -273,7 +306,18 @@ describe('broadcast fan-out semantics parity', () => {
       ],
     })
 
-    expect(result).toEqual({ created: 2, skipped: 3, queued: 2, deduplicated: 1 })
+    expect(result).toEqual({
+      created: 2,
+      skipped: 3,
+      queued: 2,
+      deduplicated: 1,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
     const rows = mockDb.notification.createManyAndReturn.mock.calls.flatMap((c) => c[0].data)
     expect(rows.map((r: { userId: string }) => r.userId)).toEqual(['a', 'f'])
     const jobRows = mockDb.notificationJob.createMany.mock.calls.flatMap((c) => c[0].data)
@@ -295,7 +339,18 @@ describe('broadcast fan-out semantics parity', () => {
       recipients: recipients(['a'], ['in_app', 'email']),
     })
 
-    expect(result).toEqual({ created: 0, skipped: 1, queued: 0, deduplicated: 0 })
+    expect(result).toEqual({
+      created: 0,
+      skipped: 1,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
     expect(mockDb.notificationTemplate.findFirst).not.toHaveBeenCalled()
     expect(mockDb.$transaction).not.toHaveBeenCalled()
   })

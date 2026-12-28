@@ -57,6 +57,19 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 
 export type NotificationChannel = 'in_app' | 'email' | 'telegram'
 
+/**
+ * Broadcast idempotency key contract — mirrors src/lib/idempotency.ts
+ * (the `Idempotency-Key` header pattern): 1-128 chars of [A-Za-z0-9_-].
+ * Unlike that Redis response cache, the broadcast key is bound durably to
+ * deterministic Notification primary keys in service.ts, so a retry after
+ * a partial fan-out resumes instead of duplicating committed chunks.
+ */
+export const BROADCAST_IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{1,128}$/
+
+export function isValidBroadcastIdempotencyKey(key: unknown): key is string {
+  return typeof key === 'string' && BROADCAST_IDEMPOTENCY_KEY_RE.test(key)
+}
+
 export interface NotificationRecipient {
   userId: string
   channels: NotificationChannel[]
@@ -83,4 +96,17 @@ export interface NotificationEvent {
    * متعدد الأحداث). الافتراضي: تُطبَّق نافذة النوع من سياسة domain.
    */
   skipDeduplication?: boolean
+  /**
+   * Opt-in broadcast identity. When set, each recipient's Notification id
+   * is derived deterministically from (actorId, idempotencyKey, userId,
+   * occurrence), so retrying the same broadcast after a partial failure
+   * inserts only the recipients that never committed — no duplicates, no
+   * duplicate jobs/logs. The key is bound to a hash of the content:
+   * reusing it with different content/channels is a conflict (409 at the
+   * route), never a silent suppression. Without a key, ids stay random
+   * cuids and a retry cannot be told apart from a legitimate repeat
+   * broadcast of the same content, so it duplicates — callers that retry
+   * MUST supply a key (and a stable actorId, which scopes the key).
+   */
+  idempotencyKey?: string
 }

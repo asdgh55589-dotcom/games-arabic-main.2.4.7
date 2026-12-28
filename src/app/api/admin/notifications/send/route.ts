@@ -7,7 +7,11 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { CHANNEL_ORDER } from '@/lib/notifications/admin-labels'
 import { sendNotification } from '@/lib/notifications/service'
-import { type NotificationChannel, NotificationType } from '@/lib/notifications/types'
+import {
+  BROADCAST_IDEMPOTENCY_KEY_RE,
+  type NotificationChannel,
+  NotificationType,
+} from '@/lib/notifications/types'
 import { ROLE_ORDER } from '@/lib/roles'
 
 // Batch 8 bounds. Title/message limits match POST /api/notifications
@@ -35,6 +39,14 @@ const SendNotificationSchema = z
     title: z.string().trim().min(1).max(500),
     message: z.string().trim().min(1).max(5000),
     channels: z.array(z.enum(CHANNEL_ORDER)).max(3).nullable().optional(),
+    // Optional broadcast identity for safe retry after a partial
+    // fan-out (see sendNotification). Also accepted as the
+    // `Idempotency-Key` header, mirroring /api/reports; unlike that
+    // fail-open response cache, an invalid key here is a 422 — silently
+    // ignoring it would reintroduce the duplicate-on-retry hazard the
+    // caller explicitly asked to avoid. Without a key a retry is a new
+    // broadcast and duplicates committed chunks.
+    idempotencyKey: z.string().regex(BROADCAST_IDEMPOTENCY_KEY_RE).optional(),
   })
   .superRefine((body, ctx) => {
     if (!body.target) {
@@ -83,10 +95,28 @@ export async function POST(req: NextRequest) {
       if (flat.fieldErrors.userIds) {
         return validationError(req, 'قائمة المستلمين غير صالحة أو تتجاوز 500 مستخدم', flat)
       }
+      if (flat.fieldErrors.idempotencyKey) {
+        return validationError(req, 'مفتاح منع التكرار غير صالح', flat)
+      }
       return validationError(req, 'بيانات الإشعار غير صالحة', flat)
     }
 
-    const { target, role, userIds, type, title, message, channels } = parsed.data
+    const { target, role, userIds, type, title, message, channels, idempotencyKey } = parsed.data
+
+    const headerKey = req.headers.get('Idempotency-Key')?.trim() || undefined
+    if (headerKey !== undefined && !BROADCAST_IDEMPOTENCY_KEY_RE.test(headerKey)) {
+      return validationError(req, 'مفتاح منع التكرار غير صالح', {
+        formErrors: ['مفتاح منع التكرار غير صالح'],
+        fieldErrors: {},
+      })
+    }
+    if (headerKey !== undefined && idempotencyKey !== undefined && headerKey !== idempotencyKey) {
+      return validationError(req, 'مفتاح منع التكرار في الترويسة يختلف عن الجسم', {
+        formErrors: ['مفتاح منع التكرار في الترويسة يختلف عن الجسم'],
+        fieldErrors: {},
+      })
+    }
+    const effectiveIdempotencyKey = idempotencyKey ?? headerKey
     if (!target) {
       return validationError(req, 'حدد المستلمين بشكل صحيح', {
         formErrors: ['حدد المستلمين بشكل صحيح'],
@@ -101,6 +131,9 @@ export async function POST(req: NextRequest) {
     // id فقط: username/displayName كانت تُجلب هنا ثم تُرمى (المسار يستخدم
     // id والعدد فقط) وتُجلب ثانية داخل sendNotification لمتغيرات القالب.
     let recipients: { id: string }[] = []
+    // Explicit ids that match no user: reported as failures below
+    // instead of vanishing silently from the counts.
+    let missingExplicitIds: string[] = []
 
     if (target === 'all') {
       recipients = await db.user.findMany({
@@ -113,10 +146,13 @@ export async function POST(req: NextRequest) {
         select: { id: true },
       })
     } else if (target === 'users' && userIds?.length) {
+      const requestedIds = [...new Set(userIds)]
       recipients = await db.user.findMany({
-        where: { id: { in: [...new Set(userIds)] } },
+        where: { id: { in: requestedIds } },
         select: { id: true },
       })
+      const foundIds = new Set(recipients.map((r) => r.id))
+      missingExplicitIds = requestedIds.filter((id) => !foundIds.has(id))
     } else {
       return validationError(req, 'حدد المستلمين بشكل صحيح', {
         formErrors: ['حدد المستلمين بشكل صحيح'],
@@ -129,7 +165,11 @@ export async function POST(req: NextRequest) {
         'VALIDATION_ERROR',
         'لا يوجد مستلمون',
         422,
-        { formErrors: ['لا يوجد مستلمون'], fieldErrors: {} },
+        {
+          formErrors: ['لا يوجد مستلمون'],
+          fieldErrors: {},
+          ...(missingExplicitIds.length > 0 ? { missingUserIds: missingExplicitIds } : {}),
+        },
         undefined,
         req.nextUrl.pathname,
       )
@@ -142,7 +182,14 @@ export async function POST(req: NextRequest) {
       recipients: recipients.map((r) => ({ userId: r.id, channels: effectiveChannels })),
       actorId: admin.id,
       data: { sentBy: admin.username, target },
+      idempotencyKey: effectiveIdempotencyKey,
     })
+
+    const failures = [
+      ...missingExplicitIds.map((userId) => ({ userId, reason: 'recipient_not_found' })),
+      ...(result.failures ?? []),
+    ]
+    const failedCount = missingExplicitIds.length + (result.failed ?? 0)
 
     await logAction({
       userId: admin.id,
@@ -152,11 +199,15 @@ export async function POST(req: NextRequest) {
       details: JSON.stringify({
         target,
         role: role || null,
-        recipientsCount: recipients.length,
+        recipientsCount: recipients.length + missingExplicitIds.length,
         createdCount: result.created,
         skippedCount: result.skipped,
         queuedCount: result.queued,
         deduplicatedCount: result.deduplicated,
+        alreadyDeliveredCount: result.alreadyDelivered ?? 0,
+        failedCount,
+        broadcastId: result.broadcastId ?? null,
+        actorDropped: result.actorDropped ?? false,
         channels: effectiveChannels,
         title,
       }),
@@ -166,19 +217,48 @@ export async function POST(req: NextRequest) {
     // `sent` كان دائماً يساوي عدد المستلمين المطابقين، أي رقم لا علاقة له بما حدث فعلاً.
     // نُرجع ما أُنشئ وما تخطّي وما دخل الطابور بانتظار عامل التصريف (cron)
     // وما استبعدته نافذة منع التكرار.
-    return NextResponse.json({
+    const response = NextResponse.json({
       data: {
         created: result.created,
         skipped: result.skipped,
         queued: result.queued,
         deduplicated: result.deduplicated,
+        alreadyDelivered: result.alreadyDelivered ?? 0,
+        failed: failedCount,
+        failures,
+        failuresTruncated: result.failuresTruncated ?? false,
+        broadcastId: result.broadcastId ?? null,
+        actorDropped: result.actorDropped ?? false,
         channels: effectiveChannels,
       },
     })
+    if (effectiveIdempotencyKey) {
+      response.headers.set('Idempotency-Key', effectiveIdempotencyKey)
+    }
+    return response
   } catch (error) {
     const status = (error as { status?: number })?.status
     if (status === 401) return unauthorized('سجّل الدخول أولاً')
     if (status === 403) return forbidden('غير مصرح — هذه الصفحة للمديرين فقط')
+    // Same key, different payload: nothing was written for the
+    // conflicting broadcast identity; the caller must pick a new key
+    // for a genuinely new broadcast.
+    if ((error as { code?: string })?.code === 'IDEMPOTENCY_CONFLICT') {
+      return fail(
+        'IDEMPOTENCY_CONFLICT',
+        'مفتاح منع التكرار مستعمل أصلاً لبثّ مختلف — استعمل مفتاحاً جديداً لبثّ جديد',
+        409,
+        undefined,
+        undefined,
+        req.nextUrl.pathname,
+      )
+    }
+    if ((error as { code?: string })?.code === 'INVALID_IDEMPOTENCY_KEY') {
+      return validationError(req, 'مفتاح منع التكرار غير صالح', {
+        formErrors: ['مفتاح منع التكرار غير صالح'],
+        fieldErrors: {},
+      })
+    }
     logger.error(
       { err: error, route: 'POST /api/admin/notifications/send' },
       'Failed to send notification',

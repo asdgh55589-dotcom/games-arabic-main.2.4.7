@@ -299,3 +299,131 @@ describe('POST /api/admin/notifications/send — unexpected failure', () => {
     expect(mockSend).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('POST /api/admin/notifications/send — idempotency + poison reporting', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    // The audit-failure test above leaves a rejected implementation behind.
+    mockLogAction.mockResolvedValue(undefined)
+    mockRequireManager.mockResolvedValue(ADMIN)
+    mockUserFindMany.mockResolvedValue([{ id: 'u1' }, { id: 'u2' }])
+    mockSend.mockResolvedValue({
+      created: 2,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: 'nb_abc',
+      actorDropped: false,
+    })
+  })
+
+  function postWithHeaders(body: unknown, headers: Record<string, string>) {
+    return POST(
+      new NextRequest('http://localhost/api/admin/notifications/send', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', ...headers },
+      }),
+    )
+  }
+
+  it('passes a body idempotencyKey through and echoes it', async () => {
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    expect(res.status).toBe(200)
+    expect(mockSend.mock.calls[0][0]).toMatchObject({ idempotencyKey: 'key-1' })
+    expect(res.headers.get('Idempotency-Key')).toBe('key-1')
+    const body = await res.json()
+    expect(body.data).toMatchObject({ broadcastId: 'nb_abc', alreadyDelivered: 0, failed: 0 })
+  })
+
+  it('accepts the Idempotency-Key header', async () => {
+    const res = await postWithHeaders(
+      { ...BASE, target: 'all' },
+      { 'Idempotency-Key': 'header-key' },
+    )
+    expect(res.status).toBe(200)
+    expect(mockSend.mock.calls[0][0]).toMatchObject({ idempotencyKey: 'header-key' })
+  })
+
+  it('rejects an invalid key instead of silently ignoring it', async () => {
+    const bodyRes = await post({ ...BASE, target: 'all', idempotencyKey: 'bad key!' })
+    expect(bodyRes.status).toBe(422)
+    const headerRes = await postWithHeaders(
+      { ...BASE, target: 'all' },
+      { 'Idempotency-Key': 'bad key!' },
+    )
+    expect(headerRes.status).toBe(422)
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('rejects header/body key mismatch', async () => {
+    const res = await postWithHeaders(
+      { ...BASE, target: 'all', idempotencyKey: 'key-1' },
+      { 'Idempotency-Key': 'key-2' },
+    )
+    expect(res.status).toBe(422)
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('maps a payload conflict to 409', async () => {
+    mockSend.mockRejectedValue(
+      Object.assign(new Error('conflict'), { code: 'IDEMPOTENCY_CONFLICT', status: 409 }),
+    )
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    expect(res.status).toBe(409)
+    const body = await res.json()
+    expect(body.error.code).toBe('IDEMPOTENCY_CONFLICT')
+    expect(mockLogAction).not.toHaveBeenCalled()
+  })
+
+  it('reports explicit userIds that match no user as failures', async () => {
+    mockUserFindMany.mockResolvedValue([{ id: 'u1' }])
+    mockSend.mockResolvedValue({
+      created: 1,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 0,
+      failed: 0,
+      failures: [],
+      failuresTruncated: false,
+      broadcastId: null,
+      actorDropped: false,
+    })
+    const res = await post({ ...BASE, target: 'users', userIds: ['u1', 'ghost', 'ghost'] })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.data.failed).toBe(1)
+    expect(body.data.failures).toEqual([{ userId: 'ghost', reason: 'recipient_not_found' }])
+    const audit = JSON.parse(mockLogAction.mock.calls[0][0].details)
+    expect(audit).toMatchObject({ recipientsCount: 2, failedCount: 1 })
+  })
+
+  it('surfaces alreadyDelivered/failed from the service honestly', async () => {
+    mockSend.mockResolvedValue({
+      created: 0,
+      skipped: 0,
+      queued: 0,
+      deduplicated: 0,
+      alreadyDelivered: 2,
+      failed: 1,
+      failures: [{ userId: 'u9', reason: 'foreign_key_violation' }],
+      failuresTruncated: false,
+      broadcastId: 'nb_abc',
+      actorDropped: true,
+    })
+    const res = await post({ ...BASE, target: 'all', idempotencyKey: 'key-1' })
+    const body = await res.json()
+    expect(body.data).toMatchObject({
+      created: 0,
+      alreadyDelivered: 2,
+      failed: 1,
+      actorDropped: true,
+    })
+    expect(body.data.failures).toEqual([{ userId: 'u9', reason: 'foreign_key_violation' }])
+  })
+})

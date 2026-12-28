@@ -91,3 +91,46 @@ stay committed and the error still propagates (route 500, no audit).
 The route selects recipient `id` only. Residual: the route still
 materializes the full recipient id list (ids only); streaming it would
 need a cursor-paginated recipient API.
+
+## Broadcast reliability (perf/batch2-broadcast-reliability)
+
+Retry safety is opt-in via a broadcast idempotency key: body field
+`idempotencyKey` or `Idempotency-Key` header on the send route (1-128
+chars `[A-Za-z0-9_-]`, invalid/mismatched keys are 422, never silently
+ignored), or `NotificationEvent.idempotencyKey` in the service. The
+admin send page mints one key per exact payload, reuses it across a
+failed attempt, and clears it on success. Without a key a retry is a
+new broadcast and duplicates committed chunks — there is no safe way to
+tell it apart from a legitimate repeat of the same content.
+
+No schema change: `Notification.id` is a String PK with a cuid default
+and no other unique constraint, so keyed sends derive deterministic ids
+`nb_<scope>_<hash(scope:userId:occurrence)>` where scope =
+hash(actorId + key). Only hashes are stored (`data._broadcast`:
+scope/payloadHash/rowHash), never the raw key. The payload hash binds
+type/title/message/data/target/actor (recipient list excluded, so an
+`all`/`role` retry after new signups resumes and reaches the new
+users; channels are bound per row). Same key with different
+content/channels is a 409 `IDEMPOTENCY_CONFLICT` before any write of
+that chunk (an upfront PK-range probe catches content changes before
+the first write). Keyed chunks add one existence read per chunk
+(N=10000: 122 queries vs 101 unkeyed, vs the 30003 pre-chunking
+baseline); already-present recipients count as `alreadyDelivered` and
+get no new notification/job/log rows, including under concurrent
+same-key attempts (`skipDuplicates` + in-transaction hash verification
+of skipped rows). `NotificationBatch`/`batchId` exist in the schema
+but have no writer; they are not used here.
+
+Poison isolation: recipients that do not exist count as explicit
+`failed` entries (`recipient_not_found`, including explicit `userIds`
+matching no user at the route), and a missing actor is dropped
+(`actorDropped`, matching the schema's `onDelete: SetNull`) instead of
+FK-failing every chunk. A constraint/data error during a chunk write
+(FK race-delete, value-too-long, ...) bisects the chunk recursively so
+only the poison rows fail (`failures: [{userId, reason}]`, list capped
+at 1000 with `failuresTruncated`, `failed` count exact); valid rows
+commit with their jobs/logs. Infrastructure errors (pool timeout,
+connection, transaction timeout) still propagate after earlier chunks
+commit — retry with the same key to resume. Counts always reconcile:
+created + skipped + deduplicated + alreadyDelivered + failed =
+recipients.
