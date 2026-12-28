@@ -186,6 +186,13 @@ export function SearchBox({
     return () => document.removeEventListener('keydown', handler)
   }, [showSuggestions])
 
+  useEffect(() => {
+    if (activeSuggestionIdx >= 0)
+      document
+        .getElementById(`search-option-${activeSuggestionIdx}`)
+        ?.scrollIntoView({ block: 'nearest' })
+  }, [activeSuggestionIdx])
+
   const hasSuggestions =
     suggestions.mods.length > 0 ||
     suggestions.games.length > 0 ||
@@ -297,7 +304,9 @@ export function SearchBox({
             aria-controls="search-suggestions"
             role="combobox"
             aria-activedescendant={
-              activeSuggestionIdx >= 0 ? `search-option-${activeSuggestionIdx}` : undefined
+              showSuggestions && activeSuggestionIdx >= 0
+                ? `search-option-${activeSuggestionIdx}`
+                : undefined
             }
             className={cn(
               'border-white/10 bg-white/5 ps-10 pe-9 shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40',
@@ -506,7 +515,7 @@ export function SearchBox({
             <Link
               href={`/search?q=${encodeURIComponent(q)}`}
               onClick={clearSuggestions}
-              className="flex items-center justify-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              className="flex items-center justify-center gap-1.5 text-xs font-medium text-ga-violet hover:underline"
             >
               عرض كل النتائج لـ &quot;{q}&quot; ({totalSuggestions})
               <ChevronDown className="h-3 w-3 -rotate-90" />
