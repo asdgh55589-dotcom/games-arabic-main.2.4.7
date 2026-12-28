@@ -143,6 +143,12 @@ jest.mock('@/lib/db', () => {
         return null
       }),
     },
+    // Advisory-lock SQL is accepted but NOT simulated in this fake;
+    // lock semantics are covered by broadcast-conflict-409.test.ts.
+    $executeRaw: jest.fn(async () => {
+      count('tx.$executeRaw')
+      return 1
+    }),
     $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => {
       count('$transaction')
       state.txCalls++
@@ -583,7 +589,7 @@ describe('actor handling', () => {
 })
 
 describe('query counts (synthetic)', () => {
-  it('N=10000 keyed: one existence check per chunk over the unkeyed shape', async () => {
+  it('N=10000 keyed: preflight + existence + lock/re-probe per chunk', async () => {
     const all = ids(10_000)
     seedUsers(all)
     const started = performance.now()
@@ -592,13 +598,17 @@ describe('query counts (synthetic)', () => {
 
     expect(result.created).toBe(10_000)
     reconcile(result, 10_000)
-    // 20 chunks x (prefs + users + existence + tx + 3 bulk writes)
-    // + 1 conflict probe + 1 template load.
+    // 20 chunks x (prefs + users + preflight + existence + advisory
+    // lock + in-tx scope re-probe + tx + 3 bulk writes)
+    // + 1 upfront conflict probe + 1 template load.
     expect(state.queries).toEqual({
       'notificationPreference.findMany': 20,
       'user.findMany': 20,
-      'notification.findMany': 20,
-      'notification.findFirst': 1,
+      // 20 whole-broadcast preflight batches + 20 per-chunk existence
+      'notification.findMany': 40,
+      // 1 upfront probe + 20 in-transaction scope re-probes
+      'notification.findFirst': 21,
+      'tx.$executeRaw': 20,
       'notificationTemplate.findFirst': 1,
       $transaction: 20,
       'notification.createManyAndReturn': 20,
@@ -606,12 +616,12 @@ describe('query counts (synthetic)', () => {
       'notificationLog.createMany': 20,
     })
     // Query count excludes the $transaction wrapper, matching the
-    // PR #115 accounting (101 unkeyed): keyed adds 20 existence checks
-    // + 1 conflict probe = 122.
+    // PR #115 accounting (101 unkeyed): keyed adds 20 preflight +
+    // 20 existence + 20 locks + 20 re-probes + 1 upfront probe = 182.
     const totalQueries = Object.entries(state.queries)
       .filter(([name]) => name !== '$transaction')
       .reduce((sum, [, n]) => sum + n, 0)
-    expect(totalQueries).toBe(122)
+    expect(totalQueries).toBe(182)
     // Synthetic fake-DB timing only — reported for shape, not a DB benchmark.
     console.log(`[broadcast-reliability] N=10000 keyed fake-DB elapsed ${elapsedMs.toFixed(1)}ms`)
   })

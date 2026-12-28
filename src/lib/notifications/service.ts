@@ -171,6 +171,13 @@ function deterministicNotificationId(scope: string, userId: string, occurrence: 
   return `nb_${scope}_${sha256Hex(`${scope}:${userId}:${occurrence}`).slice(0, 32)}`
 }
 
+/** مدى المفتاح الأساسي لكل صفوف نطاق بثّ واحد: [prefix, upper). */
+function broadcastScopeRange(scope: string): { gte: string; lt: string } {
+  const prefix = `nb_${scope}_`
+  const upper = prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)
+  return { gte: prefix, lt: upper }
+}
+
 /** JSON قانوني بمفاتيح مرتبة — بصمة المحتوى لا تعتمد على ترتيب الإدخال. */
 function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
@@ -316,11 +323,8 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
   // يعني إعادة استعمال المفتاح لبثّ آخر. المدى [prefix, prefix+1)
   // يستعمل فهرس PK بدل LIKE قد يمسح الجدول.
   if (scope && payloadHash) {
-    const prefix = `nb_${scope}_`
-    const upper =
-      prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)
     const probe = await db.notification.findFirst({
-      where: { id: { gte: prefix, lt: upper } },
+      where: { id: broadcastScopeRange(scope) },
       select: { id: true, data: true },
     })
     const meta = probe ? storedBroadcastMeta(probe.data) : null
@@ -355,6 +359,41 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
     }
   }
 
+  // فحص مسبق شامل قبل أي كتابة: كل معرّفات المستلمين الحتمية تُفحص
+  // (دفعات 500 على المفتاح الأساسي) ضد بصمة المحتوى وقنوات كل صف.
+  // بدونه كان تعارض قنوات في دفعة لاحقة يُكتشف بعد التزام دفعات
+  // «طازجة» سابقة — 409 بعد كتابة جزئية. الفحص لكل دفعة داخل الحلقة
+  // يبقى كما هو (تصنيف alreadyDelivered وسباقات ما بعد الفحص)،
+  // وهذا الفحص لا يحتفظ بنتائجه حتى تبقى الذاكرة بحجم الدفعة.
+  // التكلفة: استعلام إضافي لكل دفعة في المسار المفتاحي فقط.
+  if (scope && payloadHash) {
+    for (let offset = 0; offset < recipients.length; offset += NOTIFICATION_FANOUT_CHUNK_SIZE) {
+      const batch = recipients.slice(offset, offset + NOTIFICATION_FANOUT_CHUNK_SIZE)
+      const batchIds = batch.map((recipient, i) =>
+        deterministicNotificationId(scope, recipient.userId, occurrenceByIndex[offset + i]),
+      )
+      const existing = await db.notification.findMany({
+        where: { id: { in: batchIds } },
+        select: { id: true, data: true },
+      })
+      if (existing.length === 0) continue
+      const existingById = new Map(existing.map((row) => [row.id, row.data]))
+      for (let i = 0; i < batch.length; i++) {
+        const data = existingById.get(batchIds[i])
+        if (data === undefined) continue
+        const meta = storedBroadcastMeta(data)
+        if (
+          !meta ||
+          meta.scope !== scope ||
+          meta.payloadHash !== payloadHash ||
+          meta.rowHash !== broadcastRowHash(payloadHash, batch[i].channels)
+        ) {
+          throw new BroadcastIdempotencyConflictError()
+        }
+      }
+    }
+  }
+
   // الفاعل يُتحقق منه مرة واحدة ركوباً على استعلام مستخدمي الدفعة
   // الأولى (بلا استعلام إضافي): فاعل محذوف كان سيُسقط كل دفعة بخطأ
   // FK. دلالة المخطط onDelete:SetNull تقول إن الإشعار بلا فاعل صالح،
@@ -371,6 +410,27 @@ export async function sendNotification(event: NotificationEvent): Promise<SendNo
     try {
       const outcome = await db.$transaction(
         async (tx) => {
+          if (scope && payloadHash) {
+            // قفل استشاري بمعاملة واحدة لكل دفعة على نطاق البثّ
+            // (سابقة backup.ts): محاولتان متزامنتان بنفس المفتاح لا
+            // تكتبان دفعة في الوقت نفسه، فإعادة فحص النطاق داخل
+            // القفل ترى ما التزمته المحاولة الأخرى. بدونه كانت
+            // محاولتان بمحتوى مختلف ومستلمين منفصلين تلتزمان معاً
+            // مخلوطتين تحت نطاق واحد بلا 409. القفل لدفعة واحدة لا
+            // للبثّ كله: حجز وصلة من التجمع (5) طوال بثّ غير محدود
+            // الحجم غير آمن. بقية معروفة: تعارض قنوات لا يُكتشف إلا
+            // عند بلوغ الصفوف المتنازع عليها، فقد تلتزم دفعات
+            // «طازجة» سابقة من الخاسر قبل 409.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`nb:${scope}`}))`
+            const probe = await tx.notification.findFirst({
+              where: { id: broadcastScopeRange(scope) },
+              select: { id: true, data: true },
+            })
+            const meta = probe ? storedBroadcastMeta(probe.data) : null
+            if (meta && meta.scope === scope && meta.payloadHash !== payloadHash) {
+              throw new BroadcastIdempotencyConflictError()
+            }
+          }
           const inserted = await tx.notification.createManyAndReturn({
             data: items.map((item) => item.row),
             // ON CONFLICT DO NOTHING: محاولة متزامنة بنفس المفتاح

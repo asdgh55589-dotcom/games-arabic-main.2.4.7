@@ -123,10 +123,26 @@ scope/payloadHash/rowHash), never the raw key. The payload hash binds
 type/title/message/data/target/actor (recipient list excluded, so an
 `all`/`role` retry after new signups resumes and reaches the new
 users; channels are bound per row). Same key with different
-content/channels is a 409 `IDEMPOTENCY_CONFLICT` before any write of
-that chunk (an upfront PK-range probe catches content changes before
-the first write). Keyed chunks add one existence read per chunk
-(N=10000: 122 queries vs 101 unkeyed, vs the 30003 pre-chunking
+content/channels is a 409 `IDEMPOTENCY_CONFLICT`: an upfront PK-range
+probe catches content changes, and a whole-broadcast preflight scan
+(all recipients' deterministic ids, exact-PK `findMany` in
+500-batches, payload+row hash compared) catches channel changes
+before any write — including a conflict sitting in a later chunk,
+which previously surfaced only after earlier fresh chunks committed.
+Each keyed chunk transaction also takes a per-chunk
+`pg_advisory_xact_lock(hashtext('nb:<scope>'))` (backup.ts precedent)
+and re-probes the scope payload hash inside the lock, so concurrent
+same-key attempts with different content and disjoint recipients can
+no longer both commit mixed under one scope: the second chunk to
+enter sees the first's rows and 409s with no writes of its own. The
+lock is per chunk, never held for the whole broadcast (pool is
+`connection_limit=5`). Residual: a channel conflict on contested
+recipients reached only in a later chunk can still leave the loser's
+earlier fresh chunks committed before its 409 (same payload, so the
+scope re-probe cannot distinguish it from a legitimate expansion;
+only exact-id row hashes can, when that chunk is reached). Keyed
+sends add preflight + existence + lock + re-probe per chunk
+(N=10000: 182 queries vs 101 unkeyed, vs the 30003 pre-chunking
 baseline); already-present recipients count as `alreadyDelivered` and
 get no new notification/job/log rows, including under concurrent
 same-key attempts (`skipDuplicates` + in-transaction hash verification
