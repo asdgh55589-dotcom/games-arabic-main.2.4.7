@@ -223,7 +223,6 @@ export function Navbar({ games, currentView }: NavbarProps) {
               <button
                 ref={libraryTriggerRef}
                 type="button"
-                aria-haspopup="true"
                 aria-expanded={libraryOpen}
                 aria-controls="library-mega-menu"
                 aria-current={resolvedView === 'platform' ? 'page' : undefined}
@@ -279,7 +278,6 @@ export function Navbar({ games, currentView }: NavbarProps) {
                     ))}
                     <div className="col-span-2 border-t border-white/10 pt-3 xl:col-span-3">
                       <Link
-                        role="menuitem"
                         href="/series"
                         onClick={() => setLibraryOpen(false)}
                         aria-current={
