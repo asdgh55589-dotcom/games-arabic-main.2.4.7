@@ -162,15 +162,18 @@ describe('navbar (batch 1.2)', () => {
     expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
     expect(ps2.textContent).toContain('GTA: San Andreas')
     expect(ps2.style.boxShadow).toBe('')
-    expect(ps2.className).toContain('min-h-[88px]')
+    expect(ps2.className).toContain('min-h-[68px]')
     const family = screen.getByRole('button', { name: /PlayStation/ }) as HTMLElement
-    expect(family.className).toContain('min-h-[96px]')
+    expect(family.className).toContain('min-h-[72px]')
     expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(
       '/platform/PS4',
     )
+    // سلاسل التعريبات strip sits above the hierarchy columns.
+    const seriesStrip = await screen.findByRole('region', { name: 'سلاسل التعريبات' })
+    expect(seriesStrip.compareDocumentPosition(ps4) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/mods?platform=PS4'),
       expect.anything(),

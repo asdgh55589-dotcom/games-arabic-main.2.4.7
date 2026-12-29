@@ -442,8 +442,8 @@ const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
     // Series-card shape: larger whole-button surface, icon tile + name +
     // secondary line, famous-game artwork background (PlatformArtwork), hairline
     // border, no shadow/glow.
-    'group relative flex w-full items-center gap-3.5 overflow-hidden whitespace-nowrap rounded-2xl border bg-card px-4 py-4 text-start font-bold transition-[border-color,transform] duration-150',
-    level === 1 ? 'min-h-[96px] text-lg leading-7' : 'min-h-[88px] text-base leading-6',
+    'group relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-2xl border bg-card px-4 py-2.5 text-start font-bold transition-[border-color,transform] duration-150',
+    level === 1 ? 'min-h-[72px] text-lg leading-7' : 'min-h-[68px] text-base leading-6',
     'ga-focus-inset',
     'motion-safe:active:scale-[0.99] hover:border-white/[0.22]',
     selected ? 'text-white' : 'text-white/90 hover:text-white',
@@ -670,13 +670,16 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="flex max-h-[calc(100dvh-6.5rem)] w-[min(1120px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="flex max-h-[calc(100dvh-6.5rem)] w-[min(1240px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
-      {/* Hierarchy stays intact: platform (L1) > generation (L2) >
-          localizations (L3). Series entries sit below the three columns
-          as their own section, replacing the old single «السلاسل» footer
-          link (its /series destination survives as عرض كل السلاسل). */}
-      <div className="grid min-h-0 flex-1 grid-cols-[18.5rem_17.5rem_minmax(0,1fr)]">
+      {/* Hierarchy stays intact below the series strip: platform (L1) >
+          generation (L2) > localizations (L3). */}
+      {/* Owner correction: سلاسل التعريبات strip sits at the very top of
+          the library menu, above the platform hierarchy columns. */}
+      <div className="shrink-0 border-b border-white/[0.07] p-3.5 pb-3">
+        <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={6} columns={3} />
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-[21rem_20rem_minmax(0,1fr)]">
         {/* L1 — families */}
         <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-3.5">
           <p className="px-2 pb-2.5 pt-1 text-[13px] font-bold text-muted-foreground">المنصة</p>
@@ -706,7 +709,7 @@ export function LibraryMenuPanel({
                     style={platformBorder(identity, selected)}
                   >
                     <PlatformArtwork artworkKey={artKey} identity={identity} selected={selected} />
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={52} />
+                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={44} />
                     <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
                     <ChevronLeft
                       className="relative h-5 w-5 shrink-0 text-white/70 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
@@ -747,7 +750,7 @@ export function LibraryMenuPanel({
                   >
                     <PlatformArtwork artworkKey={key} identity={identity} selected={selected} />
                     {isCurrent && currentBar(identity)}
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={48} />
+                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={40} />
                     <PlatformLabel
                       name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
                       sub={PLATFORM_ARTWORK[key]?.game ?? ''}
@@ -766,7 +769,7 @@ export function LibraryMenuPanel({
         {/* L3 — actual localizations in the selected category */}
         <div className="flex min-h-0 flex-col p-3.5">
           <div
-            className="group relative mb-3 flex min-h-[76px] items-center justify-between gap-2 overflow-hidden rounded-2xl border bg-card px-4 py-3"
+            className="group relative mb-3 flex min-h-[56px] items-center justify-between gap-2 overflow-hidden rounded-2xl border bg-card px-4 py-2"
             style={platformBorder(identityFor(selection.key, activeSection?.color), true)}
           >
             <PlatformArtwork
@@ -791,11 +794,6 @@ export function LibraryMenuPanel({
             <ModRows state={state} retry={retry} pathname={pathname} onNavigate={onNavigate} />
           </div>
         </div>
-      </div>
-
-      {/* Series localization entries (real counts from GET /api/series) */}
-      <div className="shrink-0 border-t border-white/[0.07] p-3.5">
-        <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={6} columns={3} />
       </div>
     </div>
   )
@@ -847,6 +845,10 @@ export function LibraryMenuMobile({
   if (level === 1) {
     return (
       <div ref={drillRef}>
+        {/* سلاسل التعريبات on top, above the platform families. */}
+        <div className="mb-3 border-b border-white/[0.07] pb-3">
+          <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={4} columns={1} />
+        </div>
         <ul className="space-y-2.5" aria-label="منصات مكتبة التعريبات">
           {LIBRARY_FAMILIES.map((f) => {
             const first = sections.find((s) => s.key === f.keys[0])
@@ -866,7 +868,7 @@ export function LibraryMenuMobile({
                     setSelection({ family: f.label, key: f.keys[0] })
                     setLevel(2)
                   }}
-                  className={cn(rowClass(isCurrentFamily, 1), 'min-h-[100px]')}
+                  className={cn(rowClass(isCurrentFamily, 1), 'min-h-[76px]')}
                   style={platformBorder(identity, isCurrentFamily)}
                 >
                   <PlatformArtwork
@@ -879,7 +881,7 @@ export function LibraryMenuMobile({
                     Icon={Icon}
                     identity={identity}
                     selected={isCurrentFamily}
-                    size={56}
+                    size={44}
                   />
                   <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
                   {isCurrentFamily && <span className="sr-only">المنصة الحالية</span>}
@@ -892,12 +894,6 @@ export function LibraryMenuMobile({
             )
           })}
         </ul>
-        {/* Series entries are reachable from the first library level,
-            below the platform families — the drill-down hierarchy itself
-            (platform > generation > localizations) is unchanged. */}
-        <div className="mt-3 border-t border-white/[0.07] pt-3">
-          <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={4} columns={1} />
-        </div>
       </div>
     )
   }
@@ -927,12 +923,12 @@ export function LibraryMenuMobile({
                     setSelection((prev) => ({ ...prev, key }))
                     setLevel(3)
                   }}
-                  className={cn(rowClass(isCurrent, 2), 'min-h-[92px]')}
+                  className={cn(rowClass(isCurrent, 2), 'min-h-[72px]')}
                   style={platformBorder(identity, isCurrent)}
                 >
                   <PlatformArtwork artworkKey={key} identity={identity} selected={isCurrent} />
                   {isCurrent && currentBar(identity)}
-                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={52} />
+                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={40} />
                   <PlatformLabel
                     name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
                     sub={PLATFORM_ARTWORK[key]?.game ?? ''}
@@ -966,7 +962,7 @@ export function LibraryMenuMobile({
         onClick={onNavigate}
         aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
         style={platformBorder(identityFor(selection.key, activeSection?.color), true)}
-        className="group relative mt-3 flex min-h-[76px] items-center justify-center overflow-hidden rounded-2xl border bg-card px-3 text-base font-bold text-white transition-[border-color] hover:border-white/[0.3] ga-focus-inset"
+        className="group relative mt-3 flex min-h-[60px] items-center justify-center overflow-hidden rounded-2xl border bg-card px-3 text-base font-bold text-white transition-[border-color] hover:border-white/[0.3] ga-focus-inset"
       >
         <PlatformArtwork
           artworkKey={selection.key}
