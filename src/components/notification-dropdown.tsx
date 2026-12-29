@@ -92,11 +92,14 @@ export function NotificationDropdown({
 
   return (
     <div
-      className="absolute right-0 top-full z-50 mt-2 w-[320px] rounded-none border-2 border-border bg-card shadow-2xl"
+      id="notification-panel"
+      role="region"
+      aria-label="الإشعارات"
+      className="absolute end-0 top-full z-50 mt-1 w-[min(320px,calc(100vw-2rem))] rounded-xl border border-border bg-popover shadow-[0_16px_40px_rgb(0_0_0/0.45)]"
       dir="rtl"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b-2 border-border px-4 py-3">
+      <div className="flex items-center justify-between border-b border-border px-4 py-2">
         <div className="flex items-center gap-2">
           <Bell className="h-4 w-4 text-gold" />
           <span className="text-sm font-bold text-foreground">الإشعارات</span>
