@@ -467,6 +467,18 @@ export function Navbar({ currentView }: NavbarProps) {
             فرق التعريب
           </Link>
           <Link
+            href="/series"
+            aria-current={
+              resolvedView === 'series' || resolvedView === 'series-detail' ? 'page' : undefined
+            }
+            className={cn(
+              primaryLinkClass(resolvedView === 'series' || resolvedView === 'series-detail'),
+              'hidden xl:flex',
+            )}
+          >
+            سلاسل التعريبات
+          </Link>
+          <Link
             href="/request"
             aria-current={pathname === '/request' ? 'page' : undefined}
             className={cn(primaryLinkClass(pathname === '/request'), 'hidden xl:flex')}
@@ -485,6 +497,8 @@ export function Navbar({ currentView }: NavbarProps) {
                     resolvedView === 'docs' ||
                       resolvedView === 'teams' ||
                       resolvedView === 'team-detail' ||
+                      resolvedView === 'series' ||
+                      resolvedView === 'series-detail' ||
                       pathname === '/request',
                   )}
                 >
@@ -508,6 +522,18 @@ export function Navbar({ currentView }: NavbarProps) {
                     }
                   >
                     فرق التعريب
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/series"
+                    aria-current={
+                      resolvedView === 'series' || resolvedView === 'series-detail'
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    سلاسل التعريبات
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -724,20 +750,20 @@ export function Navbar({ currentView }: NavbarProps) {
                     <span className="hidden xl:inline">الشروحات والأدوات</span>
                   </MobileLink>
                   <MobileLink
-                    href="/series"
-                    onClick={() => setMobileOpen(false)}
-                    isActive={resolvedView === 'series' || resolvedView === 'series-detail'}
-                  >
-                    <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    السلاسل
-                  </MobileLink>
-                  <MobileLink
                     href="/teams"
                     onClick={() => setMobileOpen(false)}
                     isActive={resolvedView === 'teams' || resolvedView === 'team-detail'}
                   >
                     <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                     فرق التعريب
+                  </MobileLink>
+                  <MobileLink
+                    href="/series"
+                    onClick={() => setMobileOpen(false)}
+                    isActive={resolvedView === 'series' || resolvedView === 'series-detail'}
+                  >
+                    <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    سلاسل التعريبات
                   </MobileLink>
                   <MobileLink
                     href="/request"
