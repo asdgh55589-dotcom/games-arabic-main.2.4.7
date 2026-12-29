@@ -62,7 +62,7 @@ function BadgePill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold leading-none shadow-sm ${className}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold leading-[1.3] ${className}`}
     >
       <Icon className="h-3 w-3" />
       {text}

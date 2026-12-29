@@ -22,7 +22,7 @@ export function GameCard({ game }: { game: GameCardData }) {
 
   return (
     <Card
-      className="mod-card group relative flex min-h-[280px] flex-col overflow-hidden border-border bg-card p-0 transition-all duration-300 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+      className="mod-card group relative flex min-h-[280px] flex-col overflow-hidden border-border bg-card p-0 transition-colors duration-150 hover:border-foreground/25"
       dir="rtl"
     >
       {/* صورة landscape — مقاس 1920×1080 (16:9) */}
@@ -34,7 +34,7 @@ export function GameCard({ game }: { game: GameCardData }) {
             fill
             src={game.thumbnailUrl}
             alt={game.name}
-            className="mod-card-image absolute z-2 max-h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="mod-card-image absolute z-2 max-h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
         </div>
@@ -82,7 +82,7 @@ export function GameCard({ game }: { game: GameCardData }) {
       {/* الشريط السفلي */}
       <Link
         href={href}
-        className="mt-auto flex min-h-9 items-center justify-center gap-x-1 rounded-b bg-secondary/50 px-3 text-xs font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+        className="mt-auto flex min-h-[44px] items-center justify-center gap-x-1 border-t border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         تصفح التعديلات
       </Link>

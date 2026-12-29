@@ -148,7 +148,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
   return (
     <Link href={`/mod/${mod.slug}`} className="group block h-full">
       <article
-        className="relative flex h-full flex-col rounded-none border-[3px] border-border bg-card shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[2px] hover:translate-y-[2px]"
+        className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors duration-150 hover:border-foreground/25"
         style={
           platformColor
             ? ({
@@ -158,9 +158,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
         }
       >
         {/* IMAGE */}
-        <div
-          className={`relative w-full overflow-hidden border-b-[3px] border-border bg-muted ${variant === 'compact' ? 'aspect-[16/9]' : 'aspect-video'}`}
-        >
+        <div className="relative aspect-video w-full overflow-hidden bg-muted">
           <Image
             src={mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE}
             alt={mod.name}
@@ -168,7 +166,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
             sizes="(max-width: 768px) 100vw, 33vw"
             quality={75}
             priority={priority}
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            className="object-cover transition-transform duration-200 motion-safe:group-hover:scale-[1.03]"
             onError={(e) => {
               const img = e.currentTarget as HTMLImageElement & { dataset: DOMStringMap }
               if (!img.dataset.fallback) {
@@ -182,17 +180,17 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
           />
           {/* Platform badge + time badge — top start (right in RTL) */}
           <div className="absolute top-2 start-2 z-20 flex flex-col items-start gap-1">
-            <span
-              className="inline-flex items-center gap-1 rounded-none border-2 border-black/50 px-1.5 py-0.5 text-[10px] font-black uppercase leading-none text-white"
-              style={{ background: platformColor || 'var(--primary)' }}
-            >
+            <span className="ga-platform-chip" dir="ltr">
+              <span
+                className="ga-platform-dot"
+                style={{ background: platformColor || 'var(--primary)' }}
+                aria-hidden="true"
+              />
               {mod.game?.platform || 'N/A'}
             </span>
             <ModTimeBadge result={badges} />
             {mod.scheduledAt && mod.workflowStatus !== 'PUBLISHED' && (
-              <span className="inline-flex items-center gap-1 rounded border border-amber-600 bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-950 shadow-md">
-                ⏰ مجدول
-              </span>
+              <span className="ga-platform-chip">مجدول</span>
             )}
           </div>
           {/* Performance badge + kebab — top end (left in RTL) */}
@@ -203,21 +201,15 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
-                      className="grid h-7 w-7 min-h-[44px] min-w-[44px] place-items-center border-[2px] border-border bg-background/80 text-muted-foreground transition-colors hover:text-foreground"
+                      className="ga-icon-hit grid h-9 w-9 place-items-center rounded-md border border-white/14 bg-background/60 text-white backdrop-blur transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       aria-label="خيارات التعريب"
                       onClick={(e) => e.preventDefault()}
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="w-48 border-[3px] border-border shadow-[4px_4px_0_0_var(--border)]"
-                  >
-                    <DropdownMenuItem
-                      disabled={bookmarkPending}
-                      onClick={handleBookmark}
-                    >
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuItem disabled={bookmarkPending} onClick={handleBookmark}>
                       {bookmarkPending ? (
                         <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                       ) : (
@@ -243,9 +235,9 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
         </div>
 
         {/* BODY */}
-        <div className="flex w-full flex-col gap-1.5 p-2 sm:gap-2 sm:p-3">
+        <div className="flex w-full flex-1 flex-col gap-2 p-3">
           {/* ZONE 1: IDENTITY */}
-          <h3 className="line-clamp-2 h-[2.6em] w-full text-xs font-bold leading-[1.3] text-foreground transition-colors group-hover:text-primary sm:text-sm">
+          <h3 className="line-clamp-2 min-h-[2.9em] w-full text-sm font-bold leading-[1.45] text-foreground transition-colors group-hover:text-ga-accent-text">
             {query
               ? highlightMatch((mod as { headline?: string }).headline || mod.name, query)
               : (mod as { headline?: string }).headline || mod.name}
@@ -254,31 +246,31 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
           {variant === 'compact' ? (
             /* COMPACT: تاريخ النشر والتحديث + شريط الإحصائيات */
             <>
-              <div className="flex w-full flex-col gap-1 border-t-2 border-border/60 bg-muted/30 px-2.5 py-2">
+              <div className="flex w-full flex-col gap-1 border-t border-border px-1 py-2">
                 <div className="flex items-center gap-1">
                   <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-12 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                  <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                     النشر
                   </span>
                   <span className="text-border">|</span>
-                  <span className="text-xs font-bold leading-[1.3] text-foreground">
+                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
                     {createdStr}
                   </span>
                 </div>
                 {showUpdated && (
                   <div className="flex items-center gap-1">
                     <History className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-12 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                    <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                       التحديث
                     </span>
                     <span className="text-border">|</span>
-                    <span className="text-xs font-bold leading-[1.3] text-foreground">
+                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
                       {updatedStr}
                     </span>
                   </div>
                 )}
               </div>
-              <div className="grid w-full grid-cols-3 border-t-2 border-border/60 pt-2">
+              <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
                 <ModStatRow mod={mod} variant="cardCompact" />
               </div>
             </>
@@ -301,14 +293,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                       router.push(`/profile/${encodeURIComponent(mod.author.username)}`)
                     }
                   }}
-                  className="group/publisher hidden w-full items-center gap-2 rounded-lg border border-amber-800/40 bg-gradient-to-l from-amber-900/20 to-orange-900/20 px-2.5 py-1.5 transition-all duration-150 hover:border-amber-600/60 hover:from-amber-900/30 hover:to-orange-900/30 cursor-pointer sm:flex"
-                  style={{ boxShadow: '0 0 0 0 rgba(217,119,6,0)' }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.boxShadow = '0 0 10px rgba(217,119,6,0.25)')
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.boxShadow = '0 0 0 0 rgba(217,119,6,0)')
-                  }
+                  className="group/publisher hidden w-full items-center gap-2 rounded-md bg-secondary px-2 py-1.5 transition-colors hover:bg-accent cursor-pointer sm:flex"
                 >
                   {mod.author.avatarUrl && (
                     <Image
@@ -317,49 +302,49 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                       height={16}
                       src={mod.author.avatarUrl}
                       alt=""
-                      className="h-4 w-4 shrink-0 rounded-full object-cover border border-amber-700/50"
+                      className="h-4 w-4 shrink-0 rounded-full object-cover"
                       loading="lazy"
                       onError={(e) => {
                         ;(e.currentTarget as HTMLImageElement).style.display = 'none'
                       }}
                     />
                   )}
-                  <span className="text-[11px] font-bold text-foreground flex flex-wrap items-center gap-1">
+                  <span className="flex flex-wrap items-center gap-1 text-xs font-semibold text-foreground">
                     {mod.author.username}
                   </span>
                 </span>
               )}
 
               {/* ZONE 2: SPEC PANEL */}
-              <div className="hidden w-full flex-col gap-1 border-y-2 border-border/60 bg-muted/30 px-2.5 py-2 sm:flex">
+              <div className="hidden w-full flex-col gap-1 border-y border-border px-1 py-2 sm:flex">
                 <div className="flex items-center gap-1">
                   <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-16 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                     النشر
                   </span>
                   <span className="text-border">|</span>
-                  <span className="text-xs font-bold leading-[1.3] text-foreground">
+                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
                     {createdStr}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
                   <History className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-16 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                     التحديث
                   </span>
                   <span className="text-border">|</span>
-                  <span className="text-xs font-bold leading-[1.3] text-foreground">
+                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
                     {updatedStr}
                   </span>
                 </div>
                 {mod.translationTeam && (
                   <div className="flex items-center gap-1">
                     <Users className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-16 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                    <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                       الفريق
                     </span>
                     <span className="text-border">|</span>
-                    <span className="text-xs font-bold leading-[1.3] text-foreground">
+                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
                       {mod.translationTeam}
                     </span>
                   </div>
@@ -367,11 +352,11 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                 {mod.series && (
                   <div className="flex items-center gap-1">
                     <Package className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-16 shrink-0 text-[11px] leading-[1.3] text-muted-foreground">
+                    <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                       السلسلة
                     </span>
                     <span className="text-border">|</span>
-                    <span className="text-xs font-bold leading-[1.3] text-foreground">
+                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
                       {mod.series}
                     </span>
                   </div>
@@ -379,7 +364,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
               </div>
 
               {/* ZONE 3: STATS BAR */}
-              <div className="grid w-full grid-cols-3 border-t-2 border-border/60 pt-2">
+              <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
                 <ModStatRow mod={mod} variant="card" />
               </div>
             </>
@@ -405,57 +390,60 @@ export function ModCard(props: ModCardProps) {
 export function ModCardSkeleton({ variant = 'full' }: { variant?: 'full' | 'compact' } = {}) {
   const isCompact = variant === 'compact'
   return (
-    <div className="h-full rounded-none border-[3px] border-border bg-card shadow-[4px_4px_0_0_var(--border)]">
+    <div
+      className="h-full overflow-hidden rounded-lg border border-border bg-card"
+      aria-hidden="true"
+    >
       <div
         className={`w-full bg-muted animate-pulse ${isCompact ? 'aspect-[16/9]' : 'aspect-video'}`}
       />
       <div className="flex flex-col gap-2 p-3">
-        <div className="h-4 bg-muted rounded w-3/4 animate-pulse" />
+        <div className="h-4 bg-muted rounded-sm w-3/4 animate-pulse" />
         {isCompact ? (
           <>
-            <div className="flex flex-col gap-1.5 border-t-2 border-border/60 bg-muted/30 px-2.5 py-2">
+            <div className="flex flex-col gap-1.5 border-t border-border px-1 py-2">
               {[0, 1].map((i) => (
                 <div key={i} className="flex items-center gap-1.5">
-                  <div className="h-3.5 w-3.5 bg-muted rounded animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-12 animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-px animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-16 animate-pulse" />
+                  <div className="h-3.5 w-3.5 bg-muted rounded-sm animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-12 animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-px animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-16 animate-pulse" />
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-3 pt-2 border-t-2 border-border/60">
+            <div className="grid grid-cols-3 border-t border-border pt-2">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
                   className={`flex items-center justify-center gap-1 ${i > 0 ? 'border-s border-border/60' : ''}`}
                 >
-                  <div className="h-3 w-3 bg-muted rounded animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-8 animate-pulse" />
+                  <div className="h-3 w-3 bg-muted rounded-sm animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-8 animate-pulse" />
                 </div>
               ))}
             </div>
           </>
         ) : (
           <>
-            <div className="h-3 bg-muted rounded w-1/3 animate-pulse" />
-            <div className="flex flex-col gap-1.5 border-y-2 border-border/60 bg-muted/30 px-2.5 py-2">
+            <div className="h-3 bg-muted rounded-sm w-1/3 animate-pulse" />
+            <div className="flex flex-col gap-1.5 border-y border-border px-1 py-2">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center gap-1.5">
-                  <div className="h-3.5 w-3.5 bg-muted rounded animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-12 animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-px animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-16 animate-pulse" />
+                  <div className="h-3.5 w-3.5 bg-muted rounded-sm animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-12 animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-px animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-16 animate-pulse" />
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-3 pt-2 border-t-2 border-border/60">
+            <div className="grid grid-cols-3 border-t border-border pt-2">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
                   className={`flex items-center justify-center gap-1 ${i > 0 ? 'border-s border-border/60' : ''}`}
                 >
-                  <div className="h-3.5 w-3.5 bg-muted rounded animate-pulse" />
-                  <div className="h-3 bg-muted rounded w-8 animate-pulse" />
+                  <div className="h-3.5 w-3.5 bg-muted rounded-sm animate-pulse" />
+                  <div className="h-3 bg-muted rounded-sm w-8 animate-pulse" />
                 </div>
               ))}
             </div>

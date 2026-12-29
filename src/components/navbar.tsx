@@ -101,7 +101,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
-        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-[11px] text-muted-foreground xl:inline">
+        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-xs text-muted-foreground xl:inline">
           /
         </kbd>
       </button>
@@ -144,7 +144,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
               }
             }}
           >
-            <div className="w-full max-w-[640px] rounded-3xl border border-white/12 bg-[oklch(0.19_0.025_262/0.92)] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:slide-in-from-top-2 motion-safe:duration-200">
+            <div className="w-full max-w-[640px] rounded-xl border border-white/12 bg-popover/95 p-3 shadow-[0_24px_64px_rgba(0,0,0,0.5)] backdrop-blur-xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:slide-in-from-top-2 motion-safe:duration-200">
               <LazySearchBox
                 variant="overlay"
                 autoFocus
@@ -154,7 +154,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
                   onNavigate?.()
                 }}
               />
-              <p className="px-2 pb-1 pt-2.5 text-[11px] text-muted-foreground">
+              <p className="px-2 pb-1 pt-2.5 text-xs text-muted-foreground">
                 اكتب للبحث الفوري · الأسهم للتنقل · Enter للفتح · Esc للإغلاق
               </p>
             </div>
@@ -314,7 +314,7 @@ export function Navbar({ currentView }: NavbarProps) {
       aria-current={pathname === '/' ? 'page' : undefined}
       className="ms-auto flex h-9 shrink-0 items-center rounded-[10px] px-1 text-base font-extrabold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-lg lg:text-base xl:text-xl"
     >
-      <span className="text-ga-violet">{logoFirst}</span>
+      <span className="text-ga-accent-text">{logoFirst}</span>
       <span className="text-foreground">&nbsp;{logoRest}</span>
     </Link>
   )
@@ -488,7 +488,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     className="inline-flex items-center gap-1 text-lg font-extrabold tracking-tight"
                     onClick={() => setMobileOpen(false)}
                   >
-                    <span className="text-ga-violet">{logoFirst}</span>
+                    <span className="text-ga-accent-text">{logoFirst}</span>
                     <span className="text-foreground">{logoRest}</span>
                   </Link>
                 </SheetTitle>
@@ -728,7 +728,7 @@ export function Navbar({ currentView }: NavbarProps) {
                           currentUser.username
                         }
                       />
-                      <AvatarFallback className="bg-primary text-[10px] font-bold text-background">
+                      <AvatarFallback className="bg-primary-dark text-xs font-bold text-primary-foreground">
                         {((currentUser as unknown as { displayName?: string }).displayName ||
                           currentUser.username)[0]?.toUpperCase()}
                       </AvatarFallback>

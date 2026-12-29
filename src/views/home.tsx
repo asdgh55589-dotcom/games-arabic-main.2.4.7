@@ -14,6 +14,7 @@ import { NewsFeatured } from '@/components/news-featured'
 import { NewsTicker } from '@/components/news-ticker'
 import { SiteTeamCard } from '@/components/site-team-card'
 import { Button } from '@/components/ui/button'
+import { ErrorBanner } from '@/components/ui/error-banner'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
 import { reportError } from '@/lib/error-reporting'
@@ -63,12 +64,12 @@ export function HomePage() {
   // R11 — نفس الأرقام كانت تُعرض مرتين: مرة داخل بطاقات أقسام المنصات
   // ومرة داخل الشريط الجانبي (latest / trending / topEndorsed). نحسب هنا
   // مجموعة المودات التي تُعرض فعلاً في الشبكات — بنفس منطق العرض
-  // (`modsByPlatform[section.key].slice(0, 10)`) — ونستبعدها من الشريط.
+  // (`modsByPlatform[section.key].slice(0, 8)`) — ونستبعدها من الشريط.
   const gridModIds = (() => {
     const ids = new Set<string>()
     for (const section of sections) {
       const mods = homeData?.modsByPlatform?.[section.key] || []
-      for (const m of mods.slice(0, 10)) ids.add(m.id)
+      for (const m of mods.slice(0, 8)) ids.add(m.id)
     }
     return ids
   })()
@@ -158,28 +159,23 @@ export function HomePage() {
           {/* Fix 2 (LEDA-14): failures are announced with a retry action
               instead of rendering an endless/empty page silently. */}
           {homeError && !loading ? (
-            <div
-              role="alert"
-              className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-center gap-3 px-4 pt-4 text-center"
-            >
-              <p className="text-sm font-bold text-destructive">
-                {homeData
-                  ? 'تعذر تحديث المحتوى — قد تكون البيانات المعروضة قديمة'
-                  : 'تعذر تحميل محتوى الصفحة — تحقق من الاتصال وحاول مجدداً'}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetchHome()}
-                className="min-h-[44px] font-bold"
-              >
-                إعادة المحاولة
-              </Button>
+            <div className="ga-container pt-4">
+              <ErrorBanner
+                message={
+                  homeData
+                    ? 'تعذر تحديث المحتوى — قد تكون البيانات المعروضة قديمة'
+                    : 'تعذر تحميل محتوى الصفحة — تحقق من الاتصال وحاول مجدداً'
+                }
+                onRetry={() => refetchHome()}
+              />
             </div>
           ) : null}
           {/* ===== Hero Slider — شريط متحرك يعرض أحدث التعريبات ===== */}
           {showSkeleton ? (
-            <div className="h-[clamp(360px,52vh,580px)] w-full animate-pulse bg-secondary" />
+            <div
+              aria-hidden="true"
+              className="h-[clamp(360px,52vh,580px)] w-full animate-pulse bg-secondary"
+            />
           ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
             <ErrorBoundary label="hero slider" fallback={null}>
               <HeroSlider slides={homeData.latestMods} />
@@ -192,10 +188,7 @@ export function HomePage() {
           </ErrorBoundary>
 
           {/* ===== الصف الرئيسي: المحتوى + الشريط الجانبي ===== */}
-          <div
-            className="mx-auto flex max-w-[1840px] flex-col gap-6 py-4 px-4 lg:flex-row lg:gap-6 lg:px-4"
-            dir="rtl"
-          >
+          <div className="ga-container flex flex-col gap-8 py-8 lg:flex-row" dir="rtl">
             {/* ===== اليمين: الشريط الجانبي (sticky متأخر — نقطة الوقفة تُحسب تلقائياً) — معطل مؤقتاً ===== */}
             {SIDEBAR_ENABLED && (
               <div
@@ -231,7 +224,7 @@ export function HomePage() {
 
             {/* ===== المحتوى الرئيسي — في المنتصف ===== */}
             <div
-              className="order-1 min-w-0 flex-1 space-y-8 lg:order-2"
+              className="order-1 min-w-0 flex-1 space-y-12 lg:order-2"
               aria-busy={sectionsLoading}
             >
               {/* آخر الأخبار — قبل أقسام المنصات */}
@@ -253,44 +246,43 @@ export function HomePage() {
                   firstSectionRendered = true
                   const Icon = getSectionIcon(section.icon)
                   return (
-                    <section key={section.id} className={showDivider ? 'pt-4' : 'pt-2'}>
-                      <div className="mb-3 flex items-center justify-between border-b-[3px] border-border pb-3">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="section-glow relative w-1 self-stretch rounded-full"
-                            style={
-                              {
-                                backgroundColor: section.color,
-                                '--glow-color': section.color,
-                              } as React.CSSProperties
-                            }
-                          />
-                          <Icon width={20} height={20} color={section.color} />
-                          <h2 className="text-2xl font-black uppercase tracking-wider text-foreground">
+                    <section key={section.id} aria-label={section.name}>
+                      <div className="mb-4 flex items-end justify-between gap-4 border-b border-border pb-3">
+                        <div>
+                          <p className="ga-eyebrow flex items-center gap-2">
+                            <span
+                              className="ga-platform-dot"
+                              style={{ background: section.color }}
+                              aria-hidden="true"
+                            />
+                            أحدث التعريبات
+                          </p>
+                          <h2 className="mt-1 flex items-center gap-2 text-section font-bold text-foreground">
+                            <Icon width={20} height={20} className="text-muted-foreground" />
                             {section.name}
                           </h2>
                         </div>
                         <Button
                           asChild
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          className="shrink-0 border-[2px] border-border font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] platform-hover-btn min-h-[44px]"
+                          className="platform-hover-btn min-h-[44px] shrink-0 border border-border font-semibold"
                           style={{ '--platform-color': section.color } as React.CSSProperties}
                         >
                           <Link href={`/platform/${section.key}`}>
-                            عرض الكل <ArrowLeft className="mr-1.5 h-4 w-4" />
+                            عرض الكل <ArrowLeft className="ms-1.5 h-4 w-4" aria-hidden="true" />
                           </Link>
                         </Button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
+                      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                         {showSkeleton ? (
-                          Array.from({ length: 10 }).map((_, i) => <ModCardSkeleton key={i} />)
+                          Array.from({ length: 8 }).map((_, i) => <ModCardSkeleton key={i} />)
                         ) : isEmpty ? (
-                          <div className="col-span-full py-8 text-center text-sm text-muted-foreground">
+                          <p className="col-span-full rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
                             لا توجد تعريبات في هذا القسم بعد
-                          </div>
+                          </p>
                         ) : (
-                          mods.slice(0, 10).map((m) => <ModCard key={m.id} mod={m} />)
+                          mods.slice(0, 8).map((m) => <ModCard key={m.id} mod={m} />)
                         )}
                       </div>
                     </section>
@@ -299,76 +291,84 @@ export function HomePage() {
               })()}
 
               {/* سلاسل التعريبات */}
-              <section className="pt-4">
-                <div className="mb-6 h-[3px] bg-border" />
+              <section aria-label="سلاسل التعريبات">
                 <SectionHeader
+                  eyebrow="تصفح حسب السلسلة"
                   title="سلاسل التعريبات"
                   subtitle="استكشف التعريبات حسب السلسلة"
                   href="/series"
                 />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {loading
-                    ? Array.from({ length: 6 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-24 animate-pulse bg-secondary border-[3px] border-border sm:h-28"
-                        />
-                      ))
-                    : homeData?.topSeries?.slice(0, 6).map((s) => (
-                        <ErrorBoundary key={s.name} label="series card" fallback={null}>
-                          <Link
-                            href={
-                              s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`
-                            }
-                            className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
-                          >
-                            {s.thumbnailUrl ? (
-                              <Image
-                                src={s.thumbnailUrl}
-                                alt=""
-                                fill
-                                loading="lazy"
-                                className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
-                                unoptimized
-                              />
-                            ) : null}
-                            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                            <div className="relative">
-                              <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
-                                {s.name}
-                              </h3>
-                              <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                                {formatNumber(s.count)} تعريب
-                              </p>
-                            </div>
-                          </Link>
-                        </ErrorBoundary>
-                      ))}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  {loading ? (
+                    Array.from({ length: 4 }).map((_, i) => (
+                      <div
+                        key={i}
+                        aria-hidden="true"
+                        className="aspect-[16/7] animate-pulse rounded-lg border border-border bg-secondary"
+                      />
+                    ))
+                  ) : homeData?.topSeries?.length ? (
+                    homeData.topSeries.slice(0, 8).map((s) => (
+                      <ErrorBoundary key={s.name} label="series card" fallback={null}>
+                        <Link
+                          href={
+                            s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`
+                          }
+                          className="group relative flex aspect-[16/7] flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {s.thumbnailUrl ? (
+                            <Image
+                              src={s.thumbnailUrl}
+                              alt=""
+                              fill
+                              loading="lazy"
+                              className="object-cover opacity-50 transition-opacity duration-200 group-hover:opacity-65"
+                              unoptimized
+                            />
+                          ) : null}
+                          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
+                          <div className="relative">
+                            <h3 className="line-clamp-1 text-base font-bold text-foreground group-hover:text-ga-accent-text">
+                              {s.name}
+                            </h3>
+                            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                              {formatNumber(s.count)} تعريب
+                            </p>
+                          </div>
+                        </Link>
+                      </ErrorBoundary>
+                    ))
+                  ) : (
+                    <p className="col-span-full rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
+                      لا توجد سلاسل بعد
+                    </p>
+                  )}
                 </div>
               </section>
 
               {/* فرق التعريب */}
-              <section className="pt-4">
-                <div className="mb-6 h-[3px] bg-border" />
+              <section aria-label="فرق التعريب">
                 <SectionHeader
+                  eyebrow="من صنع التعريبات"
                   title="فرق التعريب"
                   subtitle="استكشف الفرق والأعمال التي قدّموها"
                   href="/teams"
                 />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   {teamsLoading && !teams?.length ? (
                     Array.from({ length: 4 }).map((_, i) => (
                       <div
                         key={i}
-                        className="h-24 animate-pulse bg-secondary border-[3px] border-border sm:h-28"
+                        aria-hidden="true"
+                        className="aspect-[16/7] animate-pulse rounded-lg border border-border bg-secondary"
                       />
                     ))
                   ) : teams?.length ? (
-                    teams.slice(0, 6).map((t) => (
+                    teams.slice(0, 8).map((t) => (
                       <ErrorBoundary key={t.id} label="team card" fallback={null}>
                         <Link
                           href={`/teams/${t.slug}`}
-                          className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
+                          className="group relative flex aspect-[16/7] flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           {t.bannerUrl || t.logoUrl ? (
                             <Image
@@ -376,16 +376,16 @@ export function HomePage() {
                               alt=""
                               fill
                               loading="lazy"
-                              className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
+                              className="object-cover opacity-50 transition-opacity duration-200 group-hover:opacity-65"
                               unoptimized
                             />
                           ) : null}
                           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
                           <div className="relative">
-                            <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
+                            <h3 className="line-clamp-1 text-base font-bold text-foreground group-hover:text-ga-accent-text">
                               {t.name}
                             </h3>
-                            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
+                            <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                               {formatNumber(t.modCount)} تعريب
                             </p>
                           </div>
@@ -393,8 +393,11 @@ export function HomePage() {
                       </ErrorBoundary>
                     ))
                   ) : teamsError ? (
-                    <div role="alert" className="col-span-full space-y-2 py-8 text-center text-sm">
-                      <p className="text-muted-foreground">تعذر تحميل فرق التعريب</p>
+                    <div
+                      role="alert"
+                      className="col-span-full flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3 text-sm"
+                    >
+                      <p className="flex-1 text-muted-foreground">تعذر تحميل فرق التعريب</p>
                       <Button
                         variant="outline"
                         size="sm"
@@ -405,9 +408,9 @@ export function HomePage() {
                       </Button>
                     </div>
                   ) : (
-                    <div className="col-span-full py-8 text-center text-sm text-muted-foreground">
+                    <p className="col-span-full rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
                       لا توجد فرق تعريب بعد
-                    </div>
+                    </p>
                   )}
                 </div>
               </section>
@@ -429,29 +432,32 @@ export function HomePage() {
 }
 
 function SectionHeader({
+  eyebrow,
   title,
   subtitle,
   href,
 }: {
+  eyebrow: string
   title: string
   subtitle: string
   href: string
 }) {
   return (
-    <div className="mb-3 flex items-end justify-between gap-4 border-b-[3px] border-border pb-3">
+    <div className="mb-4 flex items-end justify-between gap-4 border-b border-border pb-3">
       <div>
-        <h2 className="text-2xl font-black uppercase tracking-wider">{title}</h2>
-        <p className="mt-1 text-sm font-semibold text-muted-foreground">{subtitle}</p>
+        <p className="ga-eyebrow">{eyebrow}</p>
+        <h2 className="mt-1 text-section font-bold">{title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
       <Button
         asChild
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="shrink-0 border-[2px] border-border font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] min-h-[44px]"
+        className="min-h-[44px] shrink-0 border border-border font-semibold"
       >
         <Link href={href}>
           عرض الكل
-          <ArrowLeft className="mr-1.5 h-4 w-4" />
+          <ArrowLeft className="ms-1.5 h-4 w-4" aria-hidden="true" />
         </Link>
       </Button>
     </div>

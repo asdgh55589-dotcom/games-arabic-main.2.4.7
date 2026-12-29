@@ -20,22 +20,32 @@ const ICONS = {
   heart: Heart,
 }
 
+/** Bounded, start-aligned empty state — never a full-height placeholder. */
 export function EmptyState({ icon = 'inbox', title, description, action }: EmptyStateProps) {
   const Icon = ICONS[icon]
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-        <Icon className="w-8 h-8 text-muted-foreground" />
-      </div>
-      <h3 className="text-lg font-semibold mb-2">{title}</h3>
-      {description && <p className="text-sm text-muted-foreground mb-4 max-w-md">{description}</p>}
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-start">
+      <span className="flex h-10 w-10 items-center justify-center rounded-md bg-secondary text-muted-foreground">
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <h3 className="text-base font-bold">{title}</h3>
+      {description && (
+        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
+      )}
       {action &&
         (action.href ? (
-          <Link href={action.href} className="text-primary hover:underline">
-            {action.label}
-          </Link>
+          <Button asChild variant="outline" size="sm" className="mt-1 min-h-[44px]">
+            <Link href={action.href}>{action.label}</Link>
+          </Button>
         ) : (
-          <Button onClick={action.onClick}>{action.label}</Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-1 min-h-[44px]"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </Button>
         ))}
     </div>
   )

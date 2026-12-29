@@ -7,7 +7,7 @@ export function highlightMatch(text: string, query: string) {
   const re = new RegExp(`(${escapeRegex(query.trim())})`, 'gi')
   return text.split(re).map((p, i) =>
     i % 2 ? (
-      <mark key={i} className="bg-yellow-500/30 text-inherit">
+      <mark key={i} className="rounded-sm bg-primary/30 text-inherit">
         {p}
       </mark>
     ) : (

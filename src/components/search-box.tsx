@@ -310,7 +310,7 @@ export function SearchBox({
             }
             className={cn(
               'border-white/10 bg-white/5 ps-10 pe-9 shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40',
-              overlay ? 'h-12 rounded-2xl text-base' : 'h-10 rounded-full text-sm',
+              overlay ? 'h-12 rounded-lg text-base' : 'h-10 rounded-lg text-sm',
             )}
           />
           {q && (
@@ -338,7 +338,7 @@ export function SearchBox({
           id="search-suggestions"
           role="listbox"
           className={cn(
-            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            'overflow-y-auto overscroll-contain rounded-xl border border-white/10 text-popover-foreground',
             overlay
               ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
               : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
@@ -347,7 +347,7 @@ export function SearchBox({
           {/* قسم: التعريبات */}
           {suggestions.mods.length > 0 && (
             <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <Package className="h-3.5 w-3.5 text-muted-foreground" />
                 التعريبات ({suggestions.mods.length})
               </div>
@@ -382,7 +382,7 @@ export function SearchBox({
                       {m.game.name} · {formatNumber(m.downloads)} تحميل
                     </div>
                   </div>
-                  <Badge variant="outline" className="shrink-0 text-[10px]">
+                  <Badge variant="outline" className="shrink-0">
                     {m.game.platform}
                   </Badge>
                 </Link>
@@ -393,7 +393,7 @@ export function SearchBox({
           {/* قسم: الألعاب */}
           {suggestions.games.length > 0 && (
             <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 🎮 الألعاب ({suggestions.games.length})
               </div>
               {suggestions.games.map((g, gi) => {
@@ -429,7 +429,7 @@ export function SearchBox({
           {/* قسم: الفرق */}
           {(suggestions.teams?.length ?? 0) > 0 && (
             <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 الفرق ({suggestions.teams?.length})
               </div>
@@ -472,7 +472,7 @@ export function SearchBox({
           {/* قسم: المستخدمون */}
           {(suggestions.users?.length ?? 0) > 0 && (
             <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <User className="h-3.5 w-3.5 text-muted-foreground" />
                 المستخدمون ({suggestions.users?.length})
               </div>
@@ -515,7 +515,7 @@ export function SearchBox({
             <Link
               href={`/search?q=${encodeURIComponent(q)}`}
               onClick={clearSuggestions}
-              className="flex items-center justify-center gap-1.5 text-xs font-medium text-ga-violet hover:underline"
+              className="flex items-center justify-center gap-1.5 text-xs font-medium text-ga-accent-text hover:underline"
             >
               عرض كل النتائج لـ &quot;{q}&quot; ({totalSuggestions})
               <ChevronDown className="h-3 w-3 -rotate-90" />
@@ -528,13 +528,13 @@ export function SearchBox({
       {showSuggestions && !hasSuggestions && !q.trim() && recent.length > 0 && (
         <div
           className={cn(
-            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            'overflow-y-auto overscroll-contain rounded-xl border border-white/10 text-popover-foreground',
             overlay
               ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
               : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
           )}
         >
-          <div className="border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             🕘 عمليات بحث أخيرة
           </div>
           {recent.map((r) => (
@@ -561,7 +561,7 @@ export function SearchBox({
         <div
           role="status"
           className={cn(
-            'rounded-2xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
+            'rounded-xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
             overlay
               ? 'mt-3 w-full bg-white/[0.03]'
               : 'absolute start-0 top-full z-50 mt-2 w-[min(26rem,calc(100vw-5rem))] bg-popover',
@@ -574,7 +574,7 @@ export function SearchBox({
         <div
           role="alert"
           className={cn(
-            'rounded-2xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
+            'rounded-xl border border-white/10 px-4 py-4 text-center text-sm text-muted-foreground',
             overlay
               ? 'mt-3 w-full bg-white/[0.03]'
               : 'absolute start-0 top-full z-50 mt-2 w-[min(26rem,calc(100vw-5rem))] bg-popover',
@@ -588,7 +588,7 @@ export function SearchBox({
       {showSuggestions && !hasSuggestions && q.trim() && searchStatus === 'ready' && (
         <div
           className={cn(
-            'overflow-y-auto overscroll-contain rounded-2xl border border-white/10 text-popover-foreground',
+            'overflow-y-auto overscroll-contain rounded-xl border border-white/10 text-popover-foreground',
             overlay
               ? 'mt-3 max-h-[min(60dvh,32rem)] w-full bg-white/[0.03]'
               : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',

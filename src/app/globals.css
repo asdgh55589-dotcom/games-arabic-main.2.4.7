@@ -55,6 +55,8 @@
   --color-ga-violet: var(--ga-violet);
   --color-ga-cyan: var(--ga-cyan);
   --color-ga-glass: var(--ga-glass);
+  --color-ga-accent: var(--ga-accent);
+  --color-ga-accent-text: var(--ga-accent-text);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -65,121 +67,122 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* Swiss type scale (Arabic): meta 12 / control 14 / body 16 /
+     section 24 / display 32+. Minimum rendered text is 12px. */
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.5;
+  --text-control: 0.875rem;
+  --text-control--line-height: 1.45;
+  --text-section: 1.5rem;
+  --text-section--line-height: 1.35;
 }
 
 /* ===== Gentelella v4 Dark Theme ===== */
+/* ===== Design V2 Swiss foundation (Batch 2.0) =====
+   Neutral charcoal-navy field + ONE azure accent. No purple, no green
+   brand color, no gradients/glows as decoration. Platform hues survive
+   only as local translucent identifiers (dot / tint chip), never as
+   saturated surfaces. Full spec: docs/frontend/styling.md. */
 :root {
   --radius: 0.5rem;
 
-  /* Design V2 Batch 1.3 — premium navy/charcoal identity.
-     Primary is a restrained blue-violet (no dominant green/teal);
-     platform hues stay local translucent accents (PLATFORM_COLORS). */
-  --ga-navy: oklch(0.16 0.03 262);
-  --ga-charcoal: oklch(0.2 0.015 260);
-  --ga-blue: oklch(0.62 0.16 258);
-  --ga-violet: oklch(0.74 0.13 288);
-  --ga-cyan: oklch(0.72 0.11 215);
-  --ga-glass: oklch(0.18 0.025 262 / 0.62);
-  --primary: oklch(0.54 0.19 280);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-light: oklch(0.64 0.17 280 / 0.14);
-  --primary-dark: oklch(0.5 0.19 280);
+  /* Accent — the single hue family.
+     --primary fills carry white text (4.7:1); --ga-blue is the lighter
+     step for small accent text on dark surfaces (8.0:1 on background). */
+  --ga-accent: #2f6fde;
+  --ga-accent-strong: #2563d8;
+  --ga-accent-text: #6ea8ff;
+  --primary: #2f6fde;
+  --primary-foreground: #ffffff;
+  --primary-light: rgb(47 111 222 / 0.14);
+  --primary-dark: #2563d8;
 
-  /* Backgrounds — Gentelella dark navy */
-  --background: oklch(0.15 0.02 250);
-  --background-secondary: oklch(0.19 0.015 250);
-  --foreground: oklch(0.93 0.01 260);
+  /* Legacy identity names kept for compatibility, values neutralised:
+     violet/cyan no longer exist as hues anywhere on the site. */
+  --ga-navy: #0b0e13;
+  --ga-charcoal: #141922;
+  --ga-blue: #6ea8ff;
+  --ga-violet: #6ea8ff;
+  --ga-cyan: #6ea8ff;
+  --ga-glass: rgb(16 20 27 / 0.62);
 
-  /* Cards — surface */
-  --card: oklch(0.19 0.015 250);
-  --card-secondary: oklch(0.17 0.015 250);
-  --card-hover: oklch(0.22 0.015 250);
-  --card-foreground: oklch(0.93 0.01 260);
-  --popover: oklch(0.19 0.015 250);
-  --popover-foreground: oklch(0.93 0.01 260);
+  /* Neutral surfaces */
+  --background: #0b0e13;
+  --background-secondary: #10141b;
+  --foreground: #edf1f7;
+  --card: #141922;
+  --card-secondary: #11161f;
+  --card-hover: #1a212e;
+  --card-foreground: #edf1f7;
+  --popover: #161c26;
+  --popover-foreground: #edf1f7;
+  --secondary: #1c232f;
+  --secondary-foreground: #edf1f7;
+  --muted: #171d28;
+  --muted-foreground: #a6b0bf;
+  --accent: #1c232f;
+  --accent-foreground: #edf1f7;
 
-  /* Secondary */
-  --secondary: oklch(0.22 0.01 250);
-  --secondary-foreground: oklch(0.93 0.01 260);
+  /* Semantic — meaning only, never decoration */
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --gold: #c9a227;
+  --gold-foreground: #141922;
+  --status-new: #3fb68b;
+  --status-new-foreground: #0b0e13;
+  --status-updated: #6ea8ff;
+  --status-updated-foreground: #0b0e13;
 
-  /* Muted */
-  --muted: oklch(0.2 0.01 250);
-  --muted-foreground: oklch(0.74 0.01 260);
+  /* Hairlines + focus */
+  --border: rgb(237 241 247 / 0.09);
+  --border-light: rgb(237 241 247 / 0.05);
+  --input: #1c232f;
+  --ring: rgb(110 168 255 / 0.65);
 
-  /* Accent */
-  --accent: oklch(0.22 0.01 250);
-  --accent-foreground: oklch(0.93 0.01 260);
-
-  /* Destructive */
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-
-  /* Borders — translucent white */
-  --border: oklch(1 0 0 / 0.08);
-  --border-light: oklch(1 0 0 / 0.05);
-  --input: oklch(0.22 0.01 250);
-  --ring: oklch(0.7 0.15 265 / 0.55);
-
-  /* Gold — featured */
-  --gold: oklch(0.82 0.17 85);
-  --gold-foreground: oklch(0.2 0.02 85);
-
-  /* Mod page hero — image scrims and breadcrumb chip surfaces (Swiss phase 2).
-     Dark image-backdrop values only; :root is the site's dark palette, so the
-     same tokens serve every OS mode (the site has no light :root set). */
-  --hero-scrim: rgb(11 42 74 / 0.6);
+  /* Hero image scrims — neutral ink, no blue veil */
+  --hero-scrim: rgb(11 14 19 / 0.55);
   --hero-scrim-strong: rgb(0 0 0 / 0.62);
-  --hero-scrim-soft: rgb(4 18 34 / 0.1);
-  --hero-chip: rgb(11 42 74 / 0.9);
-  --hero-chip-hover: rgb(11 42 74);
+  --hero-scrim-soft: rgb(11 14 19 / 0.1);
+  --hero-chip: rgb(11 14 19 / 0.72);
+  --hero-chip-hover: rgb(11 14 19 / 0.88);
 
-  /* Status */
-  --status-new: oklch(0.65 0.19 155);
-  --status-new-foreground: oklch(0.15 0.02 155);
-  --status-updated: oklch(0.55 0.15 250);
-  --status-updated-foreground: oklch(0.99 0 0);
+  /* Legacy semantic names (admin/charts) — desaturated to the field */
+  --blue: #2f6fde;
+  --green: #3fb68b;
+  --yellow: #c9a227;
+  --red: #e5484d;
+  --purple: #6ea8ff;
+  --cyan: #6ea8ff;
+  --green-lt: rgb(63 182 139 / 0.14);
+  --red-lt: rgb(229 72 77 / 0.14);
+  --yellow-lt: rgb(201 162 39 / 0.14);
+  --blue-lt: rgb(47 111 222 / 0.16);
+  --purple-lt: rgb(110 168 255 / 0.14);
+  --cyan-lt: rgb(110 168 255 / 0.14);
 
-  /* Semantic colors — Gentelella palette */
-  --blue: oklch(0.5 0.17 255);
-  --green: oklch(0.65 0.19 155);
-  --yellow: oklch(0.78 0.16 85);
-  --red: oklch(0.55 0.22 25);
-  --purple: oklch(0.5 0.18 310);
-  --cyan: oklch(0.6 0.12 200);
+  /* Charts — accent steps + neutrals first */
+  --chart-1: #2f6fde;
+  --chart-2: #6ea8ff;
+  --chart-3: #3fb68b;
+  --chart-4: #c9a227;
+  --chart-5: #8b96a5;
 
-  /* Light variants for backgrounds */
-  --green-lt: oklch(0.65 0.19 155 / 0.16);
-  --red-lt: oklch(0.55 0.22 25 / 0.16);
-  --yellow-lt: oklch(0.78 0.16 85 / 0.16);
-  --blue-lt: oklch(0.5 0.17 255 / 0.18);
-  --purple-lt: oklch(0.5 0.18 310 / 0.16);
-  --cyan-lt: oklch(0.6 0.12 200 / 0.16);
+  /* Sidebar mirrors the neutral field */
+  --sidebar: #0e1219;
+  --sidebar-foreground: #edf1f7;
+  --sidebar-primary: #2f6fde;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(47 111 222 / 0.14);
+  --sidebar-accent-foreground: #edf1f7;
+  --sidebar-border: rgb(237 241 247 / 0.07);
+  --sidebar-ring: rgb(110 168 255 / 0.55);
 
-  /* Charts */
-  --chart-1: oklch(0.64 0.15 272);
-  --chart-2: oklch(0.5 0.17 255);
-  --chart-3: oklch(0.65 0.19 155);
-  --chart-4: oklch(0.78 0.16 85);
-  --chart-5: oklch(0.5 0.18 310);
-
-  /* Sidebar — Gentelella dark navy */
-  --sidebar: oklch(0.15 0.025 250);
-  --sidebar-foreground: oklch(0.93 0.01 260);
-  --sidebar-primary: oklch(0.64 0.15 272);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.64 0.15 272 / 0.14);
-  --sidebar-accent-foreground: oklch(0.93 0.01 260);
-  --sidebar-border: oklch(1 0 0 / 0.06);
-  --sidebar-ring: oklch(0.64 0.15 272 / 0.5);
-
-  /* Gradients */
-  --gradient-start: oklch(0.62 0.16 258);
-  --gradient-mid: oklch(0.6 0.15 292);
-  --gradient-end: oklch(0.5 0.18 310);
-
-  /* Glow */
-  --glow-blue: oklch(0.62 0.16 258);
-  --glow-purple: oklch(0.5 0.18 310);
+  /* Legacy gradient/glow names resolve flat — decoration removed */
+  --gradient-start: #2f6fde;
+  --gradient-mid: #2f6fde;
+  --gradient-end: #2563d8;
+  --glow-blue: transparent;
+  --glow-purple: transparent;
 }
 
 @layer base {
@@ -195,6 +198,9 @@
     @apply bg-background text-foreground;
     font-family: var(--font-cairo), var(--font-geist-sans), sans-serif;
     font-weight: 400;
+    /* Arabic body leading; never letter-space Arabic (breaks joining). */
+    line-height: 1.6;
+    letter-spacing: normal;
     background-image: none;
   }
   h1,
@@ -204,14 +210,7 @@
   h5,
   h6 {
     font-weight: 700;
-  }
-  /* جعل كل النصوص العربية واضحة ومريحة للعين */
-  .text-muted-foreground {
-    color: var(--muted-foreground);
-  }
-  /* النصوص داخل البطاقات — أبيض واضح */
-  .text-xs {
-    font-weight: 600;
+    letter-spacing: normal;
   }
   a,
   button {
@@ -298,36 +297,24 @@
   transform: scale(1.05);
 }
 
-/* Mod card hover glow — platform-colored offset shadow + soft glow */
+/* Card hover: hairline strengthens, platform hue stays a local dot/chip. */
 article[style*="--card-platform"]:hover {
-  box-shadow:
-    4px 4px 0 0 color-mix(in srgb, var(--card-platform) 35%, transparent),
-    0 0 14px color-mix(in srgb, var(--card-platform) 20%, transparent);
+  border-color: color-mix(in srgb, var(--card-platform) 45%, transparent);
 }
 
 /* Section header faint radial glow */
 .section-glow {
   position: relative;
 }
-.section-glow::before {
-  content: "";
-  position: absolute;
-  inset: -8px -12px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--glow-color, var(--primary)) 0%, transparent 70%);
-  opacity: 0.06;
-  pointer-events: none;
-  z-index: 0;
-}
 
 /* Sidebar rank 01 glow */
 .rank-glow {
-  text-shadow: 0 0 8px var(--glow-color, var(--primary));
+  color: var(--ga-accent-text);
 }
 
 /* Navbar active platform link glow */
 .nav-link-active-glow {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--link-glow, var(--primary)) 25%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link-glow, var(--primary)) 35%, transparent);
 }
 
 /* Smooth scroll (CSS-only) — auto when user prefers reduced motion */
@@ -357,11 +344,11 @@ article[style*="--card-platform"]:hover {
 .hero-gradient-overlay {
   background: linear-gradient(
     to bottom,
-    oklch(0.15 0.02 250 / 0.2) 0%,
-    oklch(0.15 0.02 250 / 0.3) 30%,
-    oklch(0.15 0.02 250 / 0.55) 55%,
-    oklch(0.15 0.02 250 / 0.85) 80%,
-    oklch(0.15 0.02 250) 100%
+    rgb(11 14 19 / 0.2) 0%,
+    rgb(11 14 19 / 0.3) 30%,
+    rgb(11 14 19 / 0.55) 55%,
+    rgb(11 14 19 / 0.85) 80%,
+    rgb(11 14 19) 100%
   );
 }
 
@@ -375,10 +362,10 @@ article[style*="--card-platform"]:hover {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    oklch(0.15 0.02 250 / 0.15) 25%,
-    oklch(0.15 0.02 250 / 0.45) 55%,
-    oklch(0.15 0.02 250 / 0.85) 85%,
-    oklch(0.15 0.02 250) 100%
+    rgb(11 14 19 / 0.15) 25%,
+    rgb(11 14 19 / 0.45) 55%,
+    rgb(11 14 19 / 0.85) 85%,
+    rgb(11 14 19) 100%
   );
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -402,56 +389,40 @@ article[style*="--card-platform"]:hover {
 
 /* تدرج لوني للعناوين */
 .text-gradient {
-  background: linear-gradient(
-    135deg,
-    var(--gradient-start),
-    var(--gradient-mid),
-    var(--gradient-end)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ga-accent-text);
 }
 
 /* تدرج لوني للخلفيات */
 .bg-gradient-primary {
-  background: linear-gradient(135deg, var(--gradient-start), var(--gradient-mid));
+  background: var(--primary-dark);
 }
 
 /* تدرج لوني ثلاثي */
 .bg-gradient-tri {
-  background: linear-gradient(
-    135deg,
-    var(--gradient-start),
-    var(--gradient-mid),
-    var(--gradient-end)
-  );
+  background: var(--primary-dark);
 }
 
 /* توهج لوني — مخصص للوجو والهيرو فقط */
 .glow-primary {
-  box-shadow: 0 0 20px var(--gradient-start);
-  opacity: 0.9;
+  box-shadow: none;
 }
 
 /* خط فاصل متدرج */
 .divider-gradient {
-  height: 2px;
-  background: linear-gradient(to right, transparent, var(--primary), transparent);
-  border-radius: 1px;
+  height: 1px;
+  background: var(--border);
 }
 
 /* خلفية متدرجة للبطاقات */
 .card-gradient {
-  background: linear-gradient(135deg, var(--card), var(--secondary));
+  background: var(--card);
 }
 
 /* ===== تحسينات التنقل ===== */
 
 /* زر ب Hover بلون المنصة — يستخدم --platform-color */
 .platform-hover-btn:hover {
-  border-color: var(--platform-color) !important;
-  box-shadow: 3px 3px 0 0 var(--platform-color) !important;
+  border-color: color-mix(in srgb, var(--platform-color) 55%, transparent) !important;
 }
 
 /* انتقال سلس بين الصفحات */
@@ -465,7 +436,7 @@ article[style*="--card-platform"]:hover {
   top: 0;
   left: 0;
   height: 2px;
-  background: linear-gradient(to right, var(--primary), var(--accent));
+  background: var(--primary);
   z-index: 9999;
   transition: width 0.3s ease;
 }
@@ -497,6 +468,61 @@ body {
   overflow-wrap: break-word;
   word-break: break-word;
   touch-action: manipulation;
+}
+
+/* ===== Design V2 Swiss primitives (Batch 2.0) =====
+   Compose these instead of one-off widths/shadows. Grid: one container,
+   4px spacing scale, hairlines before fills, radius 6/8/12 only. */
+.ga-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1440px;
+  padding-inline: 1rem;
+}
+@media (min-width: 640px) {
+  .ga-container {
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .ga-container {
+    padding-inline: 2rem;
+  }
+}
+/* Section eyebrow: small neutral label above a section title. Latin runs
+   may track; Arabic never does. */
+.ga-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+/* Translucent platform identifier: neutral glass chip, hue only as dot. */
+.ga-platform-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 6px;
+  background: rgb(11 14 19 / 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+}
+.ga-platform-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
 }
 
 /* ===== Creator studio: scoped official shadcn (zinc light) theme =====
@@ -609,8 +635,8 @@ body {
   --card-secondary: oklch(0.17 0.015 250);
   --card-hover: oklch(0.22 0.015 250);
   --border-light: oklch(1 0 0 / 0.05);
-  --primary-light: oklch(0.72 0.16 175 / 0.14);
-  --primary-dark: oklch(0.65 0.16 175);
+  --primary-light: rgb(47 111 222 / 0.14);
+  --primary-dark: #2563d8;
   --gold: oklch(0.82 0.17 85);
   --gold-foreground: oklch(0.2 0.02 85);
   --status-new: oklch(0.65 0.19 155);
@@ -621,24 +647,24 @@ body {
   --green: oklch(0.65 0.19 155);
   --yellow: oklch(0.78 0.16 85);
   --red: oklch(0.55 0.22 25);
-  --purple: oklch(0.5 0.18 310);
+  --purple: #6ea8ff;
   --cyan: oklch(0.6 0.12 200);
   --green-lt: oklch(0.65 0.19 155 / 0.16);
   --red-lt: oklch(0.55 0.22 25 / 0.16);
   --yellow-lt: oklch(0.78 0.16 85 / 0.16);
   --blue-lt: oklch(0.5 0.17 255 / 0.18);
-  --purple-lt: oklch(0.5 0.18 310 / 0.16);
+  --purple-lt: rgb(110 168 255 / 0.14);
   --cyan-lt: oklch(0.6 0.12 200 / 0.16);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --gradient-start: oklch(0.72 0.16 175);
-  --gradient-mid: oklch(0.6 0.12 200);
-  --gradient-end: oklch(0.5 0.18 310);
-  --glow-blue: oklch(0.72 0.16 175);
-  --glow-purple: oklch(0.5 0.18 310);
+  --gradient-start: #2f6fde;
+  --gradient-mid: #2f6fde;
+  --gradient-end: #2563d8;
+  --glow-blue: transparent;
+  --glow-purple: transparent;
   --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
@@ -673,8 +699,8 @@ body:has(.creator-studio-official) {
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
-  --primary-light: oklch(0.72 0.16 175 / 0.14);
-  --primary-dark: oklch(0.65 0.16 175);
+  --primary-light: rgb(47 111 222 / 0.14);
+  --primary-dark: #2563d8;
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.94 0.003 260);
@@ -697,13 +723,13 @@ body:has(.creator-studio-official) {
   --green: oklch(0.65 0.19 155);
   --yellow: oklch(0.78 0.16 85);
   --red: oklch(0.55 0.22 25);
-  --purple: oklch(0.5 0.18 310);
+  --purple: #6ea8ff;
   --cyan: oklch(0.6 0.12 200);
   --green-lt: oklch(0.65 0.19 155 / 0.16);
   --red-lt: oklch(0.55 0.22 25 / 0.16);
   --yellow-lt: oklch(0.78 0.16 85 / 0.16);
   --blue-lt: oklch(0.5 0.17 255 / 0.18);
-  --purple-lt: oklch(0.5 0.18 310 / 0.16);
+  --purple-lt: rgb(110 168 255 / 0.14);
   --cyan-lt: oklch(0.6 0.12 200 / 0.16);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -718,11 +744,11 @@ body:has(.creator-studio-official) {
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.705 0.015 286.067);
-  --gradient-start: oklch(0.72 0.16 175);
-  --gradient-mid: oklch(0.6 0.12 200);
-  --gradient-end: oklch(0.5 0.18 310);
-  --glow-blue: oklch(0.72 0.16 175);
-  --glow-purple: oklch(0.5 0.18 310);
+  --gradient-start: #2f6fde;
+  --gradient-mid: #2f6fde;
+  --gradient-end: #2563d8;
+  --glow-blue: transparent;
+  --glow-purple: transparent;
   --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-sm:
@@ -752,8 +778,8 @@ body:has(.creator-studio-official) {
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.92 0.004 286.32);
   --primary-foreground: oklch(0.21 0.006 285.885);
-  --primary-light: oklch(0.72 0.16 175 / 0.14);
-  --primary-dark: oklch(0.65 0.16 175);
+  --primary-light: rgb(47 111 222 / 0.14);
+  --primary-dark: #2563d8;
   --secondary: oklch(0.22 0.004 285.823);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.22 0.004 285.823);
@@ -776,13 +802,13 @@ body:has(.creator-studio-official) {
   --green: oklch(0.65 0.19 155);
   --yellow: oklch(0.78 0.16 85);
   --red: oklch(0.55 0.22 25);
-  --purple: oklch(0.5 0.18 310);
+  --purple: #6ea8ff;
   --cyan: oklch(0.6 0.12 200);
   --green-lt: oklch(0.65 0.19 155 / 0.16);
   --red-lt: oklch(0.55 0.22 25 / 0.16);
   --yellow-lt: oklch(0.78 0.16 85 / 0.16);
   --blue-lt: oklch(0.5 0.17 255 / 0.18);
-  --purple-lt: oklch(0.5 0.18 310 / 0.16);
+  --purple-lt: rgb(110 168 255 / 0.14);
   --cyan-lt: oklch(0.6 0.12 200 / 0.16);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -797,11 +823,11 @@ body:has(.creator-studio-official) {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.27 0.004 285.823);
   --sidebar-ring: oklch(0.552 0.016 285.938);
-  --gradient-start: oklch(0.72 0.16 175);
-  --gradient-mid: oklch(0.6 0.12 200);
-  --gradient-end: oklch(0.5 0.18 310);
-  --glow-blue: oklch(0.72 0.16 175);
-  --glow-purple: oklch(0.5 0.18 310);
+  --gradient-start: #2f6fde;
+  --gradient-mid: #2f6fde;
+  --gradient-end: #2563d8;
+  --glow-blue: transparent;
+  --glow-purple: transparent;
   --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-sm:

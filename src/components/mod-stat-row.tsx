@@ -31,12 +31,8 @@ export function ModStatRow({ mod, variant = 'sidebar' }: ModStatRowProps) {
 
   if (variant === 'card' || variant === 'cardCompact') {
     const compact = variant === 'cardCompact'
-    const iconClass = compact
-      ? 'h-3 w-3 text-primary'
-      : 'h-3 w-3 text-primary sm:h-3.5 sm:w-3.5'
-    const valueClass = compact
-      ? 'text-[10px] font-bold leading-[1.3] text-foreground/90'
-      : 'text-[10px] font-bold leading-[1.3] text-foreground/90 sm:text-[11px]'
+    const iconClass = 'h-3.5 w-3.5 shrink-0 text-muted-foreground'
+    const valueClass = 'text-xs font-bold tabular-nums leading-[1.3] text-foreground'
     return (
       <>
         <div className="flex items-center justify-center gap-1" title="التحميلات">
@@ -64,15 +60,15 @@ export function ModStatRow({ mod, variant = 'sidebar' }: ModStatRowProps) {
   return (
     <>
       <span className="flex items-center gap-0.5" title="التحميلات">
-        <Download className="h-3.5 w-3.5 text-blue-500" />
+        <Download className="h-3.5 w-3.5 text-muted-foreground" />
         {downloads}
       </span>
       <span className="flex items-center gap-0.5" title="المشاهدات">
-        <Eye className="h-3.5 w-3.5 text-blue-500" />
+        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
         {views}
       </span>
       <span className="flex items-center gap-0.5" title="التأييدات">
-        <ThumbsUp className="h-3.5 w-3.5 text-blue-500" />
+        <ThumbsUp className="h-3.5 w-3.5 text-muted-foreground" />
         {endorsements}
       </span>
     </>

@@ -132,7 +132,7 @@ function ModRows({
         <button
           type="button"
           onClick={retry}
-          className="mt-2 min-h-[40px] rounded-lg px-2.5 font-bold text-ga-violet transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mt-2 min-h-[40px] rounded-lg px-2.5 font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           إعادة المحاولة
         </button>
@@ -385,7 +385,7 @@ export function LibraryMenuPanel({
             href={`/platform/${selection.key}`}
             onClick={onNavigate}
             aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-            className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-violet transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             عرض الكل
           </Link>
@@ -434,7 +434,7 @@ export function LibraryMenuMobile({
     <button
       type="button"
       onClick={() => setLevel(to)}
-      className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-ga-violet transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <ArrowRight className="h-4 w-4" aria-hidden="true" />
       {label}
@@ -506,7 +506,7 @@ export function LibraryMenuMobile({
                     height={16}
                     className={cn(
                       'shrink-0',
-                      isCurrent ? 'text-ga-violet' : 'text-muted-foreground',
+                      isCurrent ? 'text-ga-accent-text' : 'text-muted-foreground',
                     )}
                   />
                   <span dir="ltr" className="flex-1 text-start">

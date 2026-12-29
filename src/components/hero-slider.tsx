@@ -8,10 +8,8 @@ import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/const
 import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
 import type { ModSummary } from '@/lib/types'
 
-/** Derive a 3-stop palette from a single brand color for hero gradients. */
-function derivePalette(hex: string): string[] {
-  return [hex, hex + 'cc', hex + '88']
-}
+/* Platform hue is a local identifier only (dot in a translucent chip);
+   the hero field, CTA and progress stay neutral + the one accent. */
 
 const SLIDER_INTERVAL = 6000
 
@@ -47,9 +45,10 @@ export function HeroSlider({ slides }: HeroSliderProps) {
     [slides.length, goTo],
   )
 
-  // Auto-advance
+  // Auto-advance (paused for reduced-motion users; arrows/dots still work)
   useEffect(() => {
     if (slides.length === 0) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     timerRef.current = setInterval(() => {
       setActive((p) => (p + 1) % slides.length)
       startRef.current = Date.now()
@@ -81,12 +80,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
   const platform = slide.game?.platform || 'PC'
   const canonicalKey = PLATFORM_KEY_MAP[platform.toUpperCase()] || 'pc'
   const brandColor = PLATFORM_COLORS[canonicalKey]
-  const palette = derivePalette(brandColor)
-  const color = palette[active % palette.length]
-  const meta = {
-    label: `ARABIC ${platform}`,
-    color,
-  }
 
   return (
     <section
@@ -136,18 +129,12 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                 'linear-gradient(to left, color-mix(in srgb, var(--background) 65%, transparent) 0%, transparent 55%)',
             }}
           />
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: `radial-gradient(ellipse at 75% 100%, ${meta.color}30 0%, transparent 60%)`,
-            }}
-          />
         </motion.div>
       </AnimatePresence>
 
       {/* ===== المحتوى النصي ===== */}
       <div className="absolute inset-0 flex items-end pointer-events-none">
-        <div className="w-full px-6 pb-12 sm:px-12 sm:pb-16 lg:px-16">
+        <div className="ga-container w-full pb-12 ps-16 sm:pb-16 sm:ps-20">
           <AnimatePresence mode="wait">
             <motion.div
               key={`txt-${active}`}
@@ -157,18 +144,17 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               transition={{ duration: 0.45, ease: 'easeOut' }}
               className="pointer-events-auto max-w-[650px]"
             >
-              <span
-                className="mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-widest"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                }}
-              >
-                {meta.label}
+              <span className="ga-platform-chip mb-3" dir="ltr">
+                <span
+                  className="ga-platform-dot"
+                  style={{ background: brandColor }}
+                  aria-hidden="true"
+                />
+                ARABIC {platform}
               </span>
 
               <h2
-                className="mb-2 font-black leading-tight text-white"
+                className="mb-2 font-extrabold leading-[1.25] text-white"
                 style={{
                   fontSize: 'clamp(1.5rem, 3.8vw, 3.2rem)',
                   textShadow: '0 2px 24px rgba(0,0,0,0.6)',
@@ -177,22 +163,17 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                 {slide.headline || slide.name}
               </h2>
 
-              <p className="mb-5 text-sm font-semibold text-muted-foreground">
+              <p className="mb-5 text-sm font-semibold leading-relaxed text-white/80">
                 {slide.category?.name || slide.game?.name}
                 {slide.fileSize && <span className="mx-2 opacity-30">•</span>}
                 {slide.fileSize && (
-                  <span className="text-muted-foreground/70">{slide.fileSize}</span>
+                  <span className="tabular-nums text-white/70">{slide.fileSize}</span>
                 )}
               </p>
 
               <a
                 href={`/mod/${slide.slug}`}
-                className="inline-flex items-center gap-2 rounded-none border-[2px] border-white/20 px-5 py-2.5 text-sm font-black shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                  boxShadow: `0 8px 24px ${meta.color}55`,
-                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary-dark px-5 py-2.5 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <Info size={15} />
                 عرض التفاصيل
@@ -208,7 +189,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
         dir="ltr"
       >
         <span
-          className="text-sm font-black tabular-nums text-white"
+          className="text-sm font-bold tabular-nums text-white"
           style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
         >
           {String(active + 1).padStart(2, '0')}
@@ -223,7 +204,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
       <button
         onClick={next}
         aria-label="الشريحة التالية"
-        className="absolute right-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
+        className="ga-icon-hit absolute right-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md transition-colors duration-150 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         style={{
           background: 'rgba(255,255,255,0.1)',
           backdropFilter: 'blur(10px)',
@@ -237,7 +218,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
       <button
         onClick={prev}
         aria-label="الشريحة السابقة"
-        className="absolute left-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
+        className="ga-icon-hit absolute left-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md transition-colors duration-150 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         style={{
           background: 'rgba(255,255,255,0.1)',
           backdropFilter: 'blur(10px)',
@@ -249,7 +230,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
       {/* ===== شريط التقدم + النقاط ===== */}
       <div
-        className="absolute bottom-0 left-0 right-0 flex flex-col gap-2 px-6 pb-3 sm:px-12 lg:px-16"
+        className="ga-container absolute bottom-0 left-0 right-0 flex flex-col gap-2 pb-3"
         dir="ltr"
       >
         <div
@@ -259,10 +240,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
           <div
             ref={progressBarRef}
             className="h-full rounded-full"
-            style={{
-              width: '0%',
-              background: `linear-gradient(to right, ${meta.color}, #fff)`,
-            }}
+            style={{ width: '0%', background: 'var(--primary)' }}
           />
         </div>
         <div className="flex items-center gap-1.5">
@@ -275,7 +253,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               style={{
                 width: i === active ? '22px' : '6px',
                 height: '6px',
-                backgroundColor: i === active ? meta.color : 'rgba(255,255,255,0.22)',
+                backgroundColor: i === active ? 'var(--primary)' : 'rgba(255,255,255,0.22)',
               }}
             />
           ))}

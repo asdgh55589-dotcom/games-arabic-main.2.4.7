@@ -53,7 +53,7 @@ export function HomeMobile({
 
       {/* 1. HeroSlider (compact) */}
       {loading ? (
-        <div className="h-[300px] w-full animate-pulse bg-secondary" />
+        <div aria-hidden="true" className="h-[300px] w-full animate-pulse bg-secondary" />
       ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
         <div className="[&_.h-\[clamp\(360px\,52vh\,580px\)\]]:h-[300px] [&_.h-\[clamp\(360px\,52vh\,580px\)\]]:min-h-[300px]">
           <ErrorBoundary label="hero slider" fallback={null}>
@@ -69,7 +69,7 @@ export function HomeMobile({
 
       {/* 3. NewsFeatured */}
       {!loading && (
-        <div className="px-3 py-4">
+        <div className="px-4 py-6">
           <ErrorBoundary label="featured news" fallback={null}>
             <NewsFeatured />
           </ErrorBoundary>
@@ -77,7 +77,7 @@ export function HomeMobile({
       )}
 
       {/* 4. Platform sections — الشكل العادي: 3 بطاقات، بطاقة واحدة في الصف */}
-      <div className="space-y-6 px-3 py-2">
+      <div className="space-y-10 px-4 py-2">
         {sections.map((section) => {
           const mods = homeData?.modsByPlatform?.[section.key] || []
           const isEmpty = mods.length === 0
@@ -85,44 +85,43 @@ export function HomeMobile({
           if (isEmpty && !loading) return null
           const Icon = getSectionIcon(section.icon)
           return (
-            <section key={section.id} className="pt-2">
-              <div className="mb-3 flex items-center justify-between border-b-[2px] border-border pb-2">
-                <div className="flex items-center gap-1.5">
-                  <div
-                    className="section-glow relative w-1 self-stretch rounded-full"
-                    style={
-                      {
-                        backgroundColor: section.color,
-                        '--glow-color': section.color,
-                      } as React.CSSProperties
-                    }
-                  />
-                  <Icon width={16} height={16} color={section.color} />
-                  <h2 className="text-base font-black uppercase tracking-wider text-foreground">
+            <section key={section.id} aria-label={section.name}>
+              <div className="mb-3 flex items-end justify-between gap-3 border-b border-border pb-2">
+                <div>
+                  <p className="ga-eyebrow flex items-center gap-2">
+                    <span
+                      className="ga-platform-dot"
+                      style={{ background: section.color }}
+                      aria-hidden="true"
+                    />
+                    أحدث التعريبات
+                  </p>
+                  <h2 className="mt-1 flex items-center gap-2 text-xl font-bold text-foreground">
+                    <Icon width={18} height={18} className="text-muted-foreground" />
                     {section.name}
                   </h2>
                 </div>
                 <Button
                   asChild
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  className="h-7 shrink-0 border-[2px] border-border px-2 text-xs font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] platform-hover-btn touch-manipulation"
+                  className="platform-hover-btn min-h-[44px] shrink-0 border border-border px-3 text-sm font-semibold touch-manipulation"
                   style={{ '--platform-color': section.color } as React.CSSProperties}
                 >
                   <Link href={`/platform/${section.key}`}>
-                    عرض الكل <ArrowLeft className="mr-1 h-3 w-3" />
+                    عرض الكل <ArrowLeft className="ms-1 h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 gap-3">
                 {loading ? (
                   Array.from({ length: 3 }).map((_, i) => (
                     <ModCardSkeleton key={i} variant="compact" />
                   ))
                 ) : isEmpty ? (
-                  <div className="col-span-full py-6 text-center text-xs text-muted-foreground">
+                  <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
                     لا توجد تعريبات في هذا القسم بعد
-                  </div>
+                  </p>
                 ) : (
                   mods.slice(0, 3).map((m) => <ModCard key={m.id} mod={m} variant="compact" />)
                 )}
@@ -133,39 +132,36 @@ export function HomeMobile({
       </div>
 
       {/* 5. Series grid — الشكل العادي: 3 بطاقات، واحدة في الصف */}
-      <section className="px-3 pt-4">
-        <div className="mb-4 h-[2px] bg-border" />
-        <div className="mb-3 flex items-end justify-between gap-3 border-b-[2px] border-border pb-2">
+      <section className="px-4 pt-10" aria-label="سلاسل التعريبات">
+        <div className="mb-3 flex items-end justify-between gap-3 border-b border-border pb-2">
           <div>
-            <h2 className="text-base font-black uppercase tracking-wider">سلاسل التعريبات</h2>
-            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-              استكشف التعريبات حسب السلسلة
-            </p>
+            <h2 className="text-xl font-bold">سلاسل التعريبات</h2>
+            <p className="mt-1 text-sm text-muted-foreground">استكشف التعريبات حسب السلسلة</p>
           </div>
           <Button
             asChild
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-7 shrink-0 border-[2px] border-border px-2 text-xs font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] touch-manipulation"
+            className="min-h-[44px] shrink-0 border border-border px-3 text-sm font-semibold touch-manipulation"
           >
             <Link href="/series">
-              عرض الكل <ArrowLeft className="mr-1 h-3 w-3" />
+              عرض الكل <ArrowLeft className="ms-1 h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {loading
             ? Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-24 animate-pulse bg-secondary border-[2px] border-border"
+                  className="aspect-[4/3] animate-pulse rounded-lg border border-border bg-secondary"
                 />
               ))
             : homeData?.topSeries?.slice(0, 3).map((s) => (
                 <ErrorBoundary key={s.name} label="series card" fallback={null}>
                   <Link
                     href={s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`}
-                    className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
+                    className="group relative flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-3 transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     {s.thumbnailUrl ? (
                       <Image
@@ -177,15 +173,15 @@ export function HomeMobile({
                         loading="lazy"
                         placeholder="blur"
                         blurDataURL={BLUR_PLACEHOLDER}
-                        className="object-cover opacity-55"
+                        className="object-cover opacity-50"
                       />
                     ) : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
                     <div className="relative">
-                      <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
+                      <h3 className="line-clamp-2 text-sm font-bold leading-[1.45] text-foreground">
                         {s.name}
                       </h3>
-                      <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                         {formatNumber(s.count)} تعريب
                       </p>
                     </div>
@@ -196,37 +192,37 @@ export function HomeMobile({
       </section>
 
       {/* 6. Teams grid — الشكل العادي: 3 بطاقات، واحدة في الصف */}
-      <section className="px-3 pt-4 pb-2">
-        <div className="mb-4 h-[2px] bg-border" />
-        <div className="mb-3 flex items-end justify-between gap-3 border-b-[2px] border-border pb-2">
+      <section className="px-4 pt-10 pb-6" aria-label="فرق التعريب">
+        <div className="mb-3 flex items-end justify-between gap-3 border-b border-border pb-2">
           <div>
-            <h2 className="text-base font-black uppercase tracking-wider">فرق التعريب</h2>
-            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-              استكشف الفرق والأعمال التي قدّموها
-            </p>
+            <h2 className="text-xl font-bold">فرق التعريب</h2>
+            <p className="mt-1 text-sm text-muted-foreground">استكشف الفرق والأعمال التي قدّموها</p>
           </div>
           <Button
             asChild
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-7 shrink-0 border-[2px] border-border px-2 text-xs font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] touch-manipulation"
+            className="min-h-[44px] shrink-0 border border-border px-3 text-sm font-semibold touch-manipulation"
           >
             <Link href="/teams">
-              عرض الكل <ArrowLeft className="mr-1 h-3 w-3" />
+              عرض الكل <ArrowLeft className="ms-1 h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {teamsLoading && !teams?.length ? (
             Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse bg-secondary border-[2px] border-border" />
+              <div
+                key={i}
+                className="aspect-[4/3] animate-pulse rounded-lg border border-border bg-secondary"
+              />
             ))
           ) : teams?.length ? (
             teams.slice(0, 3).map((t) => (
               <ErrorBoundary key={t.id} label="team card" fallback={null}>
                 <Link
                   href={`/teams/${t.slug}`}
-                  className="group relative flex h-24 flex-col justify-end overflow-hidden border-[2px] border-border bg-card p-2.5 shadow-[2px_2px_0_0_var(--border)]"
+                  className="group relative flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-3 transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {t.bannerUrl || t.logoUrl ? (
                     <Image
@@ -238,15 +234,15 @@ export function HomeMobile({
                       loading="lazy"
                       placeholder="blur"
                       blurDataURL={BLUR_PLACEHOLDER}
-                      className="object-cover opacity-55"
+                      className="object-cover opacity-50"
                     />
                   ) : null}
                   <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
                   <div className="relative">
-                    <h3 className="line-clamp-1 text-xs font-black uppercase tracking-wider text-foreground">
+                    <h3 className="line-clamp-2 text-sm font-bold leading-[1.45] text-foreground">
                       {t.name}
                     </h3>
-                    <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                       {formatNumber(t.modCount)} تعريب
                     </p>
                   </div>
@@ -254,13 +250,16 @@ export function HomeMobile({
               </ErrorBoundary>
             ))
           ) : teamsError ? (
-            <div role="alert" className="col-span-full py-6 text-center text-xs">
+            <div
+              role="alert"
+              className="col-span-full rounded-lg border border-border px-4 py-3 text-sm"
+            >
               <p className="text-muted-foreground">تعذر تحميل فرق التعريب</p>
             </div>
           ) : (
-            <div className="col-span-full py-6 text-center text-xs text-muted-foreground">
+            <p className="col-span-full rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
               لا توجد فرق تعريب بعد
-            </div>
+            </p>
           )}
         </div>
       </section>
