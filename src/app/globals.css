@@ -104,9 +104,10 @@
   --ga-blue: #6ea8ff;
   --ga-violet: #6ea8ff;
   --ga-cyan: #6ea8ff;
-  /* 0.85 alpha: muted text stays >=4.5:1 even over a pure-white backdrop
-     (5.4:1; foreground 10.5:1) while ~15% of the blurred backdrop still
-     shows through. 0.62 measured only 2.36:1 for muted over white. */
+  /* 0.78 alpha + brightness(0.94): header labels use foreground steps
+     (not muted) so text stays readable over bright artwork while the
+     backdrop visibly shows through; fallbacks raise alpha when blur is
+     unavailable or reduced transparency is preferred. */
   --ga-glass: rgb(13 17 23 / 0.78);
 
   /* Neutral surfaces */

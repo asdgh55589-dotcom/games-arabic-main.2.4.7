@@ -337,7 +337,7 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(780px,calc(100vw-2rem))] grid-cols-[12rem_10.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(800px,calc(100vw-2rem))] grid-cols-[13rem_11rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* L1 — families */}
       <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">

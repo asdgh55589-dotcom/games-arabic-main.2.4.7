@@ -275,7 +275,7 @@ export function Navbar({ currentView }: NavbarProps) {
       }
       const rect = libraryTriggerRef.current?.getBoundingClientRect()
       if (!rect) return
-      const panelWidth = Math.min(780, window.innerWidth - 32)
+      const panelWidth = Math.min(800, window.innerWidth - 32)
       const right = Math.max(
         8,
         Math.min(window.innerWidth - rect.right, window.innerWidth - panelWidth - 8),
