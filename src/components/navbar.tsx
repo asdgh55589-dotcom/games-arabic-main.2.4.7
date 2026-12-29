@@ -6,34 +6,25 @@ import {
   Bookmark,
   ChevronDown,
   FileText,
-  Flame,
   LogIn,
   LogOut,
   Menu,
+  MoreHorizontal,
   Package,
   Search,
   Settings,
-  TrendingUp,
-  Trophy,
-  Upload,
   User,
+  UserPlus,
   Users,
-  X,
 } from 'lucide-react'
-import Image from 'next/image'
-import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { LibraryMenuMobile, LibraryMenuPanel } from '@/components/navbar-library-menu'
 import { NotificationBell } from '@/components/notification-bell'
-import {
-  NintendoSwitchIcon,
-  PcIcon,
-  PlayStationIcon,
-  Xbox360Icon,
-} from '@/components/platform-icons'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -42,17 +33,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuth } from '@/contexts/auth-context'
 import { useSettings } from '@/contexts/settings-context'
-import { useDebounced } from '@/hooks/use-debounced'
-import { highlightMatch } from '@/components/search-highlight'
-import { PLATFORM_COLORS, type PlatformKey } from '@/lib/constants/platforms'
-import { formatNumber } from '@/lib/format'
 import { dashboardPathForRole } from '@/lib/roles'
-import { getSectionIcon } from '@/lib/section-icons'
-import type { SearchResponse } from '@/lib/types'
+import { FALLBACK_SECTIONS } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
 interface NavbarProps {
@@ -60,37 +46,45 @@ interface NavbarProps {
   currentView?: string
 }
 
-interface DropdownTeam {
-  id: string
-  name: string
-  modCount?: number
-  isOfficial?: boolean
-}
-
 // Code-split search: the SearchBox chunk (suggestions UI + logic) loads only
 // on first interaction (click or `/` shortcut), not with the initial navbar.
+// The wrapper in the header owns the width, so the loader just fills it.
 const LazySearchBox = dynamic(
   () => import('@/components/search-box').then((m) => ({ default: m.SearchBox })),
   {
     ssr: false,
     loading: () => (
-      <div
-        aria-hidden="true"
-        className="h-8 min-w-0 max-w-[140px] flex-1 animate-pulse rounded-md bg-secondary/50 sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[180px]"
-      />
+      <div aria-hidden="true" className="h-9 w-full animate-pulse rounded-md bg-secondary/60" />
     ),
   },
 )
 
 function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
   const [active, setActive] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closeSearch = () => {
+    setActive(false)
+    requestAnimationFrame(() => triggerRef.current?.focus())
+  }
+  // Modal behaviour: lock body scroll while the overlay is open.
+  useEffect(() => {
+    if (!active) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [active])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
       const isTyping =
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
-      if (e.key === '/' && !isTyping && !e.metaKey && !e.ctrlKey) {
+      if (
+        (e.key === '/' && !isTyping && !e.metaKey && !e.ctrlKey) ||
+        ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')
+      ) {
         e.preventDefault()
         setActive(true)
       }
@@ -99,129 +93,92 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
     return () => document.removeEventListener('keydown', handler)
   }, [])
 
-  if (!active) {
-    return (
+  return (
+    <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label="ابحث عن تعريب"
+        aria-haspopup="dialog"
+        aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-8 min-w-0 max-w-[140px] flex-1 items-center gap-2 rounded-md border border-border bg-secondary/50 px-3 text-xs text-muted-foreground transition-all sm:min-w-[160px] sm:max-w-[200px] lg:min-w-[180px]"
+        className="ga-focus-inset flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-2 text-sm text-foreground/80 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground"
       >
-        <Search className="h-4 w-4 shrink-0" />
+        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
+        <kbd className="ms-auto hidden rounded-sm [unicode-bidi:isolate] border border-white/10 bg-white/5 px-1.5 font-mono text-xs leading-5 text-foreground/70 xl:inline">
+          Ctrl K
+        </kbd>
       </button>
-    )
-  }
-  return <LazySearchBox onNavigate={onNavigate} autoFocus />
+      {active &&
+        createPortal(
+          // Smart search overlay (Batch 1.3): original Games Arabic take on
+          // a centered command-search surface. Backdrop click / Escape
+          // close and return focus to the header trigger; the panel is
+          // near-full-width on mobile so the keyboard cannot hide results.
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="بحث التعريبات"
+            dir="rtl"
+            className="fixed inset-0 z-[70] flex items-start justify-center bg-black/55 px-3 pt-[8vh] backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 sm:pt-[12vh]"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeSearch()
+              else if (!(e.target as HTMLElement).closest('input, button, a[href]'))
+                e.preventDefault()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                closeSearch()
+              }
+              if (e.key === 'Tab') {
+                // Focus trap: cycle within the dialog.
+                const focusables =
+                  e.currentTarget.querySelectorAll<HTMLElement>('input, button, a[href]')
+                if (focusables.length === 0) return
+                const first = focusables[0]
+                const last = focusables[focusables.length - 1]
+                if (e.shiftKey && document.activeElement === first) {
+                  e.preventDefault()
+                  last.focus()
+                } else if (!e.shiftKey && document.activeElement === last) {
+                  e.preventDefault()
+                  first.focus()
+                }
+              }
+            }}
+          >
+            <div className="w-full max-w-[640px] rounded-xl border border-white/12 bg-popover/95 p-3 shadow-[0_24px_64px_rgba(0,0,0,0.5)] backdrop-blur-xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:slide-in-from-top-2 motion-safe:duration-200">
+              <LazySearchBox
+                variant="overlay"
+                autoFocus
+                onClose={closeSearch}
+                onNavigate={() => {
+                  setActive(false)
+                  onNavigate?.()
+                }}
+              />
+              <p className="px-2 pb-1 pt-2.5 text-xs text-muted-foreground">
+                اكتب للبحث الفوري · الأسهم للتنقل · Enter للفتح · Esc للإغلاق
+              </p>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
 }
 
-interface SectionItem {
-  id: string
-  slug: string
-  name: string
-  nameEn: string
-  key: string
-  icon: string
-  color: string
-  order: number
-}
-
-// Fallback sections for when API hasn't loaded yet
-const FALLBACK_SECTIONS: SectionItem[] = [
-  {
-    id: '1',
-    slug: 'pc',
-    name: 'PC ARABIC',
-    nameEn: 'PC Arabic',
-    key: 'PC',
-    icon: 'PcIcon',
-    color: PLATFORM_COLORS.pc,
-    order: 1,
-  },
-  {
-    id: '2',
-    slug: 'xbox-360',
-    name: 'XBOX 360 ARABIC',
-    nameEn: 'Xbox 360 Arabic',
-    key: 'X360',
-    icon: 'Xbox360Icon',
-    color: PLATFORM_COLORS.xbox360,
-    order: 2,
-  },
-  {
-    id: '3',
-    slug: 'ns',
-    name: 'NS ARABIC',
-    nameEn: 'NS Arabic',
-    key: 'NS',
-    icon: 'NintendoSwitchIcon',
-    color: PLATFORM_COLORS.switch,
-    order: 3,
-  },
-  {
-    id: '4',
-    slug: 'ps4',
-    name: 'PS4 ARABIC',
-    nameEn: 'PS4 Arabic',
-    key: 'PS4',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps4,
-    order: 4,
-  },
-  {
-    id: '5',
-    slug: 'ps3',
-    name: 'PS3 ARABIC',
-    nameEn: 'PS3 Arabic',
-    key: 'PS3',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps3,
-    order: 5,
-  },
-  {
-    id: '6',
-    slug: 'ps2',
-    name: 'PS2 ARABIC',
-    nameEn: 'PS2 Arabic',
-    key: 'PS2',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps2,
-    order: 6,
-  },
-  {
-    id: '7',
-    slug: 'ps1',
-    name: 'PS1 ARABIC',
-    nameEn: 'PS1 Arabic',
-    key: 'PS1',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps1,
-    order: 7,
-  },
-  {
-    id: '8',
-    slug: 'ps5',
-    name: 'PS5 ARABIC',
-    nameEn: 'PS5 Arabic',
-    key: 'PS5',
-    icon: 'PlayStationIcon',
-    color: PLATFORM_COLORS.ps5,
-    order: 8,
-  },
-  {
-    id: '9',
-    slug: 'android',
-    name: 'ANDROID ARABIC',
-    nameEn: 'Android Arabic',
-    key: 'ANDROID',
-    icon: 'Smartphone',
-    color: PLATFORM_COLORS.android,
-    order: 9,
-  },
-]
-
-export function Navbar({ games, currentView }: NavbarProps) {
-  const router = useRouter()
+/**
+ * Site header (Design V2, Batch 1.4 Swiss).
+ *
+ * RTL-first: the header is dir="rtl" and the DOM order matches the visual
+ * order — primary nav starts at the right, then search, then account
+ * actions, with the (Latin) logo at the opposite/left end. One restrained
+ * accent (blue-violet `primary`, Batch 1.3) on a neutral dark translucent floating bar.
+ */
+export function Navbar({ currentView }: NavbarProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const sections = FALLBACK_SECTIONS
@@ -241,269 +198,397 @@ export function Navbar({ games, currentView }: NavbarProps) {
       const match = pathname.match(/^\/platform\/([^/]+)/)
       return match ? decodeURIComponent(match[1]) : null
     })()
+
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const libraryCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const libraryTriggerRef = useRef<HTMLButtonElement>(null)
+  const libraryWrapRef = useRef<HTMLDivElement>(null)
+  const libraryPanelRef = useRef<HTMLDivElement>(null)
+  const [libraryPos, setLibraryPos] = useState<{ top: number; right: number } | null>(null)
+  // Pointer state captured at pointerdown, BEFORE compatibility mouse
+  // events: a touch/pen tap fires pointerdown -> mouseenter -> click, so
+  // hover-open must not run for that tap and the click must decide from
+  // whether the panel was already open when the tap started. A mouse click
+  // after hover-open keeps the panel open instead of toggling it shut.
+  const libraryPointerRef = useRef<{ type: string; wasOpen: boolean; at: number } | null>(null)
+  const libraryHoverOpenedAtRef = useRef(0)
+
+  const cancelLibraryClose = () => {
+    if (libraryCloseTimer.current) clearTimeout(libraryCloseTimer.current)
+  }
+  const openLibrary = (viaHover = false) => {
+    cancelLibraryClose()
+    if (viaHover && !libraryOpen) libraryHoverOpenedAtRef.current = Date.now()
+    setLibraryOpen(true)
+  }
+  const scheduleCloseLibrary = () => {
+    cancelLibraryClose()
+    // Grace period so diagonal mouse travel trigger -> panel (and brief
+    // excursions) never reads as an accidental closure.
+    libraryCloseTimer.current = setTimeout(() => setLibraryOpen(false), 280)
+  }
+  const closeLibrary = () => {
+    cancelLibraryClose()
+    setLibraryOpen(false)
+  }
+
+  useEffect(() => () => cancelLibraryClose(), [])
+  // Route change closes the panel (covers back/forward and programmatic nav).
+  useEffect(() => {
+    setLibraryOpen(false)
+  }, [pathname])
+  // Outside pointer-down closes; inside interactions never do. The panel is
+  // portalled to <body> (outside the header's backdrop-filter bar, which
+  // made its solid surface ghost), so it counts as "inside" explicitly.
+  // Escape closes from anywhere while open and returns focus to the trigger.
+  useEffect(() => {
+    if (!libraryOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (!libraryWrapRef.current?.contains(target) && !libraryPanelRef.current?.contains(target))
+        closeLibrary()
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeLibrary()
+        libraryTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [libraryOpen])
+  // Fixed position for the portalled panel: below the trigger, aligned to
+  // its inline-start (right in RTL) edge, clamped inside the viewport.
+  useLayoutEffect(() => {
+    if (!libraryOpen) {
+      setLibraryPos(null)
+      return
+    }
+    const update = () => {
+      // Trigger only exists at lg+; never leave the panel floating below it.
+      if (window.innerWidth < 1024) {
+        closeLibrary()
+        return
+      }
+      const rect = libraryTriggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const panelWidth = Math.min(800, window.innerWidth - 32)
+      const right = Math.max(
+        8,
+        Math.min(window.innerWidth - rect.right, window.innerWidth - panelWidth - 8),
+      )
+      setLibraryPos({ top: rect.bottom + 4, right }) // Primer overlay offset
+    }
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('scroll', update, true)
+    }
+  }, [libraryOpen])
 
   const { user: currentUser, logout } = useAuth()
   const { settings } = useSettings()
   const siteName = settings.site_name || 'GAMES ARABIC'
+  const logoFirst = siteName.split(' ')[0] || 'GAMES'
+  const logoRest = siteName.split(' ').slice(1).join(' ') || 'ARABIC'
 
-  // الشريط العلوي — موسّع، اللوجو على اليسار
-  return (
-    <header
-      className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/75 backdrop-blur-md"
+  const primaryLinkClass = (active: boolean) =>
+    cn(
+      // Primer UnderlineNav, owner geometry: 36px controls in a 48px bar.
+      // Active/pressed is unmistakable without relying on color alone:
+      // filled surface + 2px accent underline + aria-current at the call
+      // site; shrink-0 + nowrap so a label (الأخبار) is never compressed
+      // by the search field — search shrinks first.
+      'ga-focus-inset flex h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors active:bg-white/[0.14]',
+      active
+        ? 'bg-white/[0.09] font-bold text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
+        : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
+    )
+
+  const logo = (
+    <Link
+      href="/"
       dir="ltr"
+      aria-label="Games Arabic home"
+      aria-current={pathname === '/' ? 'page' : undefined}
+      className="ga-focus-inset flex h-9 shrink-0 items-center gap-[0.3em] rounded-md px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] xl:text-[19px]"
     >
-      <div className="flex h-11 max-w-[1700px] items-center gap-2 px-3">
-        {/* Left group: Logo + Desktop nav — يبقى على اليسار مع بعض */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Logo — English, على اليسار */}
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-1"
-            aria-label="Games Arabic home"
+      <span className="text-ga-accent-text">{logoFirst}</span>
+      <span className="text-foreground">{logoRest}</span>
+    </Link>
+  )
+
+  return (
+    <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-0 pt-2">
+      <div className="ga-header-bar mx-auto flex h-12 w-[min(97.5%,1920px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2">
+        {/* 1 — Primary nav (inline start = right in RTL) */}
+        <nav className="hidden shrink-0 items-center gap-2 lg:flex" aria-label="التنقل الرئيسي">
+          <div
+            ref={libraryWrapRef}
+            className="relative"
+            onMouseEnter={() => {
+              // Suppress the compatibility mouseenter a touch/pen tap
+              // fires after pointerdown; that tap's click decides instead.
+              const pointer = libraryPointerRef.current
+              if (pointer && pointer.type !== 'mouse' && Date.now() - pointer.at < 1000) return
+              openLibrary(true)
+            }}
+            onMouseLeave={scheduleCloseLibrary}
+            onFocus={cancelLibraryClose}
+            onBlur={(e) => {
+              const next = e.relatedTarget as Node | null
+              if (!e.currentTarget.contains(next) && !libraryPanelRef.current?.contains(next))
+                scheduleCloseLibrary()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' && document.activeElement === libraryTriggerRef.current) {
+                e.preventDefault()
+                openLibrary()
+                requestAnimationFrame(() =>
+                  libraryPanelRef.current
+                    ?.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]')
+                    ?.focus(),
+                )
+              }
+            }}
           >
-            <span className="text-base sm:text-xl font-extrabold tracking-tight">
-              <span className="text-gradient">{siteName.split(' ')[0] || 'GAMES'}</span>
-              <span className="text-foreground">
-                {' '}
-                {siteName.split(' ').slice(1).join(' ') || 'ARABIC'}
-              </span>
-            </span>
-          </Link>
-
-          {/* Desktop nav — الأقسام الديناميكية */}
-          <nav className="hidden items-center gap-0 lg:flex" aria-label="Main">
-            {sections.map((s) => {
-              const isActive = resolvedView === 'platform' && resolvedPlatform === s.key
-              const Icon = getSectionIcon(s.icon)
-              return (
-                <Link
-                  key={s.id}
-                  href={`/platform/${s.key}`}
-                  className={`whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                    isActive
-                      ? 'bg-white/10 text-gray-200'
-                      : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-                  }`}
-                >
-                  {s.name}{' '}
-                  <Icon
-                    width={12}
-                    height={12}
-                    color={s.color}
-                    className="inline-block align-middle ms-0.5"
-                  />
-                </Link>
-              )
-            })}
-
-            {/* Vertical divider */}
-            <div className="mx-0.5 h-4 w-px bg-border/60" />
-
-            <Link
-              href="/series"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                resolvedView === 'series' || resolvedView === 'series-detail'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
+            <button
+              ref={libraryTriggerRef}
+              type="button"
+              aria-expanded={libraryOpen}
+              aria-controls="library-menu-panel"
+              aria-haspopup="true"
+              aria-current={resolvedView === 'platform' ? 'page' : undefined}
+              onPointerDown={(e) => {
+                libraryPointerRef.current = {
+                  type: e.pointerType || 'mouse',
+                  wasOpen: libraryOpen,
+                  at: Date.now(),
+                }
+              }}
+              onClick={() => {
+                const pointer = libraryPointerRef.current
+                if (!pointer || Date.now() - pointer.at > 1000) {
+                  // Keyboard activation (no preceding pointerdown): toggle.
+                  setLibraryOpen((v) => !v)
+                } else if (pointer.type === 'mouse' || !pointer.wasOpen) {
+                  // Mouse: hover already opened it; keep it open instead of
+                  // toggling shut under the cursor. Touch/pen first tap:
+                  // it was closed when the tap started, so open it.
+                  openLibrary()
+                } else if (
+                  pointer.type === 'pen' &&
+                  pointer.at - libraryHoverOpenedAtRef.current < 800
+                ) {
+                  // Pen hover just opened it; the tap confirms, not closes.
+                  openLibrary()
+                } else {
+                  closeLibrary()
+                }
+              }}
+              className={primaryLinkClass(resolvedView === 'platform' || libraryOpen)}
             >
-              <Package
-                width={12}
-                height={12}
-                style={{ color: 'var(--gold)' }}
-                className="inline-block align-middle"
+              مكتبة التعريبات
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('ms-1 h-3.5 w-3.5 transition-transform', libraryOpen && 'rotate-180')}
               />
-              السلاسل
-            </Link>
-            <Link
-              href="/teams"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                resolvedView === 'teams' || resolvedView === 'team-detail'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
-            >
-              <Users
-                width={12}
-                height={12}
-                style={{ color: 'var(--gold)' }}
-                className="inline-block align-middle"
-              />
-              الفرق
-            </Link>
-            <Link
-              href="/request"
-              className={`flex items-center gap-1 whitespace-nowrap rounded-none px-1.5 py-1.5 text-xs font-black uppercase tracking-wide transition-colors ${
-                pathname === '/request'
-                  ? 'bg-white/10 text-gray-200'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-gray-200'
-              }`}
-            >
-              <span className="text-[11px]">📝</span> طلب تعريب
-            </Link>
-          </nav>
-        </div>
-
-        {/* Smart Search — code-split, loads on first interaction */}
-        <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
-
-        {/* Right actions — موسّع (desktop only: mobile has its own bell below) */}
-        <div className="hidden items-center gap-1.5 lg:flex shrink-0 ml-auto">
-          <NotificationBell currentUser={currentUser} />
-
-          {currentUser ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary min-h-[44px] touch-manipulation"
-                >
-                  <Avatar className="h-6 w-6">
-                    <AvatarImage
-                      src={currentUser.avatarUrl || undefined}
-                      alt={
-                        (currentUser as unknown as { displayName?: string }).displayName ||
-                        currentUser.username
-                      }
-                    />
-                    <AvatarFallback
-                      className="text-[10px]"
-                      style={{
-                        backgroundColor: 'var(--primary)',
-                        color: 'var(--primary-foreground)',
-                      }}
-                    >
-                      {((currentUser as unknown as { displayName?: string }).displayName ||
-                        currentUser.username)[0]?.toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="hidden md:inline">
-                    {(currentUser as unknown as { displayName?: string }).displayName ||
-                      currentUser.username}
-                  </span>
-                  <ChevronDown className="h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={`/profile/${encodeURIComponent(currentUser.username)}?tab=about`}
-                    className="flex items-center gap-2 flex-row-reverse"
-                  >
-                    <User className="h-4 w-4" />
-                    الملف الشخصي
-                  </Link>
-                </DropdownMenuItem>
-                {['owner', 'admin', 'moderator'].includes(currentUser.role) && (
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={`/profile/${encodeURIComponent(currentUser.username)}?tab=mods`}
-                      className="flex items-center gap-2 flex-row-reverse"
-                    >
-                      <FileText className="h-4 w-4" />
-                      تعريباتي
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                {dashboardPathForRole(currentUser.role) && (
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={dashboardPathForRole(currentUser.role) as string}
-                      className="flex items-center gap-2 flex-row-reverse text-sm text-muted-foreground"
-                    >
-                      {dashboardPathForRole(currentUser.role) === '/admin' ? 'لوحة الإدارة' : 'لوحة التحكم'}
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem asChild>
-                  <Link href="/favorites" className="flex items-center gap-2 flex-row-reverse">
-                    <Bookmark className="h-4 w-4" />
-                    مفضلاتي
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/settings" className="flex items-center gap-2 flex-row-reverse">
-                    <Settings className="h-4 w-4" />
-                    إدارة الحساب والإعدادات
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="flex items-center gap-2 flex-row-reverse text-destructive focus:text-destructive"
-                  onClick={async () => {
-                    await logout()
-                    window.location.href = '/'
+            </button>
+            {libraryOpen &&
+              createPortal(
+                // Portalled out of the header bar: nested inside its
+                // backdrop-filter, the panel's solid surface ghosted over
+                // page content. Fixed below the trigger (8px gap, bridged
+                // by the hover grace period); hidden until positioned.
+                <div
+                  ref={libraryPanelRef}
+                  dir="rtl"
+                  className="fixed z-50"
+                  style={
+                    libraryPos
+                      ? { top: libraryPos.top, right: libraryPos.right }
+                      : { top: 0, right: 0, visibility: 'hidden' }
+                  }
+                  onMouseEnter={cancelLibraryClose}
+                  onMouseLeave={scheduleCloseLibrary}
+                  onFocus={cancelLibraryClose}
+                  onBlur={(e) => {
+                    const next = e.relatedTarget as Node | null
+                    if (!e.currentTarget.contains(next) && !libraryWrapRef.current?.contains(next))
+                      scheduleCloseLibrary()
                   }}
                 >
-                  <LogOut className="h-4 w-4" />
-                  تسجيل الخروج
+                  <LibraryMenuPanel
+                    sections={sections}
+                    resolvedPlatform={resolvedPlatform}
+                    pathname={pathname}
+                    onNavigate={closeLibrary}
+                  />
+                </div>,
+                document.body,
+              )}
+          </div>
+          <Link
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            data-active={pathname === '/' || undefined}
+            className={cn(primaryLinkClass(pathname === '/'), 'px-3.5')}
+          >
+            الأخبار
+          </Link>
+          <Link
+            href="/docs"
+            aria-current={resolvedView === 'docs' ? 'page' : undefined}
+            className={cn(primaryLinkClass(resolvedView === 'docs'), 'hidden xl:flex')}
+          >
+            الشروحات والأدوات
+          </Link>
+          <Link
+            href="/teams"
+            aria-current={
+              resolvedView === 'teams' || resolvedView === 'team-detail' ? 'page' : undefined
+            }
+            className={cn(
+              primaryLinkClass(resolvedView === 'teams' || resolvedView === 'team-detail'),
+              'hidden xl:flex',
+            )}
+          >
+            فرق التعريب
+          </Link>
+          <Link
+            href="/series"
+            aria-current={
+              resolvedView === 'series' || resolvedView === 'series-detail' ? 'page' : undefined
+            }
+            className={cn(
+              primaryLinkClass(resolvedView === 'series' || resolvedView === 'series-detail'),
+              'hidden xl:flex',
+            )}
+          >
+            سلاسل التعريبات
+          </Link>
+          <Link
+            href="/request"
+            aria-current={pathname === '/request' ? 'page' : undefined}
+            className={cn(primaryLinkClass(pathname === '/request'), 'hidden xl:flex')}
+          >
+            طلب تعريب
+          </Link>
+          {/* Primer ActionBar overflow: secondary sections collapse into
+              one anchored menu below xl so search keeps its width. */}
+          <div className="xl:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="المزيد من الأقسام"
+                  className={primaryLinkClass(
+                    resolvedView === 'docs' ||
+                      resolvedView === 'teams' ||
+                      resolvedView === 'team-detail' ||
+                      resolvedView === 'series' ||
+                      resolvedView === 'series-detail' ||
+                      pathname === '/request',
+                  )}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  المزيد
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem asChild>
+                  <Link href="/docs" aria-current={resolvedView === 'docs' ? 'page' : undefined}>
+                    الشروحات والأدوات
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/teams"
+                    aria-current={
+                      resolvedView === 'teams' || resolvedView === 'team-detail'
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    فرق التعريب
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/series"
+                    aria-current={
+                      resolvedView === 'series' || resolvedView === 'series-detail'
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    سلاسل التعريبات
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/request" aria-current={pathname === '/request' ? 'page' : undefined}>
+                    طلب تعريب
+                  </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-sm font-medium text-foreground hover:text-primary min-h-[44px] touch-manipulation"
-            >
-              <Link href="/login">تسجيل الدخول</Link>
-            </Button>
-          )}
-        </div>
+          </div>
+        </nav>
 
-        {/* Mobile: Bell visible + hamburger on right (same direction) */}
-        <div className="flex items-center gap-1.5 lg:hidden shrink-0">
-          <NotificationBell currentUser={currentUser} />
+        {/* Mobile menu trigger (inline start = right, mirrors desktop nav) */}
+        <div className="shrink-0 lg:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="h-9 w-9 shrink-0 rounded-none border-[2px] border-border bg-card shadow-[2px_2px_0_0_var(--border)] hover:shadow-[1px_1px_0_0_var(--border)] hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[1px] active:translate-y-[1px] touch-manipulation"
+                className="ga-focus-inset ga-icon-hit h-9 w-9 shrink-0 rounded-md bg-transparent text-foreground shadow-none hover:bg-white/[0.08] focus-visible:ring-0"
                 aria-label="القائمة"
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">Open menu</span>
               </Button>
             </SheetTrigger>
             <SheetContent
               side="right"
-              className="w-[300px] sm:w-[360px] overflow-y-auto overscroll-contain touch-pan-y p-0"
+              className="w-[320px] max-w-[88vw] overflow-y-auto overscroll-contain touch-pan-y border-white/10 bg-background p-0 sm:w-[360px]"
               dir="rtl"
             >
-              <SheetHeader className="border-b border-border/60 px-4 py-3">
-                <SheetTitle className="text-right">
+              <SheetHeader className="border-b border-white/10 px-4 py-3 ps-14">
+                <SheetTitle className="text-start">
                   <Link
                     href="/"
-                    className="flex items-center justify-end gap-2"
+                    dir="ltr"
+                    className="inline-flex items-center gap-1 text-lg font-extrabold tracking-tight"
                     onClick={() => setMobileOpen(false)}
                   >
-                    <span className="text-lg font-bold tracking-tight">
-                      <span className="text-primary">{siteName.split(' ')[0] || 'GAMES'}</span>
-                      <span className="text-foreground">
-                        {' '}
-                        {siteName.split(' ').slice(1).join(' ') || 'ARABIC'}
-                      </span>
-                    </span>
+                    <span className="text-ga-accent-text">{logoFirst}</span>
+                    <span className="text-foreground">{logoRest}</span>
                   </Link>
                 </SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col gap-0 overflow-y-auto overscroll-contain touch-pan-y">
+              <nav className="flex flex-col" aria-label="التنقل الرئيسي">
                 {/* الحساب أولاً */}
-                <div className="border-b border-border/40 bg-muted/20 p-3">
+                <div className="border-b border-white/10 bg-white/[0.03] p-3">
                   {currentUser ? (
                     <div className="space-y-2">
                       <button
+                        type="button"
+                        aria-expanded={profileOpen}
                         onClick={() => setProfileOpen(!profileOpen)}
-                        className="flex w-full items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-right transition-colors hover:bg-accent"
+                        className="flex min-h-[44px] w-full items-center gap-3 rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 ga-focus-inset"
                       >
-                        <Avatar className="h-8 w-8 shrink-0">
+                        <Avatar className="h-9 w-9 shrink-0">
                           <AvatarImage
                             src={currentUser.avatarUrl || undefined}
                             alt={currentUser.username}
@@ -512,23 +597,27 @@ export function Navbar({ games, currentView }: NavbarProps) {
                             {currentUser.username[0]?.toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="min-w-0 flex-1 text-right">
+                        <div className="min-w-0 flex-1 text-start">
                           <div className="truncate text-sm font-bold text-foreground">
                             {currentUser.username}
                           </div>
                           <div className="text-xs text-muted-foreground">الحساب</div>
                         </div>
                         <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${profileOpen ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                          className={cn(
+                            'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+                            profileOpen && 'rotate-180',
+                          )}
                         />
                       </button>
                       {profileOpen && (
-                        <div className="ms-2 space-y-1 border-s-2 border-primary/20 ps-3">
+                        <div className="ms-2 space-y-1 border-s-2 border-ga-accent/25 ps-3">
                           <MobileLink
                             href={`/profile/${encodeURIComponent(currentUser.username)}?tab=about`}
                             onClick={() => setMobileOpen(false)}
                           >
-                            <User className="h-3.5 w-3.5" />
+                            <User className="h-4 w-4" aria-hidden="true" />
                             الملف الشخصي
                           </MobileLink>
                           {['owner', 'admin', 'moderator'].includes(currentUser.role) && (
@@ -536,7 +625,7 @@ export function Navbar({ games, currentView }: NavbarProps) {
                               href={`/profile/${encodeURIComponent(currentUser.username)}?tab=mods`}
                               onClick={() => setMobileOpen(false)}
                             >
-                              <FileText className="h-3.5 w-3.5" />
+                              <FileText className="h-4 w-4" aria-hidden="true" />
                               تعريباتي
                             </MobileLink>
                           )}
@@ -545,124 +634,304 @@ export function Navbar({ games, currentView }: NavbarProps) {
                               href={dashboardPathForRole(currentUser.role) as string}
                               onClick={() => setMobileOpen(false)}
                             >
-                              <Activity className="h-3.5 w-3.5" />
-                              {dashboardPathForRole(currentUser.role) === '/admin' ? 'لوحة الإدارة' : 'لوحة التحكم'}
+                              <Activity className="h-4 w-4" aria-hidden="true" />
+                              {dashboardPathForRole(currentUser.role) === '/admin'
+                                ? 'لوحة الإدارة'
+                                : 'لوحة التحكم'}
                             </MobileLink>
                           )}
                           <MobileLink href="/notifications" onClick={() => setMobileOpen(false)}>
-                            <Bell className="h-3.5 w-3.5" />
+                            <Bell className="h-4 w-4" aria-hidden="true" />
                             إشعاراتي
                           </MobileLink>
                           <MobileLink href="/favorites" onClick={() => setMobileOpen(false)}>
-                            <Bookmark className="h-3.5 w-3.5" />
+                            <Bookmark className="h-4 w-4" aria-hidden="true" />
                             مفضلاتي
                           </MobileLink>
                           <MobileLink href="/settings" onClick={() => setMobileOpen(false)}>
-                            <Settings className="h-3.5 w-3.5" />
+                            <Settings className="h-4 w-4" aria-hidden="true" />
                             الإعدادات
                           </MobileLink>
                           <button
+                            type="button"
                             onClick={async () => {
                               await logout()
                               setMobileOpen(false)
                               window.location.href = '/'
                             }}
-                            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 ga-focus-inset"
                           >
-                            <LogOut className="h-3.5 w-3.5" />
+                            <LogOut className="h-4 w-4" aria-hidden="true" />
                             تسجيل الخروج
                           </button>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <Button
-                      asChild
-                      className="w-full rounded-none border-[2px] border-primary bg-primary py-5 font-bold shadow-[2px_2px_0_0_var(--border)] touch-manipulation"
-                    >
-                      <Link href="/login" onClick={() => setMobileOpen(false)}>
-                        <LogIn className="me-2 h-4 w-4" />
-                        الحساب / تسجيل الدخول
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-
-                {/* الأقسام — قائمة منسدلة */}
-                <div className="p-3">
-                  <button
-                    onClick={() => setSectionsOpen(!sectionsOpen)}
-                    className="flex w-full items-center justify-between rounded-md border border-border bg-card px-3 py-2.5 text-sm font-bold hover:bg-accent"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Package className="h-4 w-4 text-primary" />
-                      الأقسام
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${sectionsOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                  {sectionsOpen && (
-                    <div className="mt-2 space-y-0.5 border-s-2 border-primary/20 ps-2">
-                      {sections.map((s) => {
-                        const Icon = getSectionIcon(s.icon)
-                        return (
-                          <MobileLink
-                            key={s.id}
-                            href={`/platform/${s.key}`}
-                            onClick={() => setMobileOpen(false)}
-                            isActive={resolvedView === 'platform' && resolvedPlatform === s.key}
-                          >
-                            <Icon width={14} height={14} color={s.color} className="shrink-0" />
-                            <span className="flex-1">{s.name}</span>
-                          </MobileLink>
-                        )
-                      })}
+                    <div className="flex gap-2">
+                      <Button
+                        asChild
+                        className="min-h-[44px] flex-1 rounded-md bg-ga-accent-strong font-bold text-primary-foreground shadow-none hover:bg-ga-accent"
+                      >
+                        <Link href="/login" onClick={() => setMobileOpen(false)}>
+                          <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
+                          تسجيل الدخول
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="min-h-[44px] flex-1 rounded-md border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
+                      >
+                        <Link href="/login" onClick={() => setMobileOpen(false)}>
+                          إنشاء حساب
+                        </Link>
+                      </Button>
                     </div>
                   )}
                 </div>
 
-                <div className="mx-3 h-px bg-border" />
+                {/* مكتبة التعريبات — تنقّل هرمي مع رجوع */}
+                <div className="p-3">
+                  <button
+                    type="button"
+                    aria-expanded={sectionsOpen}
+                    aria-controls="mobile-library-menu"
+                    aria-current={resolvedView === 'platform' ? 'page' : undefined}
+                    onClick={() => setSectionsOpen(!sectionsOpen)}
+                    className={cn(
+                      'flex min-h-[44px] w-full items-center justify-between rounded-md border px-3 py-2.5 text-sm font-bold transition-colors ga-focus-inset',
+                      resolvedView === 'platform'
+                        ? 'border-ga-accent/30 bg-ga-accent/10 text-foreground'
+                        : 'border-white/10 bg-white/5 text-foreground hover:bg-white/10',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      مكتبة التعريبات
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        'h-4 w-4 text-muted-foreground transition-transform',
+                        sectionsOpen && 'rotate-180',
+                      )}
+                    />
+                  </button>
+                  {sectionsOpen && (
+                    <div id="mobile-library-menu" className="mt-2">
+                      <LibraryMenuMobile
+                        sections={sections}
+                        resolvedPlatform={resolvedPlatform}
+                        pathname={pathname}
+                        onNavigate={() => setMobileOpen(false)}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="mx-3 h-px bg-white/10" aria-hidden="true" />
 
                 <div className="space-y-0.5 p-3">
                   <MobileLink
-                    href="/series"
+                    href="/"
                     onClick={() => setMobileOpen(false)}
-                    isActive={resolvedView === 'series' || resolvedView === 'series-detail'}
+                    isActive={pathname === '/'}
                   >
-                    <Package width={16} height={16} style={{ color: 'var(--gold)' }} />
-                    السلاسل
+                    الأخبار
+                  </MobileLink>
+                  <MobileLink
+                    href="/docs"
+                    onClick={() => setMobileOpen(false)}
+                    isActive={resolvedView === 'docs'}
+                  >
+                    <span className="xl:hidden">الشروحات</span>
+                    <span className="hidden xl:inline">الشروحات والأدوات</span>
                   </MobileLink>
                   <MobileLink
                     href="/teams"
                     onClick={() => setMobileOpen(false)}
                     isActive={resolvedView === 'teams' || resolvedView === 'team-detail'}
                   >
-                    <Users width={16} height={16} style={{ color: 'var(--gold)' }} />
-                    الفرق
+                    <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    فرق التعريب
+                  </MobileLink>
+                  <MobileLink
+                    href="/series"
+                    onClick={() => setMobileOpen(false)}
+                    isActive={resolvedView === 'series' || resolvedView === 'series-detail'}
+                  >
+                    <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    سلاسل التعريبات
                   </MobileLink>
                   <MobileLink
                     href="/request"
                     onClick={() => setMobileOpen(false)}
                     isActive={pathname === '/request'}
                   >
-                    <span className="text-base leading-none">📝</span> طلب تعريب
+                    طلب تعريب
                   </MobileLink>
                 </div>
 
-                <div className="mx-3 h-px bg-border" />
+                <div className="mx-3 h-px bg-white/10" aria-hidden="true" />
 
                 <div className="p-3">
-                  <div className="flex justify-center">
-                    <MobileLink href="/notifications" onClick={() => setMobileOpen(false)}>
-                      <span className="text-base leading-none">🔔</span> الإشعارات
-                    </MobileLink>
-                  </div>
+                  <MobileLink href="/notifications" onClick={() => setMobileOpen(false)}>
+                    <Bell className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    الإشعارات
+                  </MobileLink>
                 </div>
               </nav>
             </SheetContent>
           </Sheet>
         </div>
+
+        {/* 2 — Search sits at the account end of the bar (owner correction:
+            beside the create-account icon, not centered). The flexible
+            spacer is the empty stretch after the primary nav; in RTL
+            justify-end pushes the field to the inline-end (left), directly
+            adjacent to bell / إنشاء حساب / تسجيل الدخول. Search is the
+            element that shrinks at tight widths, never the nav labels. */}
+        <div className="flex min-w-0 flex-1 justify-end">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[240px] xl:max-w-[260px] 2xl:max-w-[320px]">
+            <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
+          </div>
+        </div>
+
+        {/* 3 — Account actions, aligned with nav/search height */}
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell currentUser={currentUser} />
+          <div className="hidden lg:block">
+            {currentUser ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ga-focus-inset ga-icon-hit flex h-9 items-center gap-2 rounded-md bg-transparent px-2 text-sm font-semibold text-foreground shadow-none transition-colors hover:bg-white/[0.08] hover:text-foreground focus-visible:ring-0"
+                  >
+                    <Avatar className="h-5 w-5">
+                      <AvatarImage
+                        src={currentUser.avatarUrl || undefined}
+                        alt={
+                          (currentUser as unknown as { displayName?: string }).displayName ||
+                          currentUser.username
+                        }
+                      />
+                      <AvatarFallback className="bg-ga-accent-strong text-xs font-bold text-primary-foreground">
+                        {((currentUser as unknown as { displayName?: string }).displayName ||
+                          currentUser.username)[0]?.toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden max-w-[120px] truncate xl:inline">
+                      {(currentUser as unknown as { displayName?: string }).displayName ||
+                        currentUser.username}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={`/profile/${encodeURIComponent(currentUser.username)}?tab=about`}
+                      className="flex items-center gap-2"
+                    >
+                      <User className="h-4 w-4" aria-hidden="true" />
+                      الملف الشخصي
+                    </Link>
+                  </DropdownMenuItem>
+                  {['owner', 'admin', 'moderator'].includes(currentUser.role) && (
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={`/profile/${encodeURIComponent(currentUser.username)}?tab=mods`}
+                        className="flex items-center gap-2"
+                      >
+                        <FileText className="h-4 w-4" aria-hidden="true" />
+                        تعريباتي
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {dashboardPathForRole(currentUser.role) && (
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={dashboardPathForRole(currentUser.role) as string}
+                        className="flex items-center gap-2 text-sm text-muted-foreground"
+                      >
+                        {dashboardPathForRole(currentUser.role) === '/admin'
+                          ? 'لوحة الإدارة'
+                          : 'لوحة التحكم'}
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem asChild>
+                    <Link href="/favorites" className="flex items-center gap-2">
+                      <Bookmark className="h-4 w-4" aria-hidden="true" />
+                      مفضلاتي
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/settings" className="flex items-center gap-2">
+                      <Settings className="h-4 w-4" aria-hidden="true" />
+                      إدارة الحساب والإعدادات
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="flex items-center gap-2 text-destructive focus:text-destructive"
+                    onClick={async () => {
+                      await logout()
+                      window.location.href = '/'
+                    }}
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    تسجيل الخروج
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <TooltipProvider delayDuration={300}>
+                <div className="flex items-center gap-2">
+                  {/* Primer IconButton: 36px owner geometry, 16px icon, ghost
+                      6px radius, tooltip on hover/focus, 44px coarse hit
+                      area via .ga-icon-hit; text labels in mobile sheet. */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href="/login"
+                        aria-label="إنشاء حساب"
+                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08]"
+                      >
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={4}>
+                      إنشاء حساب
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href="/login"
+                        aria-label="تسجيل الدخول"
+                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-ga-accent-strong text-primary-foreground shadow-none transition-colors hover:bg-ga-accent"
+                      >
+                        <LogIn className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={4}>
+                      تسجيل الدخول
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </TooltipProvider>
+            )}
+          </div>
+        </div>
+
+        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-white/[0.09]" />
+        {/* 4 — Logo at the opposite (left) end */}
+        {logo}
       </div>
     </header>
   )
@@ -683,11 +952,13 @@ function MobileLink({
     <Link
       href={href}
       onClick={onClick}
-      className={`flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors ${
+      aria-current={isActive ? 'page' : undefined}
+      className={cn(
+        'flex min-h-[44px] items-center gap-2 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors ga-focus-inset',
         isActive
-          ? 'bg-primary/15 text-primary border border-primary/30'
-          : 'text-foreground/80 hover:bg-accent hover:text-primary'
-      }`}
+          ? 'border border-ga-accent/30 bg-ga-accent/15 text-foreground'
+          : 'text-foreground/85 hover:bg-white/5 hover:text-foreground',
+      )}
     >
       {children}
     </Link>
