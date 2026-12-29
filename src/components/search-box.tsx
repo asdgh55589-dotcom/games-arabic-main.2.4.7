@@ -95,6 +95,10 @@ export function SearchBox({
   const [trending, setTrending] = useState<string[]>([])
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1)
   const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle')
+  // Query the visible suggestions actually belong to. When it differs from
+  // the typed query they are stale: dimmed, non-interactive, and the footer
+  // must not present their count as the new query's result count.
+  const [resultsQuery, setResultsQuery] = useState('')
 
   const searchRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -110,6 +114,7 @@ export function SearchBox({
     if (!debouncedQ.trim()) {
       Promise.resolve().then(() => {
         setSuggestions({ mods: [], games: [] })
+        setResultsQuery('')
         setActiveSuggestionIdx(-1)
         setSearchStatus('idle')
       })
@@ -138,6 +143,7 @@ export function SearchBox({
       .then((json: { data: SearchResponse }) => {
         if (!cancelled) {
           setSuggestions(json.data)
+          setResultsQuery(debouncedQ.trim())
           setShowSuggestions(true)
           setActiveSuggestionIdx(-1)
           setSearchStatus('ready')
@@ -199,6 +205,8 @@ export function SearchBox({
     (suggestions.teams?.length ?? 0) > 0 ||
     (suggestions.users?.length ?? 0) > 0
 
+  const resultsStale = q.trim() !== '' && (searchStatus !== 'ready' || resultsQuery !== q.trim())
+
   const totalSuggestions =
     suggestions.mods.length +
     suggestions.games.length +
@@ -243,7 +251,7 @@ export function SearchBox({
       onClose?.()
       return
     }
-    if (!hasSuggestions) return
+    if (!hasSuggestions || resultsStale) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setShowSuggestions(true)
@@ -268,6 +276,9 @@ export function SearchBox({
   const clearSuggestions = useCallback(() => {
     setShowSuggestions(false)
     setQ('')
+    setSuggestions({ mods: [], games: [] })
+    setResultsQuery('')
+    setSearchStatus('idle')
     onNavigate?.()
   }, [onNavigate])
 
@@ -284,9 +295,14 @@ export function SearchBox({
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
+              setActiveSuggestionIdx(-1)
               if (e.target.value.trim()) {
                 setShowSuggestions(true)
                 setSearchStatus('loading')
+              } else {
+                setSuggestions({ mods: [], games: [] })
+                setResultsQuery('')
+                setSearchStatus('idle')
               }
             }}
             onFocus={() => {
@@ -319,6 +335,8 @@ export function SearchBox({
               onClick={() => {
                 setQ('')
                 setSuggestions({ mods: [], games: [] })
+                setResultsQuery('')
+                setSearchStatus('idle')
                 setRecent(loadRecent())
                 setShowSuggestions(true)
                 inputRef.current?.focus()
@@ -337,6 +355,7 @@ export function SearchBox({
         <div
           id="search-suggestions"
           role="listbox"
+          aria-busy={searchStatus === 'loading'}
           className={cn(
             'overflow-y-auto overscroll-contain rounded-xl border border-white/10 text-popover-foreground',
             overlay
@@ -344,172 +363,193 @@ export function SearchBox({
               : 'absolute start-0 top-full z-50 mt-2 max-h-[calc(100dvh-7rem)] w-[min(26rem,calc(100vw-5rem))] bg-popover shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
           )}
         >
-          {/* قسم: التعريبات */}
-          {suggestions.mods.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                التعريبات ({suggestions.mods.length})
+          <div
+            className={cn('transition-opacity', resultsStale && 'pointer-events-none opacity-50')}
+          >
+            {/* Stale presentation: previous results stay visible but dimmed
+              under an explicit loading/error strip, never as fresh. */}
+            {resultsStale && searchStatus === 'loading' && (
+              <div
+                role="status"
+                className="border-b border-border bg-secondary/30 px-4 py-2.5 text-center text-xs font-bold text-foreground"
+              >
+                جارٍ البحث…
               </div>
-              {suggestions.mods.map((m, modIdx) => (
-                <Link
-                  key={m.id}
-                  href={`/mod/${m.slug}`}
-                  onClick={clearSuggestions}
-                  onMouseEnter={() => setActiveSuggestionIdx(modIdx)}
-                  role="option"
-                  id={`search-option-${modIdx}`}
-                  aria-selected={activeSuggestionIdx === modIdx}
-                  className={cn(
-                    'flex items-center gap-3 px-4 py-3 transition-colors',
-                    activeSuggestionIdx === modIdx ? 'bg-accent' : 'hover:bg-accent/50',
-                  )}
-                >
-                  <Image
-                    unoptimized
-                    width={40}
-                    height={40}
-                    src={m.thumbnailUrl}
-                    alt=""
-                    className="h-10 w-14 rounded-md object-cover"
-                    loading="lazy"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-bold text-foreground">
-                      {highlight(m.name, q)}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {m.game.name} · {formatNumber(m.downloads)} تحميل
-                    </div>
-                  </div>
-                  <Badge variant="outline" className="shrink-0">
-                    {m.game.platform}
-                  </Badge>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* قسم: الألعاب */}
-          {suggestions.games.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                🎮 الألعاب ({suggestions.games.length})
+            )}
+            {resultsStale && searchStatus === 'error' && (
+              <div
+                role="alert"
+                className="border-b border-border bg-secondary/30 px-4 py-2.5 text-center text-xs font-bold text-foreground"
+              >
+                تعذّر إتمام البحث، حاول مرة أخرى.
               </div>
-              {suggestions.games.map((g, gi) => {
-                const idx = suggestions.mods.length + gi
-                return (
+            )}
+            {/* قسم: التعريبات */}
+            {suggestions.mods.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                  <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                  التعريبات ({suggestions.mods.length})
+                </div>
+                {suggestions.mods.map((m, modIdx) => (
                   <Link
-                    key={g.id}
-                    href={g.slug ? `/games/${g.slug}` : `/search?q=${encodeURIComponent(g.name)}`}
+                    key={m.id}
+                    href={`/mod/${m.slug}`}
                     onClick={clearSuggestions}
-                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    onMouseEnter={() => setActiveSuggestionIdx(modIdx)}
                     role="option"
-                    id={`search-option-${idx}`}
-                    aria-selected={activeSuggestionIdx === idx}
+                    id={`search-option-${modIdx}`}
+                    aria-selected={activeSuggestionIdx === modIdx}
                     className={cn(
-                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
-                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
+                      'flex items-center gap-3 px-4 py-3 transition-colors',
+                      activeSuggestionIdx === modIdx ? 'bg-accent' : 'hover:bg-accent/50',
                     )}
                   >
+                    <Image
+                      unoptimized
+                      width={40}
+                      height={40}
+                      src={m.thumbnailUrl}
+                      alt=""
+                      className="h-10 w-14 rounded-md object-cover"
+                      loading="lazy"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold text-foreground">
-                        {highlight(g.name, q)}
+                        {highlight(m.name, resultsQuery)}
                       </div>
-                      {g.platform && (
-                        <div className="truncate text-xs text-muted-foreground">{g.platform}</div>
-                      )}
+                      <div className="truncate text-xs text-muted-foreground">
+                        {m.game.name} · {formatNumber(m.downloads)} تحميل
+                      </div>
                     </div>
+                    <Badge variant="outline" className="shrink-0">
+                      {m.game.platform}
+                    </Badge>
                   </Link>
-                )
-              })}
-            </div>
-          )}
-
-          {/* قسم: الفرق */}
-          {(suggestions.teams?.length ?? 0) > 0 && (
-            <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                الفرق ({suggestions.teams?.length})
+                ))}
               </div>
-              {suggestions.teams?.map((t, ti) => {
-                const idx = suggestions.mods.length + suggestions.games.length + ti
-                return (
-                  <Link
-                    key={t.id}
-                    href={
-                      (t as { slug?: string }).slug
-                        ? `/teams/${(t as { slug?: string }).slug}`
-                        : `/teams/${encodeURIComponent(t.name)}`
-                    }
-                    onClick={clearSuggestions}
-                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
-                    role="option"
-                    id={`search-option-${idx}`}
-                    aria-selected={activeSuggestionIdx === idx}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
-                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
-                    )}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-foreground">
-                        {highlight(t.name, q)}
-                      </div>
-                      {typeof t.modCount === 'number' && (
-                        <div className="truncate text-xs text-muted-foreground">
-                          {t.modCount} تعريب
+            )}
+
+            {/* قسم: الألعاب */}
+            {suggestions.games.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                  🎮 الألعاب ({suggestions.games.length})
+                </div>
+                {suggestions.games.map((g, gi) => {
+                  const idx = suggestions.mods.length + gi
+                  return (
+                    <Link
+                      key={g.id}
+                      href={g.slug ? `/games/${g.slug}` : `/search?q=${encodeURIComponent(g.name)}`}
+                      onClick={clearSuggestions}
+                      onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                      role="option"
+                      id={`search-option-${idx}`}
+                      aria-selected={activeSuggestionIdx === idx}
+                      className={cn(
+                        'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                        activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-foreground">
+                          {highlight(g.name, resultsQuery)}
                         </div>
-                      )}
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-
-          {/* قسم: المستخدمون */}
-          {(suggestions.users?.length ?? 0) > 0 && (
-            <div>
-              <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                <User className="h-3.5 w-3.5 text-muted-foreground" />
-                المستخدمون ({suggestions.users?.length})
+                        {g.platform && (
+                          <div className="truncate text-xs text-muted-foreground">{g.platform}</div>
+                        )}
+                      </div>
+                    </Link>
+                  )
+                })}
               </div>
-              {suggestions.users?.map((u, ui) => {
-                const idx =
-                  suggestions.mods.length +
-                  suggestions.games.length +
-                  (suggestions.teams?.length ?? 0) +
-                  ui
-                return (
-                  <Link
-                    key={u.id}
-                    href={`/profile/${encodeURIComponent(u.username)}`}
-                    onClick={clearSuggestions}
-                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
-                    role="option"
-                    id={`search-option-${idx}`}
-                    aria-selected={activeSuggestionIdx === idx}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-2.5 transition-colors',
-                      activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
-                    )}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-foreground">
-                        {highlight(u.displayName || u.username, q)}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground" dir="ltr">
-                        @{u.username}
-                      </div>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
+            )}
 
+            {/* قسم: الفرق */}
+            {(suggestions.teams?.length ?? 0) > 0 && (
+              <div>
+                <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  الفرق ({suggestions.teams?.length})
+                </div>
+                {suggestions.teams?.map((t, ti) => {
+                  const idx = suggestions.mods.length + suggestions.games.length + ti
+                  return (
+                    <Link
+                      key={t.id}
+                      href={
+                        (t as { slug?: string }).slug
+                          ? `/teams/${(t as { slug?: string }).slug}`
+                          : `/teams/${encodeURIComponent(t.name)}`
+                      }
+                      onClick={clearSuggestions}
+                      onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                      role="option"
+                      id={`search-option-${idx}`}
+                      aria-selected={activeSuggestionIdx === idx}
+                      className={cn(
+                        'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                        activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-foreground">
+                          {highlight(t.name, resultsQuery)}
+                        </div>
+                        {typeof t.modCount === 'number' && (
+                          <div className="truncate text-xs text-muted-foreground">
+                            {t.modCount} تعريب
+                          </div>
+                        )}
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* قسم: المستخدمون */}
+            {(suggestions.users?.length ?? 0) > 0 && (
+              <div>
+                <div className="flex items-center gap-2 border-b border-border bg-secondary/30 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                  <User className="h-3.5 w-3.5 text-muted-foreground" />
+                  المستخدمون ({suggestions.users?.length})
+                </div>
+                {suggestions.users?.map((u, ui) => {
+                  const idx =
+                    suggestions.mods.length +
+                    suggestions.games.length +
+                    (suggestions.teams?.length ?? 0) +
+                    ui
+                  return (
+                    <Link
+                      key={u.id}
+                      href={`/profile/${encodeURIComponent(u.username)}`}
+                      onClick={clearSuggestions}
+                      onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                      role="option"
+                      id={`search-option-${idx}`}
+                      aria-selected={activeSuggestionIdx === idx}
+                      className={cn(
+                        'flex items-center gap-3 px-4 py-2.5 transition-colors',
+                        activeSuggestionIdx === idx ? 'bg-accent' : 'hover:bg-accent/50',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-foreground">
+                          {highlight(u.displayName || u.username, resultsQuery)}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground" dir="ltr">
+                          @{u.username}
+                        </div>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
           {/* قسم: روابط سريعة */}
           <div className="border-t border-border bg-secondary/20 px-4 py-2">
             <Link
@@ -517,7 +557,11 @@ export function SearchBox({
               onClick={clearSuggestions}
               className="flex items-center justify-center gap-1.5 text-xs font-medium text-ga-accent-text hover:underline"
             >
-              عرض كل النتائج لـ &quot;{q}&quot; ({totalSuggestions})
+              {resultsStale
+                ? searchStatus === 'error'
+                  ? `عرض كل النتائج لـ "${q}"`
+                  : `جارٍ تحديث نتائج "${q}"…`
+                : `عرض كل النتائج لـ "${q}" (${totalSuggestions})`}
               <ChevronDown className="h-3 w-3 -rotate-90" />
             </Link>
           </div>

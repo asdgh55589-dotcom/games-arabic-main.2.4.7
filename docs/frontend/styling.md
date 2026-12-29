@@ -111,7 +111,8 @@ eyebrow. Never a saturated platform surface, button, or text color.
 ### Grid, spacing, radius
 
 - `.ga-container`: max-width 1440px, padding-inline 16/24/32px
-  (base/sm/lg). Home, hero content, footer and error bands share it.
+  (base/sm/lg), in `@layer components` so ps/pe utilities can override
+  it (hero arrow clearance). Home, hero, footer and error bands share it.
 - 4px spacing scale only (4/8/12/16/24/32/48/64); section rhythm
   `space-y-12`, card grid `gap-4`, header-to-grid `mb-4 pb-3` hairline.
 - Radius: 6px controls/chips (`rounded-md`), 8px cards (`rounded-lg`),
@@ -154,9 +155,12 @@ eyebrow. Never a saturated platform surface, button, or text color.
 
 ### Glass header (unchanged geometry, Batch 1.4)
 
-- `.ga-header-bar`: `--ga-glass rgb(16 20 27 / 0.62)`,
+- `.ga-header-bar`: `--ga-glass rgb(16 20 27 / 0.85)` (raised from 0.62:
+  muted text measured 2.36:1 over a white backdrop; at 0.85 muted is
+  5.4:1 and foreground 10.5:1 over white, ~15% backdrop still visible),
   `backdrop-filter: blur(16px) saturate(1.4)`, 1px `white/10` border,
-  radius 14px, one soft shadow. No opaque layer behind it. Fallbacks:
+  radius 14px, one soft shadow. No opaque layer behind it. Nav/search/
+  bell text uses foreground steps, not muted. Fallbacks:
   `@supports not (backdrop-filter)` alpha 0.92;
   `prefers-reduced-transparency` alpha 0.94, no blur.
 - Bar ~94-96% of viewport width (wrapper `padding-inline:

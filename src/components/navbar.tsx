@@ -97,11 +97,11 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="dialog"
         aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.04] px-3 text-sm text-muted-foreground transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.04] px-3 text-sm text-foreground/75 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
-        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-xs text-muted-foreground xl:inline">
+        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-xs text-foreground/70 xl:inline">
           /
         </kbd>
       </button>
@@ -303,7 +303,7 @@ export function Navbar({ currentView }: NavbarProps) {
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       active
         ? 'bg-primary/12 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/25'
-        : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+        : 'text-foreground/75 hover:bg-white/5 hover:text-foreground',
     )
 
   const logo = (

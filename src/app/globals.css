@@ -104,7 +104,10 @@
   --ga-blue: #6ea8ff;
   --ga-violet: #6ea8ff;
   --ga-cyan: #6ea8ff;
-  --ga-glass: rgb(16 20 27 / 0.62);
+  /* 0.85 alpha: muted text stays >=4.5:1 even over a pure-white backdrop
+     (5.4:1; foreground 10.5:1) while ~15% of the blurred backdrop still
+     shows through. 0.62 measured only 2.36:1 for muted over white. */
+  --ga-glass: rgb(16 20 27 / 0.85);
 
   /* Neutral surfaces */
   --background: #0b0e13;
@@ -473,20 +476,24 @@ body {
 /* ===== Design V2 Swiss primitives (Batch 2.0) =====
    Compose these instead of one-off widths/shadows. Grid: one container,
    4px spacing scale, hairlines before fills, radius 6/8/12 only. */
-.ga-container {
-  margin-inline: auto;
-  width: 100%;
-  max-width: 1440px;
-  padding-inline: 1rem;
-}
-@media (min-width: 640px) {
+/* Layered (components) so utilities win over it: unlayered, this rule
+   beat ps/pe padding utilities and hero copy slid under the nav arrow. */
+@layer components {
   .ga-container {
-    padding-inline: 1.5rem;
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1440px;
+    padding-inline: 1rem;
   }
-}
-@media (min-width: 1024px) {
-  .ga-container {
-    padding-inline: 2rem;
+  @media (min-width: 640px) {
+    .ga-container {
+      padding-inline: 1.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .ga-container {
+      padding-inline: 2rem;
+    }
   }
 }
 /* Section eyebrow: small neutral label above a section title. Latin runs

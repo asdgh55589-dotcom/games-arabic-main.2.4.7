@@ -86,4 +86,38 @@ describe('smart search overlay (Batch 1.3)', () => {
     fireEvent.change(screen.getByLabelText('ابحث عن تعريب'), { target: { value: 'zzzz' } })
     expect(await screen.findByText(/لا توجد نتائج/)).toBeTruthy()
   })
+
+  it('dims stale results with a visible loading/error strip and no stale footer count', async () => {
+    let rejectSecond: (e: Error) => void = () => {}
+    global.fetch = jest.fn((url: string) => {
+      if (url.includes('q=gta&')) return Promise.resolve({ ok: true, json: async () => result })
+      if (url.includes('q=gta2'))
+        return new Promise((_resolve, reject) => {
+          rejectSecond = reject
+        })
+      return Promise.resolve({ ok: true, json: async () => ({ data: { queries: [] } }) })
+    }) as never
+    render(<SearchBox variant="overlay" />)
+    const input = screen.getByLabelText('ابحث عن تعريب')
+    fireEvent.change(input, { target: { value: 'gta' } })
+    expect((await screen.findAllByRole('option')).length).toBe(2)
+    expect(screen.getByText(/عرض كل النتائج.*\(2\)/)).toBeTruthy()
+
+    // Query changes: previous rows are stale until the new fetch settles.
+    fireEvent.change(input, { target: { value: 'gta2' } })
+    expect(screen.getByText(/جارٍ تحديث نتائج/)).toBeTruthy()
+    expect(screen.queryByText(/عرض كل النتائج.*\(2\)/)).toBeNull()
+    expect(screen.getByRole('status')).toBeTruthy()
+    expect(screen.getAllByRole('option').length).toBe(2)
+
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/search?q=gta2&limit=5',
+        expect.objectContaining({ signal: expect.anything() }),
+      ),
+    )
+    rejectSecond(new Error('boom'))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByText(/\(2\)/)).toBeNull()
+  })
 })

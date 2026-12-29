@@ -19,6 +19,7 @@ interface NotificationBellProps {
 export function NotificationBell({ currentUser }: NotificationBellProps) {
   const [open, setOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
 
   const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } =
     useNotificationPolling({ userId: currentUser?.id ?? null })
@@ -46,19 +47,45 @@ export function NotificationBell({ currentUser }: NotificationBellProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  // Escape closes the panel from anywhere inside it and returns focus.
+  useEffect(() => {
+    if (!open) return
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [open])
+
   if (!currentUser) return null
 
   return (
     <div className="relative" ref={dropdownRef}>
+      {/* Unread count announced politely as it changes (badge is visual). */}
+      <span className="sr-only" aria-live="polite">
+        {unreadCount > 0 ? `لديك ${unreadCount} إشعارات غير مقروءة` : ''}
+      </span>
       <Button
+        ref={buttonRef}
         variant="ghost"
         size="sm"
-        className="ga-icon-hit relative h-9 w-9 shrink-0 rounded-[10px] border border-white/10 bg-white/5 p-0 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label={unreadCount > 0 ? `الإشعارات، ${unreadCount} غير مقروءة` : 'الإشعارات'}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls="notification-panel"
+        className="ga-icon-hit relative h-9 w-9 shrink-0 rounded-[10px] border border-white/10 bg-white/5 p-0 text-foreground/75 transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
         onClick={() => setOpen(!open)}
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold leading-none text-white">
+          <span
+            aria-hidden="true"
+            className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold leading-none text-white"
+          >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}

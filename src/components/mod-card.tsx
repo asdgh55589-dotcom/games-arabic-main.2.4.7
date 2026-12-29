@@ -16,19 +16,19 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { BrokenCard } from '@/components/broken-card'
-import { ReportDialog } from '@/components/report-dialog'
 import { ErrorBoundary } from '@/components/error-boundary'
-import { highlightMatch } from '@/components/search-highlight'
 import { getModBadges, ModPerformanceBadge, ModTimeBadge } from '@/components/mod-badges'
 import { ModStatRow } from '@/components/mod-stat-row'
+import { ReportDialog } from '@/components/report-dialog'
+import { highlightMatch } from '@/components/search-highlight'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useBookmarks } from '@/contexts/bookmarks-context'
 import { useAuth } from '@/contexts/auth-context'
+import { useBookmarks } from '@/contexts/bookmarks-context'
 import { useToast } from '@/hooks/use-toast'
 import { ApiError, apiFetch } from '@/lib/api-client'
 import { FALLBACK_GAME_IMAGE } from '@/lib/constants'
@@ -146,190 +146,124 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
   }
 
   return (
-    <Link href={`/mod/${mod.slug}`} className="group block h-full">
-      <article
-        className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors duration-150 hover:border-foreground/25"
-        style={
-          platformColor
-            ? ({
-                '--card-platform': platformColor,
-              } as React.CSSProperties)
-            : undefined
-        }
-      >
-        {/* IMAGE */}
-        <div className="relative aspect-video w-full overflow-hidden bg-muted">
-          <Image
-            src={mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE}
-            alt={mod.name}
-            fill
-            sizes="(max-width: 768px) 100vw, 33vw"
-            quality={75}
-            priority={priority}
-            className="object-cover transition-transform duration-200 motion-safe:group-hover:scale-[1.03]"
-            onError={(e) => {
-              const img = e.currentTarget as HTMLImageElement & { dataset: DOMStringMap }
-              if (!img.dataset.fallback) {
-                img.dataset.fallback = '1'
-                img.src = FALLBACK_GAME_IMAGE
-                img.style.objectFit = 'cover'
-              } else {
-                img.style.display = 'none'
-              }
-            }}
-          />
-          {/* Platform badge + time badge — top start (right in RTL) */}
-          <div className="absolute top-2 start-2 z-20 flex flex-col items-start gap-1">
-            <span className="ga-platform-chip" dir="ltr">
-              <span
-                className="ga-platform-dot"
-                style={{ background: platformColor || 'var(--primary)' }}
-                aria-hidden="true"
-              />
-              {mod.game?.platform || 'N/A'}
-            </span>
-            <ModTimeBadge result={badges} />
-            {mod.scheduledAt && mod.workflowStatus !== 'PUBLISHED' && (
-              <span className="ga-platform-chip">مجدول</span>
-            )}
-          </div>
-          {/* Performance badge + kebab — top end (left in RTL) */}
-          <div className="absolute top-2 end-2 z-20 flex items-center gap-1">
-            <ModPerformanceBadge result={badges} />
-            {variant !== 'compact' && (
-              <span className="opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      className="ga-icon-hit grid h-9 w-9 place-items-center rounded-md border border-white/14 bg-background/60 text-white backdrop-blur transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      aria-label="خيارات التعريب"
-                      onClick={(e) => e.preventDefault()}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    <DropdownMenuItem disabled={bookmarkPending} onClick={handleBookmark}>
-                      {bookmarkPending ? (
-                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Bookmark className={`ms-2 h-4 w-4 ${bookmarked ? 'fill-current' : ''}`} />
-                      )}
-                      {bookmarkPending
-                        ? 'جاري الحفظ...'
-                        : bookmarked
-                          ? 'إزالة من المفضلة'
-                          : 'حفظ في المفضلة'}
-                    </DropdownMenuItem>
-                    <ReportDialog targetType="mod" targetId={mod.id}>
-                      <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                        <Flag className="ms-2 h-4 w-4" />
-                        إبلاغ عن مشكلة
-                      </DropdownMenuItem>
-                    </ReportDialog>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </span>
-            )}
-          </div>
+    <article
+      className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors duration-150 hover:border-foreground/25"
+      style={
+        platformColor
+          ? ({
+              '--card-platform': platformColor,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
+      {/* IMAGE */}
+      <div className="relative aspect-video w-full overflow-hidden bg-muted">
+        <Image
+          src={mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE}
+          alt={mod.name}
+          fill
+          sizes="(max-width: 768px) 100vw, 33vw"
+          quality={75}
+          priority={priority}
+          className="object-cover transition-transform duration-200 motion-safe:group-hover:scale-[1.03]"
+          onError={(e) => {
+            const img = e.currentTarget as HTMLImageElement & { dataset: DOMStringMap }
+            if (!img.dataset.fallback) {
+              img.dataset.fallback = '1'
+              img.src = FALLBACK_GAME_IMAGE
+              img.style.objectFit = 'cover'
+            } else {
+              img.style.display = 'none'
+            }
+          }}
+        />
+        {/* Platform badge + time badge — top start (right in RTL) */}
+        <div className="absolute top-2 start-2 z-20 flex flex-col items-start gap-1">
+          <span className="ga-platform-chip" dir="ltr">
+            <span
+              className="ga-platform-dot"
+              style={{ background: platformColor || 'var(--primary)' }}
+              aria-hidden="true"
+            />
+            {mod.game?.platform || 'N/A'}
+          </span>
+          <ModTimeBadge result={badges} />
+          {mod.scheduledAt && mod.workflowStatus !== 'PUBLISHED' && (
+            <span className="ga-platform-chip">مجدول</span>
+          )}
         </div>
+        {/* Performance badge + kebab — top end (left in RTL) */}
+        <div className="absolute top-2 end-2 z-20 flex items-center gap-1">
+          <ModPerformanceBadge result={badges} />
+          {variant !== 'compact' && (
+            <span className="opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="ga-icon-hit grid h-9 w-9 place-items-center rounded-md border border-white/14 bg-background/60 text-white backdrop-blur transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label="خيارات التعريب"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48">
+                  <DropdownMenuItem disabled={bookmarkPending} onClick={handleBookmark}>
+                    {bookmarkPending ? (
+                      <Loader2 className="ms-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Bookmark className={`ms-2 h-4 w-4 ${bookmarked ? 'fill-current' : ''}`} />
+                    )}
+                    {bookmarkPending
+                      ? 'جاري الحفظ...'
+                      : bookmarked
+                        ? 'إزالة من المفضلة'
+                        : 'حفظ في المفضلة'}
+                  </DropdownMenuItem>
+                  <ReportDialog targetType="mod" targetId={mod.id}>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <Flag className="ms-2 h-4 w-4" />
+                      إبلاغ عن مشكلة
+                    </DropdownMenuItem>
+                  </ReportDialog>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          )}
+        </div>
+      </div>
 
-        {/* BODY */}
-        <div className="flex w-full flex-1 flex-col gap-2 p-3">
-          {/* ZONE 1: IDENTITY */}
-          <h3 className="line-clamp-2 min-h-[2.9em] w-full text-sm font-bold leading-[1.45] text-foreground transition-colors group-hover:text-ga-accent-text">
+      {/* BODY */}
+      <div className="flex w-full flex-1 flex-col gap-2 p-3">
+        {/* ZONE 1: IDENTITY */}
+        <h3 className="line-clamp-2 min-h-[2.9em] w-full text-sm font-bold leading-[1.45] text-foreground transition-colors group-hover:text-ga-accent-text">
+          <Link
+            href={`/mod/${mod.slug}`}
+            className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
+          >
             {query
               ? highlightMatch((mod as { headline?: string }).headline || mod.name, query)
               : (mod as { headline?: string }).headline || mod.name}
-          </h3>
+          </Link>
+        </h3>
 
-          {variant === 'compact' ? (
-            /* COMPACT: تاريخ النشر والتحديث + شريط الإحصائيات */
-            <>
-              <div className="flex w-full flex-col gap-1 border-t border-border px-1 py-2">
-                <div className="flex items-center gap-1">
-                  <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
-                    النشر
-                  </span>
-                  <span className="text-border">|</span>
-                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
-                    {createdStr}
-                  </span>
-                </div>
-                {showUpdated && (
-                  <div className="flex items-center gap-1">
-                    <History className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
-                      التحديث
-                    </span>
-                    <span className="text-border">|</span>
-                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
-                      {updatedStr}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
-                <ModStatRow mod={mod} variant="cardCompact" />
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Publisher account box — full-width with profile link */}
-              {mod.author && (
-                <span
-                  role="link"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    router.push(`/profile/${encodeURIComponent(mod.author.username)}`)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      router.push(`/profile/${encodeURIComponent(mod.author.username)}`)
-                    }
-                  }}
-                  className="group/publisher hidden w-full items-center gap-2 rounded-md bg-secondary px-2 py-1.5 transition-colors hover:bg-accent cursor-pointer sm:flex"
-                >
-                  {mod.author.avatarUrl && (
-                    <Image
-                      unoptimized
-                      width={16}
-                      height={16}
-                      src={mod.author.avatarUrl}
-                      alt=""
-                      className="h-4 w-4 shrink-0 rounded-full object-cover"
-                      loading="lazy"
-                      onError={(e) => {
-                        ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                      }}
-                    />
-                  )}
-                  <span className="flex flex-wrap items-center gap-1 text-xs font-semibold text-foreground">
-                    {mod.author.username}
-                  </span>
+        {variant === 'compact' ? (
+          /* COMPACT: تاريخ النشر والتحديث + شريط الإحصائيات */
+          <>
+            <div className="flex w-full flex-col gap-1 border-t border-border px-1 py-2">
+              <div className="flex items-center gap-1">
+                <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
+                <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                  النشر
                 </span>
-              )}
-
-              {/* ZONE 2: SPEC PANEL */}
-              <div className="hidden w-full flex-col gap-1 border-y border-border px-1 py-2 sm:flex">
-                <div className="flex items-center gap-1">
-                  <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
-                    النشر
-                  </span>
-                  <span className="text-border">|</span>
-                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
-                    {createdStr}
-                  </span>
-                </div>
+                <span className="text-border">|</span>
+                <span className="text-xs font-semibold leading-[1.45] text-foreground">
+                  {createdStr}
+                </span>
+              </div>
+              {showUpdated && (
                 <div className="flex items-center gap-1">
                   <History className="h-3.5 w-3.5 text-muted-foreground/70" />
-                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                  <span className="w-12 shrink-0 text-xs leading-[1.45] text-muted-foreground">
                     التحديث
                   </span>
                   <span className="text-border">|</span>
@@ -337,41 +271,96 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                     {updatedStr}
                   </span>
                 </div>
-                {mod.translationTeam && (
-                  <div className="flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
-                      الفريق
-                    </span>
-                    <span className="text-border">|</span>
-                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
-                      {mod.translationTeam}
-                    </span>
-                  </div>
+              )}
+            </div>
+            <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
+              <ModStatRow mod={mod} variant="cardCompact" />
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Publisher account box — full-width with profile link */}
+            {mod.author && (
+              <Link
+                href={`/profile/${encodeURIComponent(mod.author.username)}`}
+                className="group/publisher relative z-10 hidden w-full items-center gap-2 rounded-md bg-secondary px-2 py-1.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:flex"
+              >
+                {mod.author.avatarUrl && (
+                  <Image
+                    unoptimized
+                    width={16}
+                    height={16}
+                    src={mod.author.avatarUrl}
+                    alt=""
+                    className="h-4 w-4 shrink-0 rounded-full object-cover"
+                    loading="lazy"
+                    onError={(e) => {
+                      ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
                 )}
-                {mod.series && (
-                  <div className="flex items-center gap-1">
-                    <Package className="h-3.5 w-3.5 text-muted-foreground/70" />
-                    <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
-                      السلسلة
-                    </span>
-                    <span className="text-border">|</span>
-                    <span className="text-xs font-semibold leading-[1.45] text-foreground">
-                      {mod.series}
-                    </span>
-                  </div>
-                )}
-              </div>
+                <span className="flex flex-wrap items-center gap-1 text-xs font-semibold text-foreground">
+                  {mod.author.username}
+                </span>
+              </Link>
+            )}
 
-              {/* ZONE 3: STATS BAR */}
-              <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
-                <ModStatRow mod={mod} variant="card" />
+            {/* ZONE 2: SPEC PANEL */}
+            <div className="hidden w-full flex-col gap-1 border-y border-border px-1 py-2 sm:flex">
+              <div className="flex items-center gap-1">
+                <CalendarDays className="h-3.5 w-3.5 text-muted-foreground/70" />
+                <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                  النشر
+                </span>
+                <span className="text-border">|</span>
+                <span className="text-xs font-semibold leading-[1.45] text-foreground">
+                  {createdStr}
+                </span>
               </div>
-            </>
-          )}
-        </div>
-      </article>
-    </Link>
+              <div className="flex items-center gap-1">
+                <History className="h-3.5 w-3.5 text-muted-foreground/70" />
+                <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                  التحديث
+                </span>
+                <span className="text-border">|</span>
+                <span className="text-xs font-semibold leading-[1.45] text-foreground">
+                  {updatedStr}
+                </span>
+              </div>
+              {mod.translationTeam && (
+                <div className="flex items-center gap-1">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground/70" />
+                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                    الفريق
+                  </span>
+                  <span className="text-border">|</span>
+                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
+                    {mod.translationTeam}
+                  </span>
+                </div>
+              )}
+              {mod.series && (
+                <div className="flex items-center gap-1">
+                  <Package className="h-3.5 w-3.5 text-muted-foreground/70" />
+                  <span className="w-16 shrink-0 text-xs leading-[1.45] text-muted-foreground">
+                    السلسلة
+                  </span>
+                  <span className="text-border">|</span>
+                  <span className="text-xs font-semibold leading-[1.45] text-foreground">
+                    {mod.series}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* ZONE 3: STATS BAR */}
+            <div className="mt-auto grid w-full grid-cols-3 border-t border-border pt-2">
+              <ModStatRow mod={mod} variant="card" />
+            </div>
+          </>
+        )}
+      </div>
+    </article>
   )
 }
 

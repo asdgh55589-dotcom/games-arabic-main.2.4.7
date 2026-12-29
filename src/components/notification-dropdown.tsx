@@ -92,6 +92,9 @@ export function NotificationDropdown({
 
   return (
     <div
+      id="notification-panel"
+      role="region"
+      aria-label="الإشعارات"
       className="absolute right-0 top-full z-50 mt-2 w-[320px] rounded-none border-2 border-border bg-card shadow-2xl"
       dir="rtl"
     >

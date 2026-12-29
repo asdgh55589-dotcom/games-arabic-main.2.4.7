@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/constants/platforms'
@@ -19,6 +19,7 @@ interface HeroSliderProps {
 
 export function HeroSlider({ slides }: HeroSliderProps) {
   const [active, setActive] = useState(0)
+  const reduceMotion = useReducedMotion()
   const activeRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const progressRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null)
@@ -48,7 +49,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
   // Auto-advance (paused for reduced-motion users; arrows/dots still work)
   useEffect(() => {
     if (slides.length === 0) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (reduceMotion) return
     timerRef.current = setInterval(() => {
       setActive((p) => (p + 1) % slides.length)
       startRef.current = Date.now()
@@ -56,10 +57,14 @@ export function HeroSlider({ slides }: HeroSliderProps) {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [slides.length])
+  }, [slides.length, reduceMotion])
 
   // Smooth progress bar via rAF — updates DOM directly, no React state
   useEffect(() => {
+    if (reduceMotion) {
+      if (progressBarRef.current) progressBarRef.current.style.width = '0%'
+      return
+    }
     const tick = () => {
       const elapsed = Date.now() - startRef.current
       const pct = Math.min((elapsed / SLIDER_INTERVAL) * 100, 100)
@@ -72,7 +77,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
     return () => {
       if (progressRef.current) cancelAnimationFrame(progressRef.current)
     }
-  }, [active])
+  }, [active, reduceMotion])
 
   if (slides.length === 0) return null
 
@@ -88,13 +93,15 @@ export function HeroSlider({ slides }: HeroSliderProps) {
       dir="rtl"
     >
       {/* ===== الصورة الخلفية ===== */}
-      <AnimatePresence mode="wait">
+      {/* Overlapping crossfade: mode="wait" left a black gap between
+          slides; both layers are absolute so they can fade together. */}
+      <AnimatePresence initial={false}>
         <motion.div
           key={active}
-          initial={{ opacity: 0, scale: 1.05 }}
+          initial={{ opacity: 0, scale: reduceMotion ? 1 : 1.03 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.97 }}
-          transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="absolute inset-0"
         >
           <Image
@@ -134,14 +141,16 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
       {/* ===== المحتوى النصي ===== */}
       <div className="absolute inset-0 flex items-end pointer-events-none">
-        <div className="ga-container w-full pb-12 ps-16 sm:pb-16 sm:ps-20">
-          <AnimatePresence mode="wait">
+        <div className="ga-container relative w-full pb-12 ps-16 pe-16 sm:pb-16 sm:ps-20 sm:pe-6 lg:pe-8">
+          {/* popLayout: exiting copy leaves flow so the new copy fades in
+              over it instead of waiting for a blank beat. */}
+          <AnimatePresence initial={false} mode="popLayout">
             <motion.div
               key={`txt-${active}`}
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -14 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
+              exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
+              transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
               className="pointer-events-auto max-w-[650px]"
             >
               <span className="ga-platform-chip mb-3" dir="ltr">
@@ -249,13 +258,19 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               key={i}
               onClick={() => goTo(i)}
               aria-label={`الانتقال للشريحة ${i + 1}`}
-              className="rounded-full transition-all duration-300"
-              style={{
-                width: i === active ? '22px' : '6px',
-                height: '6px',
-                backgroundColor: i === active ? 'var(--primary)' : 'rgba(255,255,255,0.22)',
-              }}
-            />
+              aria-current={i === active ? 'true' : undefined}
+              className="flex h-6 min-w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span
+                aria-hidden="true"
+                className="block rounded-full transition-all duration-300 motion-reduce:transition-none"
+                style={{
+                  width: i === active ? '22px' : '6px',
+                  height: '6px',
+                  backgroundColor: i === active ? 'var(--primary)' : 'rgba(255,255,255,0.22)',
+                }}
+              />
+            </button>
           ))}
         </div>
       </div>
