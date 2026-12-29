@@ -147,7 +147,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
 
   return (
     <article
-      className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors duration-150 hover:border-foreground/25"
+      className="group relative flex h-full flex-col rounded-none border-[3px] border-border bg-card shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[2px] hover:translate-y-[2px]"
       style={
         platformColor
           ? ({
@@ -157,7 +157,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
       }
     >
       {/* IMAGE */}
-      <div className="relative aspect-video w-full overflow-hidden bg-muted">
+      <div className="relative aspect-video w-full overflow-hidden border-b-[3px] border-border bg-muted">
         <Image
           src={mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE}
           alt={mod.name}
@@ -179,17 +179,18 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
         />
         {/* Platform badge + time badge — top start (right in RTL) */}
         <div className="absolute top-2 start-2 z-20 flex flex-col items-start gap-1">
-          <span className="ga-platform-chip" dir="ltr">
-            <span
-              className="ga-platform-dot"
-              style={{ background: platformColor || 'var(--primary)' }}
-              aria-hidden="true"
-            />
+          <span
+            dir="ltr"
+            className="inline-flex items-center gap-1 rounded-none border-2 border-black/50 px-1.5 py-0.5 text-[10px] font-black uppercase leading-none text-white"
+            style={{ background: platformColor || 'var(--primary)' }}
+          >
             {mod.game?.platform || 'N/A'}
           </span>
           <ModTimeBadge result={badges} />
           {mod.scheduledAt && mod.workflowStatus !== 'PUBLISHED' && (
-            <span className="ga-platform-chip">مجدول</span>
+            <span className="inline-flex items-center gap-1 rounded border border-amber-600 bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-950 shadow-md">
+              ⏰ مجدول
+            </span>
           )}
         </div>
         {/* Performance badge + kebab — top end (left in RTL) */}

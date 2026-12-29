@@ -86,22 +86,80 @@ function initialSelection(resolvedPlatform: string | null): LibrarySelection {
   return { family: LIBRARY_FAMILIES[0].label, key: LIBRARY_FAMILIES[0].keys[0] }
 }
 
-const rowClass = (selected: boolean) =>
+/** Platform visual identities: two-stop translucent gradients, never solid
+ *  saturated blocks. Each generation keeps its own recognisable treatment
+ *  (PS1 slate, PS2 indigo/black, PS3 cyan/black, PS4 deep blue, PS5
+ *  light blue/white-blue, Xbox green, Switch red, PC cyan, Android green). */
+const PLATFORM_IDENTITY: Record<string, { from: string; to: string; label: string }> = {
+  PC: { from: '#38bdf8', to: '#1e3a5f', label: 'PC' },
+  PS5: { from: '#a8c8ff', to: '#0e6fff', label: 'PS5' },
+  PS4: { from: '#2f9bff', to: '#003791', label: 'PS4' },
+  PS3: { from: '#22d3ee', to: '#164e63', label: 'PS3' },
+  PS2: { from: '#818cf8', to: '#111827', label: 'PS2' },
+  PS1: { from: '#cbd5e1', to: '#475569', label: 'PS1' },
+  X360: { from: '#4ade80', to: '#14532d', label: 'Xbox 360' },
+  NS: { from: '#fb7185', to: '#7f1d1d', label: 'Switch' },
+  ANDROID: { from: '#34d399', to: '#064e3b', label: 'Android' },
+}
+const FAMILY_IDENTITY: Record<string, { from: string; to: string }> = {
+  PC: PLATFORM_IDENTITY.PC,
+  PlayStation: { from: '#4f8ff7', to: '#0b2a5b' },
+  Xbox: PLATFORM_IDENTITY.X360,
+  Nintendo: PLATFORM_IDENTITY.NS,
+  Android: PLATFORM_IDENTITY.ANDROID,
+}
+type Identity = { from: string; to: string }
+const identityFor = (key: string, color?: string): Identity =>
+  PLATFORM_IDENTITY[key] ?? { from: color ?? '#94a3b8', to: '#1f2937' }
+
+const platformStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
+  backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${id.from} ${selected ? 30 : 15}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 34 : 18}%, transparent) 62%, color-mix(in srgb, ${id.to} 6%, transparent))`,
+  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} ${selected ? 46 : 24}%, transparent)${selected ? `, 0 8px 22px color-mix(in srgb, ${id.to} 28%, transparent)` : ''}`,
+})
+const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
+  backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} ${selected ? 42 : 26}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 52 : 34}%, transparent))`,
+  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} ${selected ? 52 : 32}%, transparent)`,
+  color: `color-mix(in srgb, ${id.from} 62%, white)`,
+})
+
+const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
-    'flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm font-semibold transition-colors',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-    selected ? 'text-foreground' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+    'group relative flex w-full items-center gap-3 rounded-xl px-3 text-start font-bold transition-[box-shadow,transform,filter] duration-150',
+    level === 1 ? 'min-h-[56px] text-[15px] leading-5' : 'min-h-[52px] text-sm leading-5',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
+    'motion-safe:active:scale-[0.99] hover:brightness-125',
+    selected ? 'text-foreground' : 'text-foreground/80 hover:text-foreground',
   )
 
-/** Batch 1.3: platform identity as a translucent crystalline accent —
- *  the section's own colour at low alpha, never a solid saturated block. */
-const accentStyle = (color: string | undefined, selected: boolean) =>
-  selected && color
-    ? {
-        backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 32%, transparent)`,
-      }
-    : undefined
+function PlatformTile({
+  Icon,
+  identity,
+  selected,
+  size = 36,
+}: {
+  Icon: React.ComponentType<{ width?: number; height?: number; className?: string }>
+  identity: Identity
+  selected: boolean
+  size?: number
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid shrink-0 place-items-center rounded-[10px] transition-transform duration-150 motion-safe:group-hover:scale-105"
+      style={{ ...tileStyle(identity, selected), width: size, height: size }}
+    >
+      <Icon width={size >= 38 ? 21 : 19} height={size >= 38 ? 21 : 19} />
+    </span>
+  )
+}
+
+const currentBar = (id: Identity) => (
+  <span
+    aria-hidden="true"
+    className="absolute inset-y-2.5 start-0 w-[3px] rounded-full"
+    style={{ background: id.from }}
+  />
+)
 
 function ModRows({
   state,
@@ -157,7 +215,7 @@ function ModRows({
               aria-current={isCurrent ? 'page' : undefined}
               onClick={onNavigate}
               className={cn(
-                'flex min-h-[44px] items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors',
+                'flex min-h-[50px] items-center gap-3 rounded-[10px] px-2.5 py-2 transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 isCurrent ? 'bg-primary/15' : 'hover:bg-white/5',
               )}
@@ -165,15 +223,15 @@ function ModRows({
               {mod.thumbnailUrl ? (
                 <Image
                   unoptimized
-                  width={44}
-                  height={30}
+                  width={50}
+                  height={34}
                   src={mod.thumbnailUrl}
                   alt=""
                   loading="lazy"
-                  className="h-[30px] w-11 shrink-0 rounded-md object-cover"
+                  className="h-[34px] w-[50px] shrink-0 rounded-md object-cover"
                 />
               ) : (
-                <span className="grid h-[30px] w-11 shrink-0 place-items-center rounded-md bg-secondary">
+                <span className="grid h-[34px] w-[50px] shrink-0 place-items-center rounded-md bg-secondary">
                   <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </span>
               )}
@@ -279,16 +337,20 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(640px,calc(100vw-2rem))] grid-cols-[9.5rem_8.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/10 bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(780px,calc(100vw-2rem))] grid-cols-[11.5rem_10.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* L1 — families */}
-      <div className="border-e border-white/5 p-2">
-        <p className="px-2.5 pb-1.5 pt-1 text-xs font-bold text-muted-foreground">المنصة</p>
-        <ul className="space-y-0.5">
+      <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
+        <p className="px-2 pb-2 pt-1 text-xs font-bold text-muted-foreground">المنصة</p>
+        <ul className="space-y-1.5">
           {LIBRARY_FAMILIES.map((f) => {
             const first = sections.find((s) => s.key === f.keys[0])
             const Icon = first ? getSectionIcon(first.icon) : Package
             const selected = selection.family === f.label
+            const identity =
+              selected && activeSection
+                ? identityFor(activeSection.key, activeSection.color)
+                : (FAMILY_IDENTITY[f.label] ?? identityFor(f.keys[0], first?.color))
             return (
               <li key={f.label}>
                 <button
@@ -298,20 +360,13 @@ export function LibraryMenuPanel({
                   onMouseEnter={() => selectFamily(f.label)}
                   onFocus={() => selectFamily(f.label)}
                   onClick={() => selectFamily(f.label)}
-                  className={rowClass(selected)}
-                  style={accentStyle(first?.color, selected)}
+                  className={rowClass(selected, 1)}
+                  style={platformStyle(identity, selected)}
                 >
-                  <Icon
-                    width={16}
-                    height={16}
-                    className="shrink-0"
-                    style={{ color: selected ? first?.color : undefined }}
-                  />
-                  <span dir="ltr" className="flex-1 text-start">
-                    {f.label}
-                  </span>
+                  <PlatformTile Icon={Icon} identity={identity} selected={selected} />
+                  <span className="flex-1">{f.label}</span>
                   <ChevronLeft
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                    className="h-4 w-4 shrink-0 text-foreground/55 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
                     aria-hidden="true"
                   />
                 </button>
@@ -324,7 +379,10 @@ export function LibraryMenuPanel({
             href="/series"
             onClick={onNavigate}
             aria-current={pathname.startsWith('/series') ? 'page' : undefined}
-            className={cn(rowClass(pathname.startsWith('/series')), 'font-semibold')}
+            className={cn(
+              rowClass(pathname.startsWith('/series'), 2),
+              'min-h-[44px] bg-white/[0.03]',
+            )}
           >
             <Package className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             السلاسل
@@ -333,15 +391,16 @@ export function LibraryMenuPanel({
       </div>
 
       {/* L2 — existing generations / categories of the selected family */}
-      <div className="border-e border-white/5 p-2">
-        <p className="px-2.5 pb-1.5 pt-1 text-xs font-bold text-muted-foreground">الجيل / القسم</p>
-        <ul className="space-y-0.5">
+      <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
+        <p className="px-2 pb-2 pt-1 text-xs font-bold text-muted-foreground">الجيل / القسم</p>
+        <ul className="space-y-1.5">
           {family.keys.map((key) => {
             const section = sections.find((s) => s.key === key)
             if (!section) return null
             const Icon = getSectionIcon(section.icon)
             const selected = selection.key === key
             const isCurrent = resolvedPlatform === key
+            const identity = identityFor(key, section.color)
             return (
               <li key={key}>
                 <button
@@ -352,20 +411,16 @@ export function LibraryMenuPanel({
                   onMouseEnter={() => selectKey(key)}
                   onFocus={() => selectKey(key)}
                   onClick={() => selectKey(key)}
-                  className={rowClass(selected)}
-                  style={accentStyle(section.color, selected)}
+                  className={rowClass(selected, 2)}
+                  style={platformStyle(identity, selected)}
                 >
-                  <Icon
-                    width={16}
-                    height={16}
-                    className="shrink-0"
-                    style={{ color: selected ? section.color : undefined }}
-                  />
-                  <span dir="ltr" className="flex-1 text-start">
-                    {section.shortLabel ?? section.name}
+                  {isCurrent && currentBar(identity)}
+                  <PlatformTile Icon={Icon} identity={identity} selected={selected} size={34} />
+                  <span className="flex-1">
+                    {PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
                   </span>
                   <ChevronLeft
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                    className="h-4 w-4 shrink-0 text-foreground/55 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
                     aria-hidden="true"
                   />
                 </button>
@@ -376,10 +431,14 @@ export function LibraryMenuPanel({
       </div>
 
       {/* L3 — actual localizations in the selected category */}
-      <div className="flex min-h-0 flex-col p-2">
-        <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5 pt-1">
-          <p className="truncate text-xs font-bold text-muted-foreground">
-            أبرز تعريبات <span dir="ltr">{activeSection?.shortLabel ?? selection.key}</span>
+      <div className="flex min-h-0 flex-col p-2.5">
+        <div
+          className="mb-2 flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+          style={platformStyle(identityFor(selection.key, activeSection?.color), true)}
+        >
+          <p className="truncate text-sm font-bold text-foreground">
+            أبرز تعريبات{' '}
+            <span dir="ltr">{PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}</span>
           </p>
           <Link
             href={`/platform/${selection.key}`}
@@ -444,10 +503,14 @@ export function LibraryMenuMobile({
   if (level === 1) {
     return (
       <div ref={drillRef}>
-        <ul className="space-y-0.5" aria-label="منصات مكتبة التعريبات">
+        <ul className="space-y-2" aria-label="منصات مكتبة التعريبات">
           {LIBRARY_FAMILIES.map((f) => {
             const first = sections.find((s) => s.key === f.keys[0])
             const Icon = first ? getSectionIcon(first.icon) : Package
+            const isCurrentFamily = !!resolvedPlatform && f.keys.includes(resolvedPlatform)
+            const identity = isCurrentFamily
+              ? identityFor(resolvedPlatform as string)
+              : (FAMILY_IDENTITY[f.label] ?? identityFor(f.keys[0], first?.color))
             return (
               <li key={f.label}>
                 <button
@@ -456,16 +519,19 @@ export function LibraryMenuMobile({
                     setSelection({ family: f.label, key: f.keys[0] })
                     setLevel(2)
                   }}
-                  className={cn(rowClass(false), 'min-h-[44px] text-foreground/90')}
+                  className={cn(rowClass(isCurrentFamily, 1), 'min-h-[60px] text-base')}
+                  style={platformStyle(identity, isCurrentFamily)}
                 >
-                  <Icon width={16} height={16} className="shrink-0 text-muted-foreground" />
-                  <span dir="ltr" className="flex-1 text-start">
-                    {f.label}
-                  </span>
-                  <ChevronLeft
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
+                  {isCurrentFamily && currentBar(identity)}
+                  <PlatformTile
+                    Icon={Icon}
+                    identity={identity}
+                    selected={isCurrentFamily}
+                    size={40}
                   />
+                  <span className="flex-1">{f.label}</span>
+                  {isCurrentFamily && <span className="sr-only">المنصة الحالية</span>}
+                  <ChevronLeft className="h-4 w-4 shrink-0 text-foreground/55" aria-hidden="true" />
                 </button>
               </li>
             )
@@ -484,12 +550,13 @@ export function LibraryMenuMobile({
             {family.label}
           </span>
         </div>
-        <ul className="mt-1 space-y-0.5" aria-label={`أقسام ${family.label}`}>
+        <ul className="mt-2 space-y-2" aria-label={`أقسام ${family.label}`}>
           {family.keys.map((key) => {
             const section = sections.find((s) => s.key === key)
             if (!section) return null
             const Icon = getSectionIcon(section.icon)
             const isCurrent = resolvedPlatform === key
+            const identity = identityFor(key, section.color)
             return (
               <li key={key}>
                 <button
@@ -499,23 +566,15 @@ export function LibraryMenuMobile({
                     setSelection((prev) => ({ ...prev, key }))
                     setLevel(3)
                   }}
-                  className={cn(rowClass(isCurrent), 'min-h-[44px]')}
+                  className={cn(rowClass(isCurrent, 2), 'min-h-[56px] text-[15px]')}
+                  style={platformStyle(identity, isCurrent)}
                 >
-                  <Icon
-                    width={16}
-                    height={16}
-                    className={cn(
-                      'shrink-0',
-                      isCurrent ? 'text-ga-accent-text' : 'text-muted-foreground',
-                    )}
-                  />
-                  <span dir="ltr" className="flex-1 text-start">
-                    {section.shortLabel ?? section.name}
+                  {isCurrent && currentBar(identity)}
+                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={38} />
+                  <span className="flex-1">
+                    {PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
                   </span>
-                  <ChevronLeft
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                  <ChevronLeft className="h-4 w-4 shrink-0 text-foreground/55" aria-hidden="true" />
                 </button>
               </li>
             )
@@ -530,7 +589,7 @@ export function LibraryMenuMobile({
       <div className="flex items-center gap-2">
         {backButton(family.label, 2)}
         <span dir="ltr" className="text-sm font-bold text-foreground">
-          {activeSection?.shortLabel ?? selection.key}
+          {PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
         </span>
       </div>
       <div className="mt-1">
@@ -540,11 +599,12 @@ export function LibraryMenuMobile({
         href={`/platform/${selection.key}`}
         onClick={onNavigate}
         aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-        className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-primary/15 px-3 text-sm font-bold text-foreground transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        style={platformStyle(identityFor(selection.key, activeSection?.color), true)}
+        className="mt-3 flex min-h-[52px] items-center justify-center rounded-xl px-3 text-[15px] font-bold text-foreground transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         عرض كل تعريبات{' '}
         <span dir="ltr" className="ms-1">
-          {activeSection?.shortLabel ?? selection.key}
+          {PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
         </span>
       </Link>
     </div>

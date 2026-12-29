@@ -137,7 +137,7 @@ describe('navbar (batch 1.2)', () => {
 
     // Hovering another family swaps L2 to its existing categories only.
     fireEvent.mouseEnter(screen.getByRole('button', { name: /Xbox/ }))
-    expect(await screen.findByRole('button', { name: /XBOX 360/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Xbox 360/ })).toBeTruthy()
     expect(await screen.findByRole('link', { name: /تعريب X360/ })).toBeTruthy()
   })
 

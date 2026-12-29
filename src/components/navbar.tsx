@@ -97,7 +97,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="dialog"
         aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-9 w-full min-w-0 items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.04] px-3 text-sm text-foreground/75 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3.5 text-[15px] text-foreground/75 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
@@ -275,7 +275,7 @@ export function Navbar({ currentView }: NavbarProps) {
       }
       const rect = libraryTriggerRef.current?.getBoundingClientRect()
       if (!rect) return
-      const panelWidth = Math.min(640, window.innerWidth - 32)
+      const panelWidth = Math.min(780, window.innerWidth - 32)
       const right = Math.max(
         8,
         Math.min(window.innerWidth - rect.right, window.innerWidth - panelWidth - 8),
@@ -299,11 +299,11 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      'flex h-9 items-center whitespace-nowrap rounded-[10px] px-3 text-sm font-semibold transition-colors',
+      'flex h-10 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold leading-none tracking-normal transition-colors xl:px-4',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       active
-        ? 'bg-primary/12 text-foreground shadow-[inset_0_0_0_1px] shadow-primary/25'
-        : 'text-foreground/75 hover:bg-white/5 hover:text-foreground',
+        ? 'bg-white/[0.08] text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
+        : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
     )
 
   const logo = (
@@ -312,18 +312,21 @@ export function Navbar({ currentView }: NavbarProps) {
       dir="ltr"
       aria-label="Games Arabic home"
       aria-current={pathname === '/' ? 'page' : undefined}
-      className="ms-auto flex h-9 shrink-0 items-center rounded-[10px] px-1 text-base font-extrabold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-lg lg:text-base xl:text-xl"
+      className="flex h-10 shrink-0 items-center gap-[0.3em] rounded-lg px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:text-[19px]"
     >
       <span className="text-ga-accent-text">{logoFirst}</span>
-      <span className="text-foreground">&nbsp;{logoRest}</span>
+      <span className="text-foreground">{logoRest}</span>
     </Link>
   )
 
   return (
-    <header dir="rtl" className="sticky top-0 z-50 w-full px-[clamp(10px,2.5vw,36px)] pb-2 pt-2">
-      <div className="ga-header-bar mx-auto flex h-12 items-center gap-2 rounded-[14px] border border-white/10 px-3 sm:px-4 xl:gap-3">
+    <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-2 pt-2.5">
+      <div className="ga-header-bar mx-auto flex h-[52px] w-[min(95%,1680px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2.5 sm:px-3 lg:gap-4 lg:px-4 xl:gap-6 xl:px-5">
         {/* 1 — Primary nav (inline start = right in RTL) */}
-        <nav className="hidden shrink-0 items-center gap-0.5 lg:flex" aria-label="التنقل الرئيسي">
+        <nav
+          className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5"
+          aria-label="التنقل الرئيسي"
+        >
           <div
             ref={libraryWrapRef}
             className="relative"
@@ -661,7 +664,8 @@ export function Navbar({ currentView }: NavbarProps) {
                     onClick={() => setMobileOpen(false)}
                     isActive={resolvedView === 'docs'}
                   >
-                    الشروحات والأدوات
+                    <span className="xl:hidden">الشروحات</span>
+                    <span className="hidden xl:inline">الشروحات والأدوات</span>
                   </MobileLink>
                   <MobileLink
                     href="/series"
@@ -702,8 +706,8 @@ export function Navbar({ currentView }: NavbarProps) {
         </div>
 
         {/* 2 — Search, proportional between nav and actions */}
-        <div className="flex min-w-0 flex-1 justify-center px-1 lg:px-4">
-          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[240px] xl:max-w-[340px]">
+        <div className="flex min-w-0 flex-1 justify-center px-1">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[190px] xl:max-w-[320px] 2xl:max-w-[380px]">
             <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
@@ -808,23 +812,24 @@ export function Navbar({ currentView }: NavbarProps) {
                   href="/login"
                   aria-label="إنشاء حساب"
                   title="إنشاء حساب"
-                  className="ga-icon-hit flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/15 bg-white/[0.04] text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="ga-icon-hit flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <UserPlus className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
                 </Link>
                 <Link
                   href="/login"
                   aria-label="تسجيل الدخول"
                   title="تسجيل الدخول"
-                  className="ga-icon-hit flex h-9 w-9 items-center justify-center rounded-[10px] bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="ga-icon-hit flex h-[38px] w-[38px] items-center justify-center rounded-lg bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <LogIn className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
                 </Link>
               </div>
             )}
           </div>
         </div>
 
+        <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-white/[0.09] xl:block" />
         {/* 4 — Logo at the opposite (left) end */}
         {logo}
       </div>

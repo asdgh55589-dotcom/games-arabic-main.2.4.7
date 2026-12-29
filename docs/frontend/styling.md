@@ -74,6 +74,18 @@ Both views of `/mod/[slug]` share a visual language (branch `design/swiss-mod-pa
   Review comments show a neutral star badge (`comment.rating`) in `comment-card.tsx`,
   whose surface is the same Swiss `rounded-md` 1px-border card with a primary thumbs-up.
 
+## Homepage exception (Batch 1.5 correction)
+
+The homepage (`home.tsx`/`home-mobile.tsx`, hero slider, news ticker,
+news featured, mod badges/stat row) was restored to its pre-Batch-2.0
+state (`9fa47307`) at the owner's direction; its original layout, counts
+and card treatment are intentional and must not be Swiss-ified without a
+new approval. The header + localization library carry the platform
+identity system instead: each platform/generation button uses a two-stop
+translucent gradient (PS1 slate, PS2 indigo/black, PS3 cyan/black, PS4
+deep blue, PS5 light blue, Xbox green, Switch red, PC cyan, Android
+green) with an icon tile, larger 56/52px rows (60/56px mobile).
+
 ## Design V2 Swiss system (Batch 1.3/1.4 header, Batch 2.0 full refinement)
 
 One neutral field + **one azure accent**. No purple, no generic green,
