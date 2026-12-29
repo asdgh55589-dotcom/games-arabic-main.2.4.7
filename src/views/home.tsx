@@ -282,7 +282,7 @@ export function HomePage() {
           ) : null}
           {/* ===== Hero Slider — شريط متحرك يعرض أحدث التعريبات ===== */}
           {showSkeleton ? (
-            <div className="h-[clamp(360px,52vh,580px)] w-full animate-pulse bg-secondary" />
+            <div className="h-[clamp(440px,66svh,560px)] lg:h-[clamp(540px,78svh,760px)] w-full animate-pulse bg-secondary" />
           ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
             <ErrorBoundary label="hero slider" fallback={null}>
               <HeroSlider slides={homeData.latestMods} />

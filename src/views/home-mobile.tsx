@@ -63,9 +63,9 @@ export function HomeMobile({
 
       {/* 1. HeroSlider (compact) */}
       {loading ? (
-        <div className="h-[300px] w-full animate-pulse bg-secondary" />
+        <div className="h-[clamp(440px,66svh,560px)] w-full animate-pulse bg-secondary" />
       ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
-        <div className="[&_.h-\[clamp\(360px\,52vh\,580px\)\]]:h-[300px] [&_.h-\[clamp\(360px\,52vh\,580px\)\]]:min-h-[300px]">
+        <div>
           <ErrorBoundary label="hero slider" fallback={null}>
             <HeroSlider slides={homeData.latestMods} />
           </ErrorBoundary>

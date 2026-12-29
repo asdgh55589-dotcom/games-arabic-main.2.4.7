@@ -90,8 +90,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
   return (
     <section
-      className="relative overflow-hidden select-none"
-      style={{ height: 'clamp(360px, 52vh, 580px)' }}
+      className="relative h-[clamp(440px,66svh,560px)] overflow-hidden select-none lg:h-[clamp(540px,78svh,760px)]"
       dir="rtl"
     >
       {/* ===== الصورة الخلفية ===== */}
