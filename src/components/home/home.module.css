@@ -1,0 +1,102 @@
+/* ===== الصفحة الرئيسية — توكنات وأنماط مقيّدة بالصفحة فقط =====
+   لا :root ولا globals: كل شيء تحت .root حتى لا تتأثر أي صفحة أخرى. */
+
+.root {
+  --home-max: 1440px;
+  --home-hairline: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --home-hairline-strong: color-mix(in srgb, var(--foreground) 28%, transparent);
+  --home-focus: var(--ga-accent-text, #6ea8ff);
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--home-focus);
+  outline-offset: 2px;
+}
+
+/* ارتفاع البطل: كبير على الديسكتوب، مدمج على الموبايل — بلا حيل خارجية */
+.hero {
+  height: clamp(440px, 66svh, 560px);
+}
+@media (min-width: 1024px) {
+  .hero {
+    height: clamp(540px, 78svh, 760px);
+  }
+}
+
+/* طبقة مواصفات بطاقة اللعبة: تظهر بالمرور (مؤشر دقيق) أو التركيز أو اللمس */
+.cardSpecs {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out,
+    visibility 0s linear 180ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gameCard:hover .cardSpecs {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+}
+.gameCard:focus-within .cardSpecs,
+.gameCard[data-specs-open="true"] .cardSpecs {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+/* شريط الأخبار المتحرك */
+@keyframes home-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-33.333%);
+  }
+}
+.tickerTrack {
+  animation: home-ticker 48s linear infinite;
+}
+.ticker:hover .tickerTrack,
+.ticker:focus-within .tickerTrack {
+  animation-play-state: paused;
+}
+@media (max-width: 640px) {
+  .tickerTrack {
+    animation-duration: 32s;
+  }
+}
+
+/* إخفاء شريط التمرير للصفوف الأفقية على الموبايل */
+.noScrollbar {
+  scrollbar-width: none;
+}
+.noScrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* تقليل الحركة: لا انزلاق ولا شريط متحرك — المحتوى يبقى قابلاً للوصول */
+@media (prefers-reduced-motion: reduce) {
+  .cardSpecs {
+    transform: none;
+    transition: opacity 1ms linear;
+  }
+  .tickerTrack {
+    animation: none;
+  }
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

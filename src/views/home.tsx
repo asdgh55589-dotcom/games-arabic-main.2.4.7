@@ -1,25 +1,26 @@
 'use client'
 
-import { ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
-import Image from 'next/image'
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { CreatorLeaderboardCard } from '@/components/creator-leaderboard-card'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { HeroSlider } from '@/components/hero-slider'
+import styles from '@/components/home/home.module.css'
+import {
+  HomePlatformSection,
+  HomeSeriesSection,
+  HomeTeamsSection,
+} from '@/components/home/home-sections'
+import type { HomeSectionItem, HomeTeamSummary } from '@/components/home/types'
 import { HomeSidebar } from '@/components/home-sidebar'
-import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { NewsFeatured } from '@/components/news-featured'
 import { NewsTicker } from '@/components/news-ticker'
 import { SiteTeamCard } from '@/components/site-team-card'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
-import { formatNumber } from '@/lib/format'
 import { reportError } from '@/lib/error-reporting'
 import { HOME_TEAMS_STALE_MS, normalizeHomeData } from '@/lib/home-data'
-import { getSectionIcon } from '@/lib/section-icons'
 import type { HomeData, ModSummary } from '@/lib/types'
 import { HomeMobile } from './home-mobile'
 
@@ -33,27 +34,7 @@ const AdSection = dynamic(() => import('@/components/ad-section').then((m) => m.
 // المحتوى الرئيسي ياخد العرض كامل. للرجوع: بدّل القيمة لـ true
 const SIDEBAR_ENABLED = false
 
-interface SectionItem {
-  id: string
-  slug: string
-  name: string
-  nameEn: string
-  key: string
-  icon: string
-  color: string
-  order: number
-}
-
-interface TeamSummary {
-  id: string
-  slug: string
-  name: string
-  logoUrl: string
-  bannerUrl: string
-  modCount: number
-}
-
-const FALLBACK_SECTIONS: SectionItem[] = [
+const FALLBACK_SECTIONS: HomeSectionItem[] = [
   {
     id: '1',
     slug: 'pc',
@@ -155,7 +136,7 @@ export function HomePage() {
     showSkeleton,
     refetch: refetchHome,
   } = useFetch<{ data: HomeData }>('/api/home')
-  const [sections, setSections] = useState<SectionItem[]>(FALLBACK_SECTIONS)
+  const [sections, setSections] = useState<HomeSectionItem[]>(FALLBACK_SECTIONS)
   const [sectionsLoading, setSectionsLoading] = useState(true)
 
   // Fix 1 (LEDA-14): coerce nullable/malformed payloads to safe defaults —
@@ -220,7 +201,7 @@ export function HomePage() {
     loading: teamsLoading,
     error: teamsError,
     refetch: refetchTeams,
-  } = useFetch<{ data: TeamSummary[] }>(homeSettled ? '/api/teams' : null, [], {
+  } = useFetch<{ data: HomeTeamSummary[] }>(homeSettled ? '/api/teams' : null, [], {
     staleMs: HOME_TEAMS_STALE_MS,
   })
   const teams = Array.isArray(teamsData?.data) ? teamsData.data : undefined
@@ -256,14 +237,14 @@ export function HomePage() {
   return (
     <>
       <div className="hidden lg:block">
-        <div dir="rtl" className="overflow-x-clip">
+        <div dir="rtl" className={`${styles.root} overflow-x-clip`}>
           <h1 className="sr-only">Arabic Games — تعريبات الألعاب</h1>
           {/* Fix 2 (LEDA-14): failures are announced with a retry action
               instead of rendering an endless/empty page silently. */}
           {homeError && !loading ? (
             <div
               role="alert"
-              className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-center gap-3 px-4 pt-4 text-center"
+              className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-3 px-6 pt-4 text-center lg:px-10"
             >
               <p className="text-sm font-bold text-destructive">
                 {homeData
@@ -274,244 +255,114 @@ export function HomePage() {
                 variant="outline"
                 size="sm"
                 onClick={() => refetchHome()}
-                className="min-h-[44px] font-bold"
+                className="min-h-[44px] rounded-md font-bold"
               >
                 إعادة المحاولة
               </Button>
             </div>
           ) : null}
-          {/* ===== Hero Slider — شريط متحرك يعرض أحدث التعريبات ===== */}
+
+          {/* ===== البطل — أحدث التعريبات بعمل فني كبير (تحت الهيدر مباشرة) ===== */}
           {showSkeleton ? (
-            <div className="h-[clamp(360px,52vh,580px)] w-full animate-pulse bg-secondary" />
+            <div
+              aria-hidden="true"
+              className={`${styles.hero} w-full animate-pulse bg-secondary`}
+            />
           ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
             <ErrorBoundary label="hero slider" fallback={null}>
               <HeroSlider slides={homeData.latestMods} />
             </ErrorBoundary>
           ) : null}
 
-          {/* ===== شريط الأخبار — تحت البنر مباشرة ===== */}
+          {/* ===== شريط الأخبار — تحت البطل مباشرة ===== */}
           <ErrorBoundary label="news ticker" fallback={null}>
             <NewsTicker />
           </ErrorBoundary>
 
           {/* ===== الصف الرئيسي: المحتوى + الشريط الجانبي ===== */}
-          <div
-            className="mx-auto flex max-w-[1840px] flex-col gap-6 py-4 px-4 lg:flex-row lg:gap-6 lg:px-4"
-            dir="rtl"
-          >
-            {/* ===== اليمين: الشريط الجانبي (sticky متأخر — نقطة الوقفة تُحسب تلقائياً) — معطل مؤقتاً ===== */}
+          <div className="mx-auto flex max-w-[1840px] flex-col lg:flex-row" dir="rtl">
+            {/* ===== اليمين: الشريط الجانبي (sticky متأخر) — معطل مؤقتاً ===== */}
             {SIDEBAR_ENABLED && (
-            <div
-              ref={sidebarRef}
-              className="order-2 w-full space-y-4 lg:order-1 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-[60px] lg:self-start"
-            >
-              <ErrorBoundary label="ad section" fallback={null}>
-                <AdSection />
-              </ErrorBoundary>
-              <ErrorBoundary label="site team card" fallback={null}>
-                <SiteTeamCard />
-              </ErrorBoundary>
-              <ErrorBoundary label="creator leaderboard" fallback={null}>
-                <CreatorLeaderboardCard />
-              </ErrorBoundary>
-              {showSkeleton ? (
-                <div className="space-y-4">
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                  <div className="h-64 animate-pulse rounded-lg bg-secondary" />
-                </div>
-              ) : (
-                <ErrorBoundary label="home sidebar" fallback={null}>
-                  <HomeSidebar
-                    latest={withoutGridDuplicates(homeData?.latestMods || [])}
-                    trending={withoutGridDuplicates(homeData?.trendingMods || [])}
-                    topEndorsed={withoutGridDuplicates(homeData?.topEndorsed || [])}
-                  />
+              <div
+                ref={sidebarRef}
+                className="order-2 w-full space-y-4 px-6 py-8 lg:order-1 lg:w-[340px] lg:shrink-0 lg:sticky lg:top-[60px] lg:self-start lg:px-10"
+              >
+                <ErrorBoundary label="ad section" fallback={null}>
+                  <AdSection />
                 </ErrorBoundary>
-              )}
-            </div>
+                <ErrorBoundary label="site team card" fallback={null}>
+                  <SiteTeamCard />
+                </ErrorBoundary>
+                <ErrorBoundary label="creator leaderboard" fallback={null}>
+                  <CreatorLeaderboardCard />
+                </ErrorBoundary>
+                {showSkeleton ? (
+                  <div className="space-y-4">
+                    <div className="h-64 animate-pulse rounded-md bg-secondary" />
+                    <div className="h-64 animate-pulse rounded-md bg-secondary" />
+                    <div className="h-64 animate-pulse rounded-md bg-secondary" />
+                  </div>
+                ) : (
+                  <ErrorBoundary label="home sidebar" fallback={null}>
+                    <HomeSidebar
+                      latest={withoutGridDuplicates(homeData?.latestMods || [])}
+                      trending={withoutGridDuplicates(homeData?.trendingMods || [])}
+                      topEndorsed={withoutGridDuplicates(homeData?.topEndorsed || [])}
+                    />
+                  </ErrorBoundary>
+                )}
+              </div>
             )}
 
-            {/* ===== المحتوى الرئيسي — في المنتصف ===== */}
-            <div
-              className="order-1 min-w-0 flex-1 space-y-8 lg:order-2"
-              aria-busy={sectionsLoading}
-            >
-              {/* آخر الأخبار — قبل أقسام المنصات */}
+            {/* ===== المحتوى الرئيسي ===== */}
+            <div className="order-1 min-w-0 flex-1 lg:order-2" aria-busy={sectionsLoading}>
+              {/* آخر الأخبار — تركيب تحريري قبل أقسام المنصات */}
               {!loading && (
-                <ErrorBoundary label="featured news" fallback={null}>
-                  <NewsFeatured />
-                </ErrorBoundary>
+                <div className="mx-auto max-w-[1440px] px-6 py-10 lg:px-10">
+                  <ErrorBoundary label="featured news" fallback={null}>
+                    <NewsFeatured />
+                  </ErrorBoundary>
+                </div>
               )}
 
-              {/* أقسام المنصات — ديناميكي من قاعدة البيانات */}
-              {(() => {
-                let firstSectionRendered = false
-                return sections.map((section) => {
-                  const mods = homeData?.modsByPlatform?.[section.key] || []
-                  const isEmpty = mods.length === 0
-                  // إخفاء القسم الفارغ — لو ما فيش حاجة منشورة في القسم ما يظهرش
-                  if (isEmpty && !loading) return null
-                  const showDivider = firstSectionRendered
-                  firstSectionRendered = true
-                  const Icon = getSectionIcon(section.icon)
-                  return (
-                    <section key={section.id} className={showDivider ? 'pt-4' : 'pt-2'}>
-                      <div className="mb-3 flex items-center justify-between border-b-[3px] border-border pb-3">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="section-glow relative w-1 self-stretch rounded-full"
-                            style={
-                              {
-                                backgroundColor: section.color,
-                                '--glow-color': section.color,
-                              } as React.CSSProperties
-                            }
-                          />
-                          <Icon width={20} height={20} color={section.color} />
-                          <h2 className="text-2xl font-black uppercase tracking-wider text-foreground">
-                            {section.name}
-                          </h2>
-                        </div>
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="shrink-0 border-[2px] border-border font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] platform-hover-btn min-h-[44px]"
-                          style={{ '--platform-color': section.color } as React.CSSProperties}
-                        >
-                          <Link href={`/platform/${section.key}`}>
-                            عرض الكل <ArrowLeft className="mr-1.5 h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
-                        {showSkeleton ? (
-                          Array.from({ length: 10 }).map((_, i) => <ModCardSkeleton key={i} />)
-                        ) : isEmpty ? (
-                          <div className="col-span-full py-8 text-center text-sm text-muted-foreground">
-                            لا توجد تعريبات في هذا القسم بعد
-                          </div>
-                        ) : (
-                          mods.slice(0, 10).map((m) => <ModCard key={m.id} mod={m} />)
-                        )}
-                      </div>
-                    </section>
-                  )
-                })
-              })()}
+              {/* أقسام المنصات — كل قسم شريط كامل بخلفية هوية منصته */}
+              {sections.map((section) => {
+                const mods = homeData?.modsByPlatform?.[section.key] || []
+                // إخفاء القسم الفارغ — لو ما فيش حاجة منشورة في القسم ما يظهرش
+                if (mods.length === 0 && !loading) return null
+                return (
+                  <ErrorBoundary key={section.id} label="platform section" fallback={null}>
+                    <HomePlatformSection
+                      section={section}
+                      mods={mods}
+                      loading={loading}
+                      showSkeleton={showSkeleton}
+                      limit={10}
+                      variant="desktop"
+                    />
+                  </ErrorBoundary>
+                )
+              })}
 
-              {/* سلاسل التعريبات */}
-              <section className="pt-4">
-                <div className="mb-6 h-[3px] bg-border" />
-                <SectionHeader
-                  title="سلاسل التعريبات"
-                  subtitle="استكشف التعريبات حسب السلسلة"
-                  href="/series"
-                />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {loading
-                    ? Array.from({ length: 6 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="h-24 animate-pulse bg-secondary border-[3px] border-border sm:h-28"
-                        />
-                      ))
-                    : homeData?.topSeries?.slice(0, 6).map((s) => (
-                        <ErrorBoundary key={s.name} label="series card" fallback={null}>
-                          <Link
-                            href={s.slug ? `/series/${s.slug}` : `/series/${encodeURIComponent(s.name)}`}
-                          className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
-                        >
-                          {s.thumbnailUrl ? (
-                            <Image
-                              src={s.thumbnailUrl}
-                              alt=""
-                              fill
-                              loading="lazy"
-                              className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
-                              unoptimized
-                            />
-                          ) : null}
-                          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                          <div className="relative">
-                            <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
-                              {s.name}
-                            </h3>
-                            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                              {formatNumber(s.count)} تعريب
-                            </p>
-                          </div>
-                        </Link>
-                        </ErrorBoundary>
-                      ))}
-                </div>
-              </section>
-
-              {/* فرق التعريب */}
-              <section className="pt-4">
-                <div className="mb-6 h-[3px] bg-border" />
-                <SectionHeader
-                  title="فرق التعريب"
-                  subtitle="استكشف الفرق والأعمال التي قدّموها"
-                  href="/teams"
-                />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {teamsLoading && !teams?.length ? (
-                    Array.from({ length: 4 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="h-24 animate-pulse bg-secondary border-[3px] border-border sm:h-28"
-                      />
-                    ))
-                  ) : teams?.length ? (
-                    teams.slice(0, 6).map((t) => (
-                      <ErrorBoundary key={t.id} label="team card" fallback={null}>
-                        <Link
-                          href={`/teams/${t.slug}`}
-                        className="group relative flex h-24 flex-col justify-end overflow-hidden border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_0_var(--border)] transition-all duration-150 hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[5px_5px_0_0_var(--border)] sm:h-28"
-                      >
-                        {t.bannerUrl || t.logoUrl ? (
-                          <Image
-                            src={t.bannerUrl || t.logoUrl}
-                            alt=""
-                            fill
-                            loading="lazy"
-                            className="object-cover opacity-55 transition-opacity group-hover:opacity-75"
-                            unoptimized
-                          />
-                        ) : null}
-                        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/55 to-transparent" />
-                        <div className="relative">
-                          <h3 className="line-clamp-1 text-sm font-black uppercase tracking-wider text-foreground group-hover:text-primary">
-                            {t.name}
-                          </h3>
-                            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                              {formatNumber(t.modCount)} تعريب
-                            </p>
-                          </div>
-                        </Link>
-                      </ErrorBoundary>
-                    ))
-                  ) : teamsError ? (
-                    <div role="alert" className="col-span-full space-y-2 py-8 text-center text-sm">
-                      <p className="text-muted-foreground">تعذر تحميل فرق التعريب</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => refetchTeams()}
-                        className="min-h-[44px] font-bold"
-                      >
-                        إعادة المحاولة
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="col-span-full py-8 text-center text-sm text-muted-foreground">
-                      لا توجد فرق تعريب بعد
-                    </div>
-                  )}
-                </div>
-              </section>
+              {/* سلاسل التعريبات + فرق التعريب */}
+              <div className="mx-auto max-w-[1440px] space-y-14 px-6 py-12 lg:px-10">
+                <ErrorBoundary label="series section" fallback={null}>
+                  <HomeSeriesSection
+                    series={homeData?.topSeries || []}
+                    loading={loading}
+                    variant="desktop"
+                  />
+                </ErrorBoundary>
+                <ErrorBoundary label="teams section" fallback={null}>
+                  <HomeTeamsSection
+                    teams={teams}
+                    teamsLoading={teamsLoading}
+                    teamsError={teamsError}
+                    onRetry={() => refetchTeams()}
+                    variant="desktop"
+                  />
+                </ErrorBoundary>
+              </div>
             </div>
           </div>
         </div>
@@ -526,35 +377,5 @@ export function HomePage() {
         sectionsLoading={sectionsLoading}
       />
     </>
-  )
-}
-
-function SectionHeader({
-  title,
-  subtitle,
-  href,
-}: {
-  title: string
-  subtitle: string
-  href: string
-}) {
-  return (
-    <div className="mb-3 flex items-end justify-between gap-4 border-b-[3px] border-border pb-3">
-      <div>
-        <h2 className="text-2xl font-black uppercase tracking-wider">{title}</h2>
-        <p className="mt-1 text-sm font-semibold text-muted-foreground">{subtitle}</p>
-      </div>
-      <Button
-        asChild
-        variant="outline"
-        size="sm"
-        className="shrink-0 border-[2px] border-border font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] min-h-[44px]"
-      >
-        <Link href={href}>
-          عرض الكل
-          <ArrowLeft className="mr-1.5 h-4 w-4" />
-        </Link>
-      </Button>
-    </div>
   )
 }

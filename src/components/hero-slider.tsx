@@ -1,116 +1,154 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileArchive,
+  Pause,
+  Play,
+  Users,
+} from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/constants/platforms'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { formatNumber } from '@/lib/format'
 import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
+import { getSectionIcon } from '@/lib/section-icons'
 import type { ModSummary } from '@/lib/types'
+import styles from './home/home.module.css'
+import { getPlatformIdentity } from './home/platform-identity'
 
-/** Derive a 3-stop palette from a single brand color for hero gradients. */
-function derivePalette(hex: string): string[] {
-  return [hex, hex + 'cc', hex + '88']
-}
+/**
+ * بطل الصفحة الرئيسية — عمل فني كبير بتركيب غير متماثل: العنوان العربي
+ * الضخم عند جهة البداية أسفل الشاشة، عمود بيانات التعريب (المنصة، الفريق،
+ * التاريخ، الحجم، التحميلات) عند جهة النهاية، ومؤشرات شرائح مرقّمة.
+ * انتقال هادئ بالتلاشي، إيقاف عند المرور/التركيز/إخفاء التبويب، ولا
+ * تشغيل تلقائي مع تقليل الحركة.
+ */
 
-const SLIDER_INTERVAL = 6000
+const SLIDER_INTERVAL = 6500
 
 interface HeroSliderProps {
   slides: ModSummary[]
 }
 
+function formatArDate(value: string | Date): string {
+  return new Date(value).toLocaleDateString('ar-EG', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
 export function HeroSlider({ slides }: HeroSliderProps) {
   const [active, setActive] = useState(0)
-  const activeRef = useRef(0)
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const progressRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [userPaused, setUserPaused] = useState(false)
+  const reducedMotion = useReducedMotion()
   const progressBarRef = useRef<HTMLDivElement>(null)
   const startRef = useRef<number>(Date.now())
+  const elapsedRef = useRef(0)
 
-  useEffect(() => {
-    activeRef.current = active
-  }, [active])
+  const count = slides.length
+  const autoplay = count > 1 && !paused && !userPaused && !reducedMotion
 
-  const goTo = useCallback((idx: number) => {
-    setActive(idx)
-    startRef.current = Date.now()
-    // Reset progress bar via DOM ref
-    if (progressBarRef.current) progressBarRef.current.style.width = '0%'
-  }, [])
-
-  const next = useCallback(
-    () => goTo((activeRef.current + 1) % slides.length),
-    [slides.length, goTo],
-  )
-  const prev = useCallback(
-    () => goTo((activeRef.current - 1 + slides.length) % slides.length),
-    [slides.length, goTo],
-  )
-
-  // Auto-advance
-  useEffect(() => {
-    if (slides.length === 0) return
-    timerRef.current = setInterval(() => {
-      setActive((p) => (p + 1) % slides.length)
+  const goTo = useCallback(
+    (idx: number) => {
+      setActive(((idx % count) + count) % count)
       startRef.current = Date.now()
-    }, SLIDER_INTERVAL)
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current)
-    }
-  }, [slides.length])
+      elapsedRef.current = 0
+      if (progressBarRef.current) progressBarRef.current.style.width = '0%'
+    },
+    [count],
+  )
+  const next = useCallback(() => goTo(active + 1), [active, goTo])
+  const prev = useCallback(() => goTo(active - 1), [active, goTo])
 
-  // Smooth progress bar via rAF — updates DOM directly, no React state
+  // التشغيل التلقائي + شريط التقدم — يتوقف مع المرور/التركيز/إخفاء التبويب
   useEffect(() => {
+    if (!autoplay) return
+    startRef.current = Date.now() - elapsedRef.current
+    let raf = 0
     const tick = () => {
       const elapsed = Date.now() - startRef.current
+      elapsedRef.current = elapsed
       const pct = Math.min((elapsed / SLIDER_INTERVAL) * 100, 100)
-      if (progressBarRef.current) {
-        progressBarRef.current.style.width = `${pct}%`
+      if (progressBarRef.current) progressBarRef.current.style.width = `${pct}%`
+      if (elapsed >= SLIDER_INTERVAL) {
+        goTo(active + 1)
+        return
       }
-      progressRef.current = requestAnimationFrame(tick)
+      raf = requestAnimationFrame(tick)
     }
-    progressRef.current = requestAnimationFrame(tick)
+    raf = requestAnimationFrame(tick)
+    const onVisibility = () => setPaused(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      if (progressRef.current) cancelAnimationFrame(progressRef.current)
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [active])
+  }, [autoplay, active, goTo])
 
-  if (slides.length === 0) return null
+  if (count === 0) return null
 
-  const slide = slides[active]
-  const platform = slide.game?.platform || 'PC'
-  const canonicalKey = PLATFORM_KEY_MAP[platform.toUpperCase()] || 'pc'
-  const brandColor = PLATFORM_COLORS[canonicalKey]
-  const palette = derivePalette(brandColor)
-  const color = palette[active % palette.length]
-  const meta = {
-    label: `ARABIC ${platform}`,
-    color,
-  }
+  const slide = slides[Math.min(active, count - 1)]
+  const identity = getPlatformIdentity(slide.game?.platform)
+  const PlatformIcon = getSectionIcon(
+    identity.key === 'PC'
+      ? 'PcIcon'
+      : identity.key === 'NS'
+        ? 'NintendoSwitchIcon'
+        : identity.key === 'X360'
+          ? 'Xbox360Icon'
+          : identity.key === 'ANDROID'
+            ? 'Smartphone'
+            : 'PlayStationIcon',
+  )
+  const title = slide.headline || slide.name
 
   return (
     <section
-      className="relative overflow-hidden select-none"
-      style={{ height: 'clamp(360px, 52vh, 580px)' }}
+      aria-roledescription="عارض شرائح"
+      aria-label="أحدث التعريبات"
+      className={`${styles.hero} relative select-none overflow-hidden`}
       dir="rtl"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          next()
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          prev()
+        }
+      }}
     >
-      {/* ===== الصورة الخلفية ===== */}
+      {/* العمل الفني الكبير */}
       <AnimatePresence mode="wait">
         <motion.div
-          key={active}
-          initial={{ opacity: 0, scale: 1.05 }}
+          key={slide.id}
+          initial={{ opacity: 0, scale: reducedMotion ? 1 : 1.03 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.97 }}
-          transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reducedMotion ? 0.01 : 0.65, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="absolute inset-0"
         >
           <Image
-            src={slide.imageUrl}
-            alt={slide.name}
+            src={slide.imageUrl || slide.thumbnailUrl}
+            alt=""
             fill
             priority={active === 0}
+            loading={active === 0 ? undefined : 'lazy'}
             sizes="100vw"
-            quality={75}
+            quality={85}
             placeholder="blur"
             blurDataURL={BLUR_PLACEHOLDER}
             className="object-cover"
@@ -122,165 +160,203 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               }
             }}
           />
+          {/* حجاب قراءة: من جهة البداية (العنوان) ومن الأسفل، ولون المنصة خفيف */}
           <div
+            aria-hidden="true"
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 55%, transparent) 45%, color-mix(in srgb, var(--background) 5%, transparent) 100%)',
+                'linear-gradient(to left, color-mix(in srgb, var(--background) 82%, transparent) 0%, color-mix(in srgb, var(--background) 38%, transparent) 48%, transparent 78%)',
             }}
           />
           <div
+            aria-hidden="true"
             className="absolute inset-0"
             style={{
-              background:
-                'linear-gradient(to left, color-mix(in srgb, var(--background) 65%, transparent) 0%, transparent 55%)',
-            }}
-          />
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: `radial-gradient(ellipse at 75% 100%, ${meta.color}30 0%, transparent 60%)`,
+              background: `linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 45%, transparent) 38%, transparent 68%), radial-gradient(ellipse at 88% 100%, ${identity.color}38 0%, transparent 55%)`,
             }}
           />
         </motion.div>
       </AnimatePresence>
 
-      {/* ===== المحتوى النصي ===== */}
-      <div className="absolute inset-0 flex items-end pointer-events-none">
-        <div className="w-full px-6 pb-12 sm:px-12 sm:pb-16 lg:px-16">
+      {/* المحتوى — شبكة 1440 غير متماثلة */}
+      <div className="relative mx-auto flex h-full max-w-[1440px] flex-col justify-end px-4 pb-16 pt-20 sm:px-6 lg:px-10 lg:pb-20">
+        <div className="grid grid-cols-12 items-end gap-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={`txt-${active}`}
-              initial={{ opacity: 0, y: 24 }}
+              key={`txt-${slide.id}`}
+              initial={{ opacity: 0, y: reducedMotion ? 0 : 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -14 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="pointer-events-auto max-w-[650px]"
+              exit={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.45, ease: 'easeOut' }}
+              className="col-span-12 lg:col-span-7"
             >
-              <span
-                className="mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-widest"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                }}
-              >
-                {meta.label}
-              </span>
-
-              <h2
-                className="mb-2 font-black leading-tight text-white"
-                style={{
-                  fontSize: 'clamp(1.5rem, 3.8vw, 3.2rem)',
-                  textShadow: '0 2px 24px rgba(0,0,0,0.6)',
-                }}
-              >
-                {slide.headline || slide.name}
-              </h2>
-
-              <p className="mb-5 text-sm font-semibold text-muted-foreground">
-                {slide.category?.name || slide.game?.name}
-                {slide.fileSize && <span className="mx-2 opacity-30">•</span>}
-                {slide.fileSize && (
-                  <span className="text-muted-foreground/70">{slide.fileSize}</span>
-                )}
+              <p className="mb-3 flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-bold text-white backdrop-blur-sm"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${identity.color} 30%, rgb(0 0 0 / 0.45))`,
+                    borderColor: `color-mix(in srgb, ${identity.color} 60%, transparent)`,
+                  }}
+                >
+                  <PlatformIcon width={14} height={14} color="#fff" />
+                  {identity.labelAr}
+                </span>
+                <span className="text-xs font-bold text-white/80">أحدث التعريبات</span>
               </p>
-
-              <a
-                href={`/mod/${slide.slug}`}
-                className="inline-flex items-center gap-2 rounded-none border-[2px] border-white/20 px-5 py-2.5 text-sm font-black shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                  boxShadow: `0 8px 24px ${meta.color}55`,
-                }}
-              >
-                <Info size={15} />
-                عرض التفاصيل
-              </a>
+              <h2 className="max-w-3xl text-4xl font-extrabold leading-[1.3] text-white sm:text-5xl lg:text-[56px]">
+                {title}
+              </h2>
+              {slide.game?.name ? (
+                <p dir="ltr" className="mt-2 text-start text-base font-semibold text-white/75">
+                  {slide.game.name}
+                  {slide.category?.name ? (
+                    <span className="text-white/50"> · {slide.category.name}</span>
+                  ) : null}
+                </p>
+              ) : null}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link
+                  href={`/mod/${slide.slug}`}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-primary px-6 text-sm font-extrabold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  عرض التعريب
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href={`/platform/${identity.key}`}
+                  className="inline-flex min-h-[48px] items-center rounded-md border border-white/35 bg-black/30 px-5 text-sm font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/50"
+                >
+                  كل {identity.labelAr}
+                </Link>
+              </div>
             </motion.div>
           </AnimatePresence>
+
+          {/* عمود بيانات التعريب — جهة النهاية */}
+          <dl className="col-span-12 hidden grid-cols-2 gap-x-6 gap-y-3 border-t border-white/20 pt-4 text-white sm:grid lg:col-span-4 lg:col-start-9 lg:grid-cols-1 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
+            {slide.translationTeam ? (
+              <div>
+                <dt className="flex items-center gap-1.5 text-xs font-semibold text-white/65">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  فريق التعريب
+                </dt>
+                <dd className="mt-0.5 truncate text-sm font-bold">{slide.translationTeam}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-white/65">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                تاريخ النشر
+              </dt>
+              <dd className="mt-0.5 text-sm font-bold">{formatArDate(slide.createdAt)}</dd>
+            </div>
+            {slide.fileSize ? (
+              <div>
+                <dt className="flex items-center gap-1.5 text-xs font-semibold text-white/65">
+                  <FileArchive className="h-3.5 w-3.5" aria-hidden="true" />
+                  حجم التعريب
+                </dt>
+                <dd dir="ltr" className="mt-0.5 text-end text-sm font-bold tabular-nums">
+                  {slide.fileSize}
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-white/65">
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                التحميلات
+              </dt>
+              <dd className="mt-0.5 text-sm font-bold tabular-nums">
+                {formatNumber(slide.downloads)}
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 
-      {/* ===== عدّاد الشرائح ===== */}
-      <div
-        className="absolute left-6 top-5 flex items-center gap-1.5 pointer-events-none"
-        dir="ltr"
-      >
-        <span
-          className="text-sm font-black tabular-nums text-white"
-          style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
-        >
-          {String(active + 1).padStart(2, '0')}
-        </span>
-        <span className="text-xs text-white/25">/</span>
-        <span className="text-xs font-bold tabular-nums text-white/35">
-          {String(slides.length).padStart(2, '0')}
-        </span>
-      </div>
-
-      {/* ===== سهم التنقل — يمين ===== */}
-      <button
-        onClick={next}
-        aria-label="الشريحة التالية"
-        className="absolute right-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
-        style={{
-          background: 'rgba(255,255,255,0.1)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.18)',
-        }}
-      >
-        <ChevronRight size={18} className="text-white" />
-      </button>
-
-      {/* ===== سهم التنقل — يسار ===== */}
-      <button
-        onClick={prev}
-        aria-label="الشريحة السابقة"
-        className="absolute left-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
-        style={{
-          background: 'rgba(255,255,255,0.1)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.18)',
-        }}
-      >
-        <ChevronLeft size={18} className="text-white" />
-      </button>
-
-      {/* ===== شريط التقدم + النقاط ===== */}
-      <div
-        className="absolute bottom-0 left-0 right-0 flex flex-col gap-2 px-6 pb-3 sm:px-12 lg:px-16"
-        dir="ltr"
-      >
-        <div
-          className="h-[2px] w-full overflow-hidden rounded-full"
-          style={{ background: 'rgba(255,255,255,0.1)' }}
-        >
-          <div
-            ref={progressBarRef}
-            className="h-full rounded-full"
-            style={{
-              width: '0%',
-              background: `linear-gradient(to right, ${meta.color}, #fff)`,
-            }}
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          {slides.map((_, i) => (
+      {/* التحكم: أسهم + إيقاف + مؤشرات مرقّمة + شريط تقدم */}
+      {count > 1 ? (
+        <>
+          <div className="absolute bottom-5 start-4 z-20 flex items-center gap-2 sm:start-6 lg:start-10">
             <button
-              key={i}
-              onClick={() => goTo(i)}
-              aria-label={`الانتقال للشريحة ${i + 1}`}
-              className="rounded-full transition-all duration-300"
-              style={{
-                width: i === active ? '22px' : '6px',
-                height: '6px',
-                backgroundColor: i === active ? meta.color : 'rgba(255,255,255,0.22)',
-              }}
+              type="button"
+              onClick={prev}
+              aria-label="الشريحة السابقة"
+              className="grid h-11 w-11 place-items-center rounded-md border border-white/25 bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              aria-label="الشريحة التالية"
+              className="grid h-11 w-11 place-items-center rounded-md border border-white/25 bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            {!reducedMotion ? (
+              <button
+                type="button"
+                onClick={() => setUserPaused((v) => !v)}
+                aria-pressed={userPaused}
+                aria-label={userPaused ? 'استئناف العرض التلقائي' : 'إيقاف العرض التلقائي'}
+                className="grid h-11 w-11 place-items-center rounded-md border border-white/25 bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55"
+              >
+                {userPaused ? (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
+            <span
+              dir="ltr"
+              className="ms-2 hidden text-sm font-extrabold tabular-nums text-white sm:inline"
+            >
+              {String(active + 1).padStart(2, '0')}
+              <span className="mx-1 font-semibold text-white/45">/</span>
+              <span className="font-semibold text-white/60">{String(count).padStart(2, '0')}</span>
+            </span>
+          </div>
+
+          <div
+            className="absolute bottom-5 end-4 z-20 flex max-w-[34vw] items-center gap-1 overflow-x-auto sm:end-6 sm:max-w-[46vw] sm:gap-1.5 lg:end-10"
+            role="tablist"
+            aria-label="شرائح أحدث التعريبات"
+          >
+            {slides.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={i === active}
+                aria-current={i === active ? 'true' : undefined}
+                aria-label={`الشريحة ${i + 1}: ${s.headline || s.name}`}
+                onClick={() => goTo(i)}
+                className="grid h-11 shrink-0 place-items-center px-0.5"
+              >
+                <span
+                  aria-hidden="true"
+                  className="block h-1 rounded-full transition-all duration-300"
+                  style={{
+                    width: i === active ? 36 : 16,
+                    backgroundColor: i === active ? identity.color : 'rgb(255 255 255 / 0.35)',
+                  }}
+                />
+              </button>
+            ))}
+          </div>
+
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10">
+            <div
+              ref={progressBarRef}
+              className="h-full"
+              style={{ width: '0%', backgroundColor: identity.color }}
             />
-          ))}
-        </div>
-      </div>
+          </div>
+        </>
+      ) : null}
     </section>
   )
 }
