@@ -151,14 +151,21 @@ describe('navbar (batch 1.2)', () => {
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
     expect(ps4.getAttribute('aria-pressed')).toBe('true')
     expect(ps4.getAttribute('aria-current')).toBe('page')
-    // Series-card treatment: every platform button carries its identity
-    // background behind the whole button (selected deeper), no glow.
-    expect((ps4 as HTMLElement).style.backgroundImage).toContain('linear-gradient')
+    // Famous-game artwork treatment (owner correction): every platform
+    // button's background is real game key art under a platform-tinted
+    // gradient scrim — never colour/gradient alone — with no glow.
+    const ps4Art = ps4.querySelector('img')
+    expect(ps4Art?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
+    expect(ps4.textContent).toContain('Horizon Zero Dawn')
     expect((ps4 as HTMLElement).style.boxShadow).toBe('')
     const ps2 = screen.getByRole('button', { name: /PS2/ }) as HTMLElement
-    expect(ps2.style.backgroundImage).toContain('linear-gradient')
+    expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
+    expect(ps2.textContent).toContain('GTA: San Andreas')
     expect(ps2.style.boxShadow).toBe('')
-    expect(ps2.className).toContain('min-h-[68px]')
+    expect(ps2.className).toContain('min-h-[88px]')
+    const family = screen.getByRole('button', { name: /PlayStation/ }) as HTMLElement
+    expect(family.className).toContain('min-h-[96px]')
+    expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(

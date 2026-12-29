@@ -173,7 +173,7 @@ function SeriesEntryCard({
       aria-current={isCurrent ? 'page' : undefined}
       onClick={onNavigate}
       className={cn(
-        'group relative flex min-h-[64px] items-center gap-3 overflow-hidden rounded-xl border bg-card px-3 py-2.5 transition-[border-color,transform] duration-150',
+        'group relative flex min-h-[80px] items-center gap-3 overflow-hidden rounded-2xl border bg-card px-3.5 py-3 transition-[border-color,transform] duration-150',
         'ga-focus-inset motion-safe:active:scale-[0.99]',
         isCurrent
           ? 'border-primary/50 shadow-[inset_0_0_0_1px_var(--primary)]'
@@ -188,7 +188,7 @@ function SeriesEntryCard({
           src={backdrop}
           alt=""
           loading="lazy"
-          className="object-cover opacity-35 transition-opacity duration-150 group-hover:opacity-50"
+          className="object-cover opacity-55 transition-opacity duration-150 group-hover:opacity-70"
         />
       )}
       {/* Reading scrim: strongest at the inline-start (right in RTL) where
@@ -196,7 +196,7 @@ function SeriesEntryCard({
           at the far end without hurting contrast. */}
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-l from-card via-card/80 to-card/35"
+        className="absolute inset-0 bg-gradient-to-l from-card/95 via-card/65 to-card/20"
       />
       <span
         aria-hidden="true"
@@ -255,7 +255,7 @@ function SeriesSection({
   columns: 1 | 3
 }) {
   const { state, retry } = useSeriesEntries()
-  const gridClass = columns === 3 ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-1 gap-2'
+  const gridClass = columns === 3 ? 'grid grid-cols-3 gap-2.5' : 'grid grid-cols-1 gap-2.5'
   return (
     <section aria-label="سلاسل التعريبات">
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -275,7 +275,7 @@ function SeriesSection({
       {state.status === 'loading' ? (
         <div className={gridClass} role="status" aria-label="جارٍ تحميل السلاسل">
           {Array.from({ length: columns === 3 ? 6 : 3 }).map((_, i) => (
-            <div key={i} aria-hidden="true" className="h-16 animate-pulse rounded-xl bg-muted" />
+            <div key={i} aria-hidden="true" className="h-20 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       ) : state.status === 'error' ? (
@@ -342,40 +342,111 @@ const FAMILY_IDENTITY: Record<string, { from: string; to: string }> = {
   Nintendo: PLATFORM_IDENTITY.NS,
   Android: PLATFORM_IDENTITY.ANDROID,
 }
+/** Famous-game artwork behind every platform/generation button (owner
+ *  correction 2026-12-29: real game art, never colour/gradient alone).
+ *  Runtime check that day: GET /api/mods?platform=<key>&sort=downloads on
+ *  production returned rows only for PC (PS5/PS4/PS3/PS2/PS1/X360/NS/
+ *  ANDROID were empty) and the design/v2 preview is behind Vercel
+ *  Authentication, so top-download artwork cannot cover the menu. These
+ *  bundled, visually verified key-art files (public/platform-artwork/,
+ *  sources documented in docs/frontend/styling.md) are the background;
+ *  the platform gradient survives only as a tint/scrim over the art. */
+export const PLATFORM_ARTWORK: Record<string, { src: string; game: string; position: string }> = {
+  PC: { src: '/platform-artwork/pc.jpg', game: 'The Witcher 3: Wild Hunt', position: '50% 32%' },
+  PS5: { src: '/platform-artwork/ps5.jpg', game: 'God of War Ragnarök', position: '50% 38%' },
+  PS4: { src: '/platform-artwork/ps4.jpg', game: 'Horizon Zero Dawn', position: '50% 42%' },
+  PS3: { src: '/platform-artwork/ps3.jpg', game: 'The Last of Us', position: '50% 32%' },
+  PS2: { src: '/platform-artwork/ps2.jpg', game: 'GTA: San Andreas', position: '50% 38%' },
+  PS1: { src: '/platform-artwork/ps1.jpg', game: 'Final Fantasy VII', position: '50% 42%' },
+  X360: { src: '/platform-artwork/x360.jpg', game: 'Halo 3', position: '50% 42%' },
+  NS: { src: '/platform-artwork/ns.jpg', game: 'Zelda: Breath of the Wild', position: '50% 36%' },
+  ANDROID: { src: '/platform-artwork/android.jpg', game: 'Genshin Impact', position: '50% 32%' },
+}
+const FAMILY_ARTWORK_KEY: Record<string, string> = {
+  PC: 'PC',
+  PlayStation: 'PS5',
+  Xbox: 'X360',
+  Nintendo: 'NS',
+  Android: 'ANDROID',
+}
 type Identity = { from: string; to: string }
 const identityFor = (key: string, color?: string): Identity =>
   PLATFORM_IDENTITY[key] ?? { from: color ?? '#94a3b8', to: '#1f2937' }
 
-// Owner correction: the platform button itself carries the series-card
-// treatment — its identity sits behind the whole button at low opacity
-// under a reading scrim (slightly visible, stronger when selected), with
-// NO glow/shadow halo anywhere. Selected only deepens the same background
-// and firms the hairline border.
-const platformStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: [
-    `linear-gradient(to left, color-mix(in srgb, var(--card) ${selected ? 62 : 82}%, transparent), color-mix(in srgb, var(--card) ${selected ? 38 : 58}%, transparent) 62%, color-mix(in srgb, var(--card) ${selected ? 18 : 34}%, transparent))`,
-    `linear-gradient(to left, ${id.from}, ${id.to})`,
-  ].join(', '),
+// Owner correction: the button background IS the famous game's artwork
+// (PLATFORM_ARTWORK), with the platform identity kept as a tinted gradient
+// overlay + a dark reading scrim strongest at the inline-start (right in
+// RTL) where icon + name sit. No glow/shadow halo anywhere; selected only
+// brightens the art, lightens the scrim and firms the hairline border.
+const platformBorder = (id: Identity, selected: boolean): React.CSSProperties => ({
   borderColor: selected
-    ? `color-mix(in srgb, ${id.from} 55%, transparent)`
-    : 'rgb(255 255 255 / 0.09)',
+    ? `color-mix(in srgb, ${id.from} 65%, transparent)`
+    : 'rgb(255 255 255 / 0.14)',
 })
+
+function PlatformArtwork({
+  artworkKey,
+  identity,
+  selected,
+}: {
+  artworkKey: string
+  identity: Identity
+  selected: boolean
+}) {
+  const art = PLATFORM_ARTWORK[artworkKey]
+  if (!art) return null
+  return (
+    <>
+      <Image
+        fill
+        sizes="(max-width: 768px) 100vw, 320px"
+        src={art.src}
+        alt=""
+        loading="lazy"
+        style={{ objectPosition: art.position }}
+        className={cn(
+          'object-cover transition-[opacity,transform] duration-200 motion-safe:group-hover:scale-[1.04]',
+          selected ? 'opacity-100' : 'opacity-90 group-hover:opacity-100',
+        )}
+      />
+      {/* Platform-tinted gradient over the artwork (identity colour wash,
+          stronger at the far end so the art still reads as that platform). */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          backgroundImage: `linear-gradient(to left, transparent 42%, color-mix(in srgb, ${identity.from} ${selected ? 30 : 38}%, transparent))`,
+        }}
+      />
+      {/* Dark reading scrim: opaque at the inline-start, clearing toward
+          the far end where the artwork subject shows. */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          backgroundImage: `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.78 : 0.84}), rgb(5 8 14 / ${selected ? 0.38 : 0.48}) 48%, rgb(5 8 14 / ${selected ? 0.04 : 0.12}))`,
+        }}
+      />
+    </>
+  )
+}
+
 const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} ${selected ? 46 : 26}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 56 : 34}%, transparent))`,
-  border: `1px solid color-mix(in srgb, ${id.from} ${selected ? 50 : 28}%, transparent)`,
-  color: `color-mix(in srgb, ${id.from} ${selected ? 62 : 45}%, white)`,
+  backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} ${selected ? 42 : 30}%, rgb(5 8 14 / 0.72)), color-mix(in srgb, ${id.to} ${selected ? 48 : 36}%, rgb(5 8 14 / 0.72)))`,
+  border: `1px solid color-mix(in srgb, ${id.from} ${selected ? 60 : 40}%, transparent)`,
+  color: `color-mix(in srgb, ${id.from} ${selected ? 55 : 40}%, white)`,
 })
 
 const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
     // Series-card shape: larger whole-button surface, icon tile + name +
-    // secondary line, identity background behind (platformStyle), hairline
+    // secondary line, famous-game artwork background (PlatformArtwork), hairline
     // border, no shadow/glow.
-    'group relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl border bg-card px-3.5 py-3 text-start font-bold transition-[border-color,transform] duration-150',
-    level === 1 ? 'min-h-[72px] text-base leading-6' : 'min-h-[68px] text-[15px] leading-6',
+    'group relative flex w-full items-center gap-3.5 overflow-hidden whitespace-nowrap rounded-2xl border bg-card px-4 py-4 text-start font-bold transition-[border-color,transform] duration-150',
+    level === 1 ? 'min-h-[96px] text-lg leading-7' : 'min-h-[88px] text-base leading-6',
     'ga-focus-inset',
     'motion-safe:active:scale-[0.99] hover:border-white/[0.22]',
-    selected ? 'text-foreground' : 'text-foreground/85 hover:text-foreground',
+    selected ? 'text-white' : 'text-white/90 hover:text-white',
   )
 
 function PlatformTile({
@@ -392,10 +463,10 @@ function PlatformTile({
   return (
     <span
       aria-hidden="true"
-      className="grid shrink-0 place-items-center rounded-[10px] transition-transform duration-150 motion-safe:group-hover:scale-105"
+      className="relative grid shrink-0 place-items-center rounded-xl transition-transform duration-150 motion-safe:group-hover:scale-105"
       style={{ ...tileStyle(identity, selected), width: size, height: size }}
     >
-      <Icon width={size >= 38 ? 21 : 19} height={size >= 38 ? 21 : 19} />
+      <Icon width={size >= 50 ? 26 : 22} height={size >= 50 ? 26 : 22} />
     </span>
   )
 }
@@ -403,11 +474,12 @@ function PlatformTile({
 /** Series-card label block: platform name over a quiet secondary line. */
 function PlatformLabel({ name, sub }: { name: string; sub: string }) {
   return (
-    <span className="relative min-w-0 flex-1">
-      <span className="block truncate">
-        {name}
-      </span>
-      <span className="mt-0.5 block truncate text-xs font-semibold leading-5 text-muted-foreground">
+    <span className="relative min-w-0 flex-1 [text-shadow:0_1px_8px_rgb(0_0_0/0.75)]">
+      <span className="block truncate">{name}</span>
+      <span
+        dir="auto"
+        className="mt-1 block truncate text-xs font-semibold leading-5 text-white/85"
+      >
         {sub}
       </span>
     </span>
@@ -476,7 +548,7 @@ function ModRows({
               aria-current={isCurrent ? 'page' : undefined}
               onClick={onNavigate}
               className={cn(
-                'flex min-h-[50px] items-center gap-3 rounded-[10px] px-2.5 py-2 transition-colors',
+                'flex min-h-[60px] items-center gap-3 rounded-xl px-3 py-2.5 transition-colors',
                 'ga-focus-inset',
                 isCurrent ? 'bg-primary/15' : 'hover:bg-white/5',
               )}
@@ -484,15 +556,15 @@ function ModRows({
               {mod.thumbnailUrl ? (
                 <Image
                   unoptimized
-                  width={50}
-                  height={34}
+                  width={64}
+                  height={40}
                   src={mod.thumbnailUrl}
                   alt=""
                   loading="lazy"
-                  className="h-[34px] w-[50px] shrink-0 rounded-md object-cover"
+                  className="h-[40px] w-[64px] shrink-0 rounded-lg object-cover"
                 />
               ) : (
-                <span className="grid h-[34px] w-[50px] shrink-0 place-items-center rounded-md bg-secondary">
+                <span className="grid h-[40px] w-[64px] shrink-0 place-items-center rounded-lg bg-secondary">
                   <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </span>
               )}
@@ -598,17 +670,17 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="flex max-h-[calc(100dvh-6.5rem)] w-[min(880px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="flex max-h-[calc(100dvh-6.5rem)] w-[min(1120px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* Hierarchy stays intact: platform (L1) > generation (L2) >
           localizations (L3). Series entries sit below the three columns
           as their own section, replacing the old single «السلاسل» footer
           link (its /series destination survives as عرض كل السلاسل). */}
-      <div className="grid min-h-0 flex-1 grid-cols-[14.5rem_12.5rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[18.5rem_17.5rem_minmax(0,1fr)]">
         {/* L1 — families */}
-        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
-          <p className="px-2 pb-2 pt-1 text-xs font-bold text-muted-foreground">المنصة</p>
-          <ul className="space-y-1.5">
+        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-3.5">
+          <p className="px-2 pb-2.5 pt-1 text-[13px] font-bold text-muted-foreground">المنصة</p>
+          <ul className="space-y-2.5">
             {LIBRARY_FAMILIES.map((f) => {
               const first = sections.find((s) => s.key === f.keys[0])
               const Icon = first ? getSectionIcon(first.icon) : Package
@@ -617,6 +689,10 @@ export function LibraryMenuPanel({
                 selected && activeSection
                   ? identityFor(activeSection.key, activeSection.color)
                   : (FAMILY_IDENTITY[f.label] ?? identityFor(f.keys[0], first?.color))
+              const artKey =
+                selected && activeSection
+                  ? activeSection.key
+                  : (FAMILY_ARTWORK_KEY[f.label] ?? f.keys[0])
               return (
                 <li key={f.label}>
                   <button
@@ -627,15 +703,13 @@ export function LibraryMenuPanel({
                     onFocus={() => selectFamily(f.label)}
                     onClick={() => selectFamily(f.label)}
                     className={rowClass(selected, 1)}
-                    style={platformStyle(identity, selected)}
+                    style={platformBorder(identity, selected)}
                   >
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={44} />
-                    <PlatformLabel
-                      name={f.label}
-                      sub={f.keys.length === 1 ? 'قسم واحد' : `${f.keys.length} أقسام`}
-                    />
+                    <PlatformArtwork artworkKey={artKey} identity={identity} selected={selected} />
+                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={52} />
+                    <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
                     <ChevronLeft
-                      className="h-4 w-4 shrink-0 text-foreground/55 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
+                      className="relative h-5 w-5 shrink-0 text-white/70 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
                       aria-hidden="true"
                     />
                   </button>
@@ -646,9 +720,11 @@ export function LibraryMenuPanel({
         </div>
 
         {/* L2 — existing generations / categories of the selected family */}
-        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
-          <p className="px-2 pb-2 pt-1 text-xs font-bold text-muted-foreground">الجيل / القسم</p>
-          <ul className="space-y-1.5">
+        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-3.5">
+          <p className="px-2 pb-2.5 pt-1 text-[13px] font-bold text-muted-foreground">
+            الجيل / القسم
+          </p>
+          <ul className="space-y-2.5">
             {family.keys.map((key) => {
               const section = sections.find((s) => s.key === key)
               if (!section) return null
@@ -667,16 +743,17 @@ export function LibraryMenuPanel({
                     onFocus={() => selectKey(key)}
                     onClick={() => selectKey(key)}
                     className={rowClass(selected, 2)}
-                    style={platformStyle(identity, selected)}
+                    style={platformBorder(identity, selected)}
                   >
+                    <PlatformArtwork artworkKey={key} identity={identity} selected={selected} />
                     {isCurrent && currentBar(identity)}
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={42} />
+                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={48} />
                     <PlatformLabel
                       name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
-                      sub={`تعريبات ${PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}`}
+                      sub={PLATFORM_ARTWORK[key]?.game ?? ''}
                     />
                     <ChevronLeft
-                      className="h-4 w-4 shrink-0 text-foreground/55 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
+                      className="relative h-5 w-5 shrink-0 text-white/70 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
                       aria-hidden="true"
                     />
                   </button>
@@ -687,12 +764,17 @@ export function LibraryMenuPanel({
         </div>
 
         {/* L3 — actual localizations in the selected category */}
-        <div className="flex min-h-0 flex-col p-2.5">
+        <div className="flex min-h-0 flex-col p-3.5">
           <div
-            className="mb-2 flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5"
-            style={platformStyle(identityFor(selection.key, activeSection?.color), true)}
+            className="group relative mb-3 flex min-h-[76px] items-center justify-between gap-2 overflow-hidden rounded-2xl border bg-card px-4 py-3"
+            style={platformBorder(identityFor(selection.key, activeSection?.color), true)}
           >
-            <p className="truncate text-sm font-bold text-foreground">
+            <PlatformArtwork
+              artworkKey={selection.key}
+              identity={identityFor(selection.key, activeSection?.color)}
+              selected
+            />
+            <p className="relative truncate text-base font-bold text-white">
               أبرز تعريبات{' '}
               <span dir="ltr">{PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}</span>
             </p>
@@ -700,7 +782,7 @@ export function LibraryMenuPanel({
               href={`/platform/${selection.key}`}
               onClick={onNavigate}
               aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-              className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-accent-text transition-colors hover:bg-primary/10 ga-focus-inset"
+              className="relative shrink-0 rounded-lg bg-black/45 px-2.5 py-1.5 text-[13px] font-bold text-white transition-colors hover:bg-black/65 ga-focus-inset"
             >
               عرض الكل
             </Link>
@@ -712,7 +794,7 @@ export function LibraryMenuPanel({
       </div>
 
       {/* Series localization entries (real counts from GET /api/series) */}
-      <div className="shrink-0 border-t border-white/[0.07] p-2.5">
+      <div className="shrink-0 border-t border-white/[0.07] p-3.5">
         <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={6} columns={3} />
       </div>
     </div>
@@ -765,7 +847,7 @@ export function LibraryMenuMobile({
   if (level === 1) {
     return (
       <div ref={drillRef}>
-        <ul className="space-y-2" aria-label="منصات مكتبة التعريبات">
+        <ul className="space-y-2.5" aria-label="منصات مكتبة التعريبات">
           {LIBRARY_FAMILIES.map((f) => {
             const first = sections.find((s) => s.key === f.keys[0])
             const Icon = first ? getSectionIcon(first.icon) : Package
@@ -773,6 +855,9 @@ export function LibraryMenuMobile({
             const identity = isCurrentFamily
               ? identityFor(resolvedPlatform as string)
               : (FAMILY_IDENTITY[f.label] ?? identityFor(f.keys[0], first?.color))
+            const artKey = isCurrentFamily
+              ? (resolvedPlatform as string)
+              : (FAMILY_ARTWORK_KEY[f.label] ?? f.keys[0])
             return (
               <li key={f.label}>
                 <button
@@ -781,22 +866,27 @@ export function LibraryMenuMobile({
                     setSelection({ family: f.label, key: f.keys[0] })
                     setLevel(2)
                   }}
-                  className={cn(rowClass(isCurrentFamily, 1), 'min-h-[76px] text-base')}
-                  style={platformStyle(identity, isCurrentFamily)}
+                  className={cn(rowClass(isCurrentFamily, 1), 'min-h-[100px]')}
+                  style={platformBorder(identity, isCurrentFamily)}
                 >
+                  <PlatformArtwork
+                    artworkKey={artKey}
+                    identity={identity}
+                    selected={isCurrentFamily}
+                  />
                   {isCurrentFamily && currentBar(identity)}
                   <PlatformTile
                     Icon={Icon}
                     identity={identity}
                     selected={isCurrentFamily}
-                    size={48}
+                    size={56}
                   />
-                  <PlatformLabel
-                    name={f.label}
-                    sub={f.keys.length === 1 ? 'قسم واحد' : `${f.keys.length} أقسام`}
-                  />
+                  <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
                   {isCurrentFamily && <span className="sr-only">المنصة الحالية</span>}
-                  <ChevronLeft className="h-4 w-4 shrink-0 text-foreground/55" aria-hidden="true" />
+                  <ChevronLeft
+                    className="relative h-5 w-5 shrink-0 text-white/70"
+                    aria-hidden="true"
+                  />
                 </button>
               </li>
             )
@@ -821,7 +911,7 @@ export function LibraryMenuMobile({
             {family.label}
           </span>
         </div>
-        <ul className="mt-2 space-y-2" aria-label={`أقسام ${family.label}`}>
+        <ul className="mt-2.5 space-y-2.5" aria-label={`أقسام ${family.label}`}>
           {family.keys.map((key) => {
             const section = sections.find((s) => s.key === key)
             if (!section) return null
@@ -837,16 +927,20 @@ export function LibraryMenuMobile({
                     setSelection((prev) => ({ ...prev, key }))
                     setLevel(3)
                   }}
-                  className={cn(rowClass(isCurrent, 2), 'min-h-[72px] text-[15px]')}
-                  style={platformStyle(identity, isCurrent)}
+                  className={cn(rowClass(isCurrent, 2), 'min-h-[92px]')}
+                  style={platformBorder(identity, isCurrent)}
                 >
+                  <PlatformArtwork artworkKey={key} identity={identity} selected={isCurrent} />
                   {isCurrent && currentBar(identity)}
-                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={44} />
+                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={52} />
                   <PlatformLabel
                     name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
-                    sub={`تعريبات ${PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}`}
+                    sub={PLATFORM_ARTWORK[key]?.game ?? ''}
                   />
-                  <ChevronLeft className="h-4 w-4 shrink-0 text-foreground/55" aria-hidden="true" />
+                  <ChevronLeft
+                    className="relative h-5 w-5 shrink-0 text-white/70"
+                    aria-hidden="true"
+                  />
                 </button>
               </li>
             )
@@ -871,11 +965,16 @@ export function LibraryMenuMobile({
         href={`/platform/${selection.key}`}
         onClick={onNavigate}
         aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-        style={platformStyle(identityFor(selection.key, activeSection?.color), true)}
-        className="mt-3 flex min-h-[60px] border bg-card items-center justify-center rounded-xl px-3 text-[15px] font-bold text-foreground transition-[border-color] hover:border-white/[0.22] ga-focus-inset"
+        style={platformBorder(identityFor(selection.key, activeSection?.color), true)}
+        className="group relative mt-3 flex min-h-[76px] items-center justify-center overflow-hidden rounded-2xl border bg-card px-3 text-base font-bold text-white transition-[border-color] hover:border-white/[0.3] ga-focus-inset"
       >
-        عرض كل تعريبات{' '}
-        <span dir="ltr" className="ms-1">
+        <PlatformArtwork
+          artworkKey={selection.key}
+          identity={identityFor(selection.key, activeSection?.color)}
+          selected
+        />
+        <span className="relative">عرض كل تعريبات</span>
+        <span dir="ltr" className="relative ms-1">
           {PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
         </span>
       </Link>

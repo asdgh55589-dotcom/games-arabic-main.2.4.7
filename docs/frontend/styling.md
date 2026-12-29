@@ -81,11 +81,33 @@ news featured, mod badges/stat row) was restored to its pre-Batch-2.0
 state (`9fa47307`) at the owner's direction; its original layout, counts
 and card treatment are intentional and must not be Swiss-ified without a
 new approval. The header + localization library carry the platform
-identity system instead: each platform/generation button uses a two-stop
-translucent gradient (PS1 slate, PS2 indigo/black, PS3 cyan/black, PS4
-deep blue, PS5 light blue, Xbox green, Switch red, PC cyan, Android
-green) with an icon tile, larger 72/68px rows (76/72px mobile), identity
-behind the whole button like the series cards, no glow.
+identity system instead: each platform/generation button's background is
+real famous-game key art (table below) under a platform-tinted gradient
+overlay (PS1 slate, PS2 indigo/black, PS3 cyan/black, PS4 deep blue, PS5
+light blue, Xbox green, Switch red, PC cyan, Android green) plus a dark
+reading scrim — never colour/gradient alone — with an icon tile, the
+artwork game's name as the secondary line, larger 96/88px rows
+(100/92px mobile) in a 1120px panel (18.5rem/17.5rem/flex columns), no glow.
+
+Platform artwork (`public/platform-artwork/*.jpg`, 960px, visually
+verified 2026-12-29; runtime `GET /api/mods?platform=<key>&sort=downloads`
+on production that day returned rows only for PC — the other eight
+platforms were empty — and the design/v2 preview sits behind Vercel
+Authentication, so top-download artwork cannot cover the menu; bundled
+verified key art is the background instead, family rows reuse their lead
+generation's art, PlayStation follows the selected generation):
+
+| Button | Game artwork | Source page |
+|---|---|---|
+| PC | The Witcher 3: Wild Hunt | https://2newgames.com.br/the-witcher-3-wild-hunt-entra-no-catalogo-do-playstation-plus-extra/ |
+| PS5 | God of War Ragnarök | https://nl.gamewallpapers.com/viewwallpaper.php?wallpaper=wallpaper_god_of_war_ragnarok_01 |
+| PS4 | Horizon Zero Dawn | https://oyungezer.com.tr/inceleme/horizon-zero-dawn-pc-inceleme |
+| PS3 | The Last of Us | https://www.goodfon.com/games/wallpaper-download-1920x1200-the-last-of-us-odni-iz-nas-2615.html |
+| PS2 | GTA: San Andreas | https://zastavki.gas-kvas.com/1491-gta-sanandres.html |
+| PS1 | Final Fantasy VII (original banner) | https://thecodex.wiki/Final_Fantasy_VII |
+| Xbox 360 | Halo 3 | https://gamesconsole.pages.dev/halo-3-how-to-run/ |
+| Nintendo Switch | Zelda: Breath of the Wild | https://wallpapercave.com/w/wp3674928 |
+| Android | Genshin Impact | https://www.videogameschronicle.com/games/genshin-impact/ |
 
 ## Design V2 Swiss system (Batch 1.3/1.4 header, Batch 2.0 full refinement)
 
@@ -201,12 +223,14 @@ Bar geometry is owner-set: 97.5% width, 48px tall, every control 36px,
 genuine glass translucency with the hero banner under it on `/`
 (AppShell `-mt-[56px]`). Icon buttons are ghost (no border/box, hover
 fill only); the only filled button in the bar is تسجيل الدخول. Platform
-library buttons carry the series-card treatment (owner correction
-2026-12-29): larger whole-button surfaces (72px families / 68px
-generations desktop, 76/72px mobile) with the platform identity behind
-the whole button at low opacity under a reading scrim — slightly visible
-at rest, deeper when selected — icon tile, name and a quiet secondary
-line, hairline border, and NO glow/shadow halo on any platform row. Notification panel
+library buttons carry famous-game artwork (owner correction
+2026-12-29, superseding the gradient-only treatment): larger whole-button
+surfaces (96px families / 88px generations desktop, 100/92px mobile,
+1120px panel) whose background is the platform's iconic game key art
+(table above) under a platform-tinted gradient overlay and a dark reading
+scrim — art brighter when selected — icon tile, platform name and the
+artwork game's name as the secondary line, hairline border, and NO
+glow/shadow halo on any platform row. Notification panel
 is an anchored overlay: logical `end-0`, 4px offset, 12px radius, 1px
 border, viewport-clamped width. Owner correction (2026-12-29): the search
 field sits at the account end of the bar, directly beside the
