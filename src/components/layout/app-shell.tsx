@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className={`flex-1 outline-none ${pathname === '/' ? '-mt-[52px]' : ''}`}
+          className={`flex-1 outline-none ${pathname === '/' ? '-mt-[56px]' : ''}`}
         >
           <ErrorBoundary label="this page">{children}</ErrorBoundary>
         </main>

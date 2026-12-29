@@ -112,15 +112,23 @@ type Identity = { from: string; to: string }
 const identityFor = (key: string, color?: string): Identity =>
   PLATFORM_IDENTITY[key] ?? { from: color ?? '#94a3b8', to: '#1f2937' }
 
-const platformStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${id.from} ${selected ? 38 : 15}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 42 : 18}%, transparent) 62%, color-mix(in srgb, ${id.to} 6%, transparent))`,
-  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} ${selected ? 46 : 24}%, transparent)${selected ? `, 0 8px 22px color-mix(in srgb, ${id.to} 28%, transparent)` : ''}`,
-})
-const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} ${selected ? 42 : 26}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 52 : 34}%, transparent))`,
-  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} ${selected ? 52 : 32}%, transparent)`,
-  color: `color-mix(in srgb, ${id.from} 62%, white)`,
-})
+// Owner rule: the platform gradient lives on the selected row only;
+// every other row (and its icon tile) stays neutral.
+const platformStyle = (id: Identity, selected: boolean): React.CSSProperties =>
+  selected
+    ? {
+        backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${id.from} 38%, transparent), color-mix(in srgb, ${id.to} 42%, transparent) 62%, color-mix(in srgb, ${id.to} 6%, transparent))`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} 46%, transparent), 0 8px 22px color-mix(in srgb, ${id.to} 28%, transparent)`,
+      }
+    : {}
+const tileStyle = (id: Identity, selected: boolean): React.CSSProperties =>
+  selected
+    ? {
+        backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} 42%, transparent), color-mix(in srgb, ${id.to} 52%, transparent))`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} 52%, transparent)`,
+        color: `color-mix(in srgb, ${id.from} 62%, white)`,
+      }
+    : { backgroundColor: 'rgb(255 255 255 / 0.05)', color: 'var(--muted-foreground)' }
 
 const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
@@ -128,7 +136,7 @@ const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
     level === 1 ? 'min-h-[56px] text-[15px] leading-5' : 'min-h-[52px] text-sm leading-5',
     'ga-focus-inset',
     'motion-safe:active:scale-[0.99] hover:brightness-125',
-    selected ? 'text-foreground' : 'text-foreground/80 hover:text-foreground',
+    selected ? 'text-foreground' : 'text-foreground/80 hover:bg-white/[0.04] hover:text-foreground',
   )
 
 function PlatformTile({

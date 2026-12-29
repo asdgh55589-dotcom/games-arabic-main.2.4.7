@@ -120,6 +120,10 @@ describe('navbar (batch 1.2)', () => {
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
     expect(ps4.getAttribute('aria-pressed')).toBe('true')
     expect(ps4.getAttribute('aria-current')).toBe('page')
+    // Platform gradient on the selected row only; other rows neutral.
+    expect((ps4 as HTMLElement).style.backgroundImage).toContain('linear-gradient')
+    const ps2 = screen.getByRole('button', { name: /PS2/ }) as HTMLElement
+    expect(ps2.style.backgroundImage).toBe('')
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(

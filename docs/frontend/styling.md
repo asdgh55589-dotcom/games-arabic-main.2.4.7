@@ -184,7 +184,7 @@ hardcode ad-hoc heights/radii/gaps in the bar):
 
 | Primer concept | Token | Value |
 |---|---|---|
-| control-medium height | `--ga-control-height` | 32px (`h-8`) |
+| control height (owner geometry) | `--ga-control-height` | 36px (`h-9`), bar 48px (`h-12`) |
 | borderRadius-medium | `--ga-control-radius` | 6px (`rounded-md`) |
 | base-size-8 gap | `--ga-control-gap` | 8px (`gap-2`) |
 | borderWidth-thin | `--ga-border-width` | 1px hairlines/dividers |
@@ -196,10 +196,12 @@ hardcode ad-hoc heights/radii/gaps in the bar):
 | UnderlineNav | primary nav active | 2px accent underline, no pill fill |
 | ActionBar overflow | `المزيد` menu | docs/teams/request collapse below xl |
 
-Bar geometry stays owner-approved: 97.5% width, 44px tall, genuine glass
-translucency with the hero banner under it on `/`. Platform library
-gradients/identities are preserved (Primer discipline governs density,
-focus, dividers and overlays, not platform identity). Notification panel
+Bar geometry is owner-set: 97.5% width, 48px tall, every control 36px,
+genuine glass translucency with the hero banner under it on `/`
+(AppShell `-mt-[56px]`). Icon buttons are ghost (no border/box, hover
+fill only); the only filled button in the bar is تسجيل الدخول. Platform
+library gradients appear on the selected row only; all other rows and
+icon tiles stay neutral. Notification panel
 is an anchored overlay: logical `end-0`, 4px offset, 12px radius, 1px
 border, viewport-clamped width.
 
@@ -213,9 +215,9 @@ border, viewport-clamped width.
   bell text uses foreground steps, not muted. Fallbacks:
   `@supports not (backdrop-filter)` alpha 0.92;
   `prefers-reduced-transparency` alpha 0.94, no blur.
-- Bar 97.5% of viewport width (max 1920px), 44px tall, controls
-  34-36px, glass alpha 0.55 with `brightness(0.82)` backdrop so the
-  homepage hero banner pulled up under it (AppShell `-mt-[52px]` on
+- Bar 97.5% of viewport width (max 1920px), 48px tall, controls
+  36px, glass alpha 0.55 with `brightness(0.82)` backdrop so the
+  homepage hero banner pulled up under it (AppShell `-mt-[56px]` on
   `/` only) stays visibly perceptible through the bar. Icon-only
   login/register/bell/avatar/menu with Arabic `aria-label` + `title`;
   full text labels remain in the mobile sheet (44px rows). Search keeps

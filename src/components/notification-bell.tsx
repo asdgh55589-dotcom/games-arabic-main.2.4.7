@@ -81,7 +81,7 @@ export function NotificationBell({ currentUser }: NotificationBellProps) {
               aria-haspopup="true"
               aria-expanded={open}
               aria-controls="notification-panel"
-              className="ga-focus-inset ga-icon-hit relative h-8 w-8 shrink-0 rounded-md border border-white/10 bg-white/5 p-0 text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-0"
+              className="ga-focus-inset ga-icon-hit relative h-9 w-9 shrink-0 rounded-md bg-transparent p-0 text-foreground/80 shadow-none transition-colors hover:bg-white/[0.08] hover:text-foreground focus-visible:ring-0"
               onClick={() => setOpen(!open)}
             >
               <Bell className="h-4 w-4" aria-hidden="true" />

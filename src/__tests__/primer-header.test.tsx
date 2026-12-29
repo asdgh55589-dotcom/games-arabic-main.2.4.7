@@ -38,19 +38,25 @@ global.ResizeObserver = class {
 afterEach(cleanup)
 
 describe('Primer top bar', () => {
-  it('uses 32px icon buttons, overflow menu and Ctrl K hint', () => {
+  it('uses 36px ghost icon buttons, overflow menu and Ctrl K hint', () => {
     render(<Navbar />)
     expect(screen.getByRole('button', { name: 'المزيد من الأقسام' })).toBeTruthy()
     expect(screen.getByText('Ctrl K')).toBeTruthy()
     for (const name of ['تسجيل الدخول', 'إنشاء حساب']) {
       const link = screen.getByRole('link', { name })
-      expect(link.className).toContain('h-8')
+      expect(link.className).toContain('h-9')
+      expect(link.className).toContain('w-9')
       expect(link.className).toContain('rounded-md')
       expect(link.className).toContain('ga-focus-inset')
       expect(link.getAttribute('title')).toBeNull()
     }
+    const register = screen.getByRole('link', { name: 'إنشاء حساب' })
+    expect(register.className).toContain('bg-transparent')
+    expect(register.className).not.toContain('border')
+    const login = screen.getByRole('link', { name: 'تسجيل الدخول' })
+    expect(login.className).toContain('bg-primary-dark')
     const search = screen.getByRole('button', { name: 'ابحث عن تعريب' })
-    expect(search.className).toContain('h-8')
+    expect(search.className).toContain('h-9')
   })
 
   it('opens search with Ctrl+K', () => {

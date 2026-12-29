@@ -54,7 +54,7 @@ const LazySearchBox = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div aria-hidden="true" className="h-8 w-full animate-pulse rounded-md bg-secondary/60" />
+      <div aria-hidden="true" className="h-9 w-full animate-pulse rounded-md bg-secondary/60" />
     ),
   },
 )
@@ -102,7 +102,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="dialog"
         aria-expanded={active}
         onClick={() => setActive(true)}
-        className="ga-focus-inset flex h-8 w-full min-w-0 items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-2 text-sm text-foreground/80 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground"
+        className="ga-focus-inset flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-2 text-sm text-foreground/80 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
@@ -305,9 +305,9 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      // Primer UnderlineNav + control-medium: 32px, 6px radius, 14px,
+      // Primer UnderlineNav, owner geometry: 36px controls in a 48px bar,
       // active = 2px accent underline (structural, not a pill fill).
-      'ga-focus-inset flex h-8 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors',
+      'ga-focus-inset flex h-9 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors',
       active
         ? 'text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
         : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
@@ -319,7 +319,7 @@ export function Navbar({ currentView }: NavbarProps) {
       dir="ltr"
       aria-label="Games Arabic home"
       aria-current={pathname === '/' ? 'page' : undefined}
-      className="ga-focus-inset flex h-8 shrink-0 items-center gap-[0.3em] rounded-md px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] xl:text-[19px]"
+      className="ga-focus-inset flex h-9 shrink-0 items-center gap-[0.3em] rounded-md px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] xl:text-[19px]"
     >
       <span className="text-ga-accent-text">{logoFirst}</span>
       <span className="text-foreground">{logoRest}</span>
@@ -328,7 +328,7 @@ export function Navbar({ currentView }: NavbarProps) {
 
   return (
     <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-0 pt-2">
-      <div className="ga-header-bar mx-auto flex h-11 w-[min(97.5%,1920px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2">
+      <div className="ga-header-bar mx-auto flex h-12 w-[min(97.5%,1920px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2">
         {/* 1 — Primary nav (inline start = right in RTL) */}
         <nav className="hidden shrink-0 items-center gap-2 lg:flex" aria-label="التنقل الرئيسي">
           <div
@@ -524,7 +524,7 @@ export function Navbar({ currentView }: NavbarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="ga-focus-inset ga-icon-hit h-8 w-8 shrink-0 rounded-md border border-white/10 bg-white/5 text-foreground hover:bg-white/10 focus-visible:ring-0"
+                className="ga-focus-inset ga-icon-hit h-9 w-9 shrink-0 rounded-md bg-transparent text-foreground shadow-none hover:bg-white/[0.08] focus-visible:ring-0"
                 aria-label="القائمة"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
@@ -560,7 +560,7 @@ export function Navbar({ currentView }: NavbarProps) {
                         onClick={() => setProfileOpen(!profileOpen)}
                         className="flex min-h-[44px] w-full items-center gap-3 rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 ga-focus-inset"
                       >
-                        <Avatar className="h-8 w-8 shrink-0">
+                        <Avatar className="h-9 w-9 shrink-0">
                           <AvatarImage
                             src={currentUser.avatarUrl || undefined}
                             alt={currentUser.username}
@@ -775,7 +775,7 @@ export function Navbar({ currentView }: NavbarProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="ga-focus-inset ga-icon-hit flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/5 px-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-0"
+                    className="ga-focus-inset ga-icon-hit flex h-9 items-center gap-2 rounded-md bg-transparent px-2 text-sm font-semibold text-foreground shadow-none transition-colors hover:bg-white/[0.08] hover:text-foreground focus-visible:ring-0"
                   >
                     <Avatar className="h-5 w-5">
                       <AvatarImage
@@ -859,7 +859,7 @@ export function Navbar({ currentView }: NavbarProps) {
             ) : (
               <TooltipProvider delayDuration={300}>
                 <div className="flex items-center gap-2">
-                  {/* Primer IconButton: 32px control-medium, 16px icon,
+                  {/* Primer IconButton: 36px owner geometry, 16px icon, ghost
                       6px radius, tooltip on hover/focus, 44px coarse hit
                       area via .ga-icon-hit; text labels in mobile sheet. */}
                   <Tooltip>
@@ -867,7 +867,7 @@ export function Navbar({ currentView }: NavbarProps) {
                       <Link
                         href="/login"
                         aria-label="إنشاء حساب"
-                        className="ga-focus-inset ga-icon-hit flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08]"
+                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08]"
                       >
                         <UserPlus className="h-4 w-4" aria-hidden="true" />
                       </Link>
@@ -881,7 +881,7 @@ export function Navbar({ currentView }: NavbarProps) {
                       <Link
                         href="/login"
                         aria-label="تسجيل الدخول"
-                        className="ga-focus-inset ga-icon-hit flex h-8 w-8 items-center justify-center rounded-md bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary"
+                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary"
                       >
                         <LogIn className="h-4 w-4" aria-hidden="true" />
                       </Link>
