@@ -1,0 +1,27 @@
+▲ Next.js 16.3.5 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://198.19.0.2:3000
+✓ Ready in 1066ms
+✓ Running next.config.ts took 1883ms
+Warning: Custom Cache-Control headers detected for the following routes:
+  - /_next/static/:path*
+
+Setting a custom Cache-Control header can break Next.js development behavior.
+- Experiments (use with caution):
+  · clientTraceMetadata
+  · optimizePackageImports
+
+[05:04:22.975] [33mWARN[39m (6973): [36m[brevo] BREVO_API_KEY not configured — skipping sender verification[39m
+⨯ Error: JWT_SECRET environment variable is required
+    at <unknown> (src/proxy.ts:41:11)
+    at module evaluation (src/proxy.ts:49:2)
+    at Object.<anonymous> (.next/dev/server/middleware.js:7:3)
+  39 |   const secret = process.env.JWT_SECRET
+  40 |   if (!secret) {
+> 41 |     throw new Error('JWT_SECRET environment variable is required')
+     |           ^
+  42 |   }
+  43 |   if (secret.length < 32) {
+  44 |     throw new Error(
+○ Compiling /_error ...
+[?25h

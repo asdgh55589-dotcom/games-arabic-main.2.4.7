@@ -113,7 +113,7 @@ const identityFor = (key: string, color?: string): Identity =>
   PLATFORM_IDENTITY[key] ?? { from: color ?? '#94a3b8', to: '#1f2937' }
 
 const platformStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${id.from} ${selected ? 30 : 15}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 34 : 18}%, transparent) 62%, color-mix(in srgb, ${id.to} 6%, transparent))`,
+  backgroundImage: `linear-gradient(to left, color-mix(in srgb, ${id.from} ${selected ? 38 : 15}%, transparent), color-mix(in srgb, ${id.to} ${selected ? 42 : 18}%, transparent) 62%, color-mix(in srgb, ${id.to} 6%, transparent))`,
   boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${id.from} ${selected ? 46 : 24}%, transparent)${selected ? `, 0 8px 22px color-mix(in srgb, ${id.to} 28%, transparent)` : ''}`,
 })
 const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
@@ -124,7 +124,7 @@ const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
 
 const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
-    'group relative flex w-full items-center gap-3 rounded-xl px-3 text-start font-bold transition-[box-shadow,transform,filter] duration-150',
+    'group relative flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 text-start font-bold transition-[box-shadow,transform,filter] duration-150',
     level === 1 ? 'min-h-[56px] text-[15px] leading-5' : 'min-h-[52px] text-sm leading-5',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
     'motion-safe:active:scale-[0.99] hover:brightness-125',
@@ -337,7 +337,7 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(780px,calc(100vw-2rem))] grid-cols-[11.5rem_10.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(780px,calc(100vw-2rem))] grid-cols-[12rem_10.5rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* L1 — families */}
       <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
