@@ -84,7 +84,8 @@ new approval. The header + localization library carry the platform
 identity system instead: each platform/generation button uses a two-stop
 translucent gradient (PS1 slate, PS2 indigo/black, PS3 cyan/black, PS4
 deep blue, PS5 light blue, Xbox green, Switch red, PC cyan, Android
-green) with an icon tile, larger 56/52px rows (60/56px mobile).
+green) with an icon tile, larger 72/68px rows (76/72px mobile), identity
+behind the whole button like the series cards, no glow.
 
 ## Design V2 Swiss system (Batch 1.3/1.4 header, Batch 2.0 full refinement)
 
@@ -200,8 +201,12 @@ Bar geometry is owner-set: 97.5% width, 48px tall, every control 36px,
 genuine glass translucency with the hero banner under it on `/`
 (AppShell `-mt-[56px]`). Icon buttons are ghost (no border/box, hover
 fill only); the only filled button in the bar is تسجيل الدخول. Platform
-library gradients appear on the selected row only; all other rows and
-icon tiles stay neutral. Notification panel
+library buttons carry the series-card treatment (owner correction
+2026-12-29): larger whole-button surfaces (72px families / 68px
+generations desktop, 76/72px mobile) with the platform identity behind
+the whole button at low opacity under a reading scrim — slightly visible
+at rest, deeper when selected — icon tile, name and a quiet secondary
+line, hairline border, and NO glow/shadow halo on any platform row. Notification panel
 is an anchored overlay: logical `end-0`, 4px offset, 12px radius, 1px
 border, viewport-clamped width. Owner correction (2026-12-29): the search
 field sits at the account end of the bar, directly beside the
