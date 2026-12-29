@@ -126,7 +126,7 @@ const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
     'group relative flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 text-start font-bold transition-[box-shadow,transform,filter] duration-150',
     level === 1 ? 'min-h-[56px] text-[15px] leading-5' : 'min-h-[52px] text-sm leading-5',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
+    'ga-focus-inset',
     'motion-safe:active:scale-[0.99] hover:brightness-125',
     selected ? 'text-foreground' : 'text-foreground/80 hover:text-foreground',
   )
@@ -190,7 +190,7 @@ function ModRows({
         <button
           type="button"
           onClick={retry}
-          className="mt-2 min-h-[40px] rounded-lg px-2.5 font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mt-2 min-h-[40px] rounded-lg px-2.5 font-bold text-ga-accent-text transition-colors hover:bg-primary/10 ga-focus-inset"
         >
           إعادة المحاولة
         </button>
@@ -216,7 +216,7 @@ function ModRows({
               onClick={onNavigate}
               className={cn(
                 'flex min-h-[50px] items-center gap-3 rounded-[10px] px-2.5 py-2 transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'ga-focus-inset',
                 isCurrent ? 'bg-primary/15' : 'hover:bg-white/5',
               )}
             >
@@ -337,7 +337,7 @@ export function LibraryMenuPanel({
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
       style={{ backgroundColor: 'var(--popover)' }}
-      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(800px,calc(100vw-2rem))] grid-cols-[13rem_11rem_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      className="grid max-h-[calc(100dvh-6.5rem)] w-[min(800px,calc(100vw-2rem))] grid-cols-[13rem_11rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
     >
       {/* L1 — families */}
       <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-2.5">
@@ -444,7 +444,7 @@ export function LibraryMenuPanel({
             href={`/platform/${selection.key}`}
             onClick={onNavigate}
             aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-            className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-accent-text transition-colors hover:bg-primary/10 ga-focus-inset"
           >
             عرض الكل
           </Link>
@@ -493,7 +493,7 @@ export function LibraryMenuMobile({
     <button
       type="button"
       onClick={() => setLevel(to)}
-      className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-ga-accent-text transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-ga-accent-text transition-colors hover:bg-primary/10 ga-focus-inset"
     >
       <ArrowRight className="h-4 w-4" aria-hidden="true" />
       {label}
@@ -600,7 +600,7 @@ export function LibraryMenuMobile({
         onClick={onNavigate}
         aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
         style={platformStyle(identityFor(selection.key, activeSection?.color), true)}
-        className="mt-3 flex min-h-[52px] items-center justify-center rounded-xl px-3 text-[15px] font-bold text-foreground transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="mt-3 flex min-h-[52px] items-center justify-center rounded-xl px-3 text-[15px] font-bold text-foreground transition-[filter] hover:brightness-125 ga-focus-inset"
       >
         عرض كل تعريبات{' '}
         <span dir="ltr" className="ms-1">

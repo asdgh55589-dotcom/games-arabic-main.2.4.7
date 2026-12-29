@@ -41,6 +41,14 @@ import { ModCard } from '@/components/mod-card'
 import { NotificationBell } from '@/components/notification-bell'
 import type { ModSummary } from '@/lib/types'
 
+// Radix Tooltip (Primer icon-button tooltips) measures with ResizeObserver,
+// which jsdom does not provide.
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+
 afterEach(cleanup)
 
 describe('notification bell (design v2 fix)', () => {

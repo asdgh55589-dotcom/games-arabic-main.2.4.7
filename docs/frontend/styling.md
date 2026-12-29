@@ -165,6 +165,44 @@ eyebrow. Never a saturated platform surface, button, or text color.
 - Motion 150-200ms ease-out, transform/opacity only; hero auto-advance
   and the news ticker pause under `prefers-reduced-motion`.
 
+### Primer design-token standards (top bar, owner-approved 2026-12-29)
+
+The top bar follows GitHub Primer design taste by **token values**, not by
+installing Primer packages: `@primer/react` (second component system beside
+Radix/shadcn, weak RTL), `@primer/primitives` (parallel token namespace to
+map anyway) and `@primer/octicons-react` (second icon set beside lucide)
+were evaluated and rejected; `cmdk` was evaluated and not installed because
+the existing Meilisearch-backed overlay already implements grouped results,
+flat keyboard navigation and stale-state handling (replacing it would risk
+Arabic ranking/presentation for ~16 KiB gzip). The genuinely required
+library pieces were already installed and are now actually used in the bar:
+Radix Tooltip (hover + focus), Radix DropdownMenu (overflow + user menu),
+lucide 16px icons. Bundle delta: **0 new dependencies**.
+
+Primer token mapping (defined in `globals.css`, consume these, do not
+hardcode ad-hoc heights/radii/gaps in the bar):
+
+| Primer concept | Token | Value |
+|---|---|---|
+| control-medium height | `--ga-control-height` | 32px (`h-8`) |
+| borderRadius-medium | `--ga-control-radius` | 6px (`rounded-md`) |
+| base-size-8 gap | `--ga-control-gap` | 8px (`gap-2`) |
+| borderWidth-thin | `--ga-border-width` | 1px hairlines/dividers |
+| overlay offset | `--ga-overlay-offset` | 4px (menus, tooltips, library panel) |
+| focus outline | `.ga-focus-inset` | 2px outline, -2px inset offset, no halo ring |
+| icon optical size | `--ga-icon-size` | 16px (`h-4 w-4`) |
+| CounterLabel | `.ga-counter` | 18px pill, tabular numerals (bell unread) |
+| KeybindingHint | search `kbd` | mono `Ctrl K`, `dir="ltr"`; `/` and Ctrl/Cmd+K both open |
+| UnderlineNav | primary nav active | 2px accent underline, no pill fill |
+| ActionBar overflow | `المزيد` menu | docs/teams/request collapse below xl |
+
+Bar geometry stays owner-approved: 97.5% width, 44px tall, genuine glass
+translucency with the hero banner under it on `/`. Platform library
+gradients/identities are preserved (Primer discipline governs density,
+focus, dividers and overlays, not platform identity). Notification panel
+is an anchored overlay: logical `end-0`, 4px offset, 12px radius, 1px
+border, viewport-clamped width.
+
 ### Glass header (unchanged geometry, Batch 1.4)
 
 - `.ga-header-bar`: `--ga-glass rgb(16 20 27 / 0.85)` (raised from 0.62:

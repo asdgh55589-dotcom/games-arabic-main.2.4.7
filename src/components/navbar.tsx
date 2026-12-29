@@ -9,6 +9,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MoreHorizontal,
   Package,
   Search,
   Settings,
@@ -33,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuth } from '@/contexts/auth-context'
 import { useSettings } from '@/contexts/settings-context'
 import { dashboardPathForRole } from '@/lib/roles'
@@ -52,7 +54,7 @@ const LazySearchBox = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div aria-hidden="true" className="h-9 w-full animate-pulse rounded-[10px] bg-secondary/60" />
+      <div aria-hidden="true" className="h-8 w-full animate-pulse rounded-md bg-secondary/60" />
     ),
   },
 )
@@ -79,7 +81,10 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
       const target = e.target as HTMLElement
       const isTyping =
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
-      if (e.key === '/' && !isTyping && !e.metaKey && !e.ctrlKey) {
+      if (
+        (e.key === '/' && !isTyping && !e.metaKey && !e.ctrlKey) ||
+        ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')
+      ) {
         e.preventDefault()
         setActive(true)
       }
@@ -97,12 +102,13 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
         aria-haspopup="dialog"
         aria-expanded={active}
         onClick={() => setActive(true)}
-        className="flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-3.5 text-[15px] text-foreground/75 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="ga-focus-inset flex h-8 w-full min-w-0 items-center gap-2 rounded-md border border-white/[0.11] bg-white/[0.04] px-2 text-sm text-foreground/80 transition-colors hover:border-white/[0.18] hover:bg-white/[0.07] hover:text-foreground"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
-        <kbd className="ms-auto hidden rounded border border-white/10 bg-white/5 px-1.5 text-xs text-foreground/70 xl:inline">
-          /
+        <kbd className="ms-auto hidden rounded-sm [unicode-bidi:isolate] border border-white/10 bg-white/5 px-1.5 font-mono text-xs leading-5 text-foreground/70 xl:inline"
+        >
+          Ctrl K
         </kbd>
       </button>
       {active &&
@@ -280,7 +286,7 @@ export function Navbar({ currentView }: NavbarProps) {
         8,
         Math.min(window.innerWidth - rect.right, window.innerWidth - panelWidth - 8),
       )
-      setLibraryPos({ top: rect.bottom + 8, right })
+      setLibraryPos({ top: rect.bottom + 4, right }) // Primer overlay offset
     }
     update()
     window.addEventListener('resize', update)
@@ -299,10 +305,11 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      'flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-[14.5px] font-semibold leading-none tracking-normal transition-colors xl:px-4',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+      // Primer UnderlineNav + control-medium: 32px, 6px radius, 14px,
+      // active = 2px accent underline (structural, not a pill fill).
+      'ga-focus-inset flex h-8 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors',
       active
-        ? 'bg-white/[0.08] text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
+        ? 'text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
         : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
     )
 
@@ -312,7 +319,7 @@ export function Navbar({ currentView }: NavbarProps) {
       dir="ltr"
       aria-label="Games Arabic home"
       aria-current={pathname === '/' ? 'page' : undefined}
-      className="flex h-9 shrink-0 items-center gap-[0.3em] rounded-lg px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:text-[19px]"
+      className="ga-focus-inset flex h-8 shrink-0 items-center gap-[0.3em] rounded-md px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] xl:text-[19px]"
     >
       <span className="text-ga-accent-text">{logoFirst}</span>
       <span className="text-foreground">{logoRest}</span>
@@ -321,12 +328,9 @@ export function Navbar({ currentView }: NavbarProps) {
 
   return (
     <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-0 pt-2">
-      <div className="ga-header-bar mx-auto flex h-11 w-[min(97.5%,1920px)] items-center gap-2 rounded-[10px] border border-white/[0.12] px-2.5 sm:px-3 lg:gap-4 lg:px-4 xl:gap-6 xl:px-5">
+      <div className="ga-header-bar mx-auto flex h-11 w-[min(97.5%,1920px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2">
         {/* 1 — Primary nav (inline start = right in RTL) */}
-        <nav
-          className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5"
-          aria-label="التنقل الرئيسي"
-        >
+        <nav className="hidden shrink-0 items-center gap-2 lg:flex" aria-label="التنقل الرئيسي">
           <div
             ref={libraryWrapRef}
             className="relative"
@@ -442,7 +446,7 @@ export function Navbar({ currentView }: NavbarProps) {
           <Link
             href="/docs"
             aria-current={resolvedView === 'docs' ? 'page' : undefined}
-            className={primaryLinkClass(resolvedView === 'docs')}
+            className={cn(primaryLinkClass(resolvedView === 'docs'), 'hidden xl:flex')}
           >
             الشروحات والأدوات
           </Link>
@@ -451,18 +455,67 @@ export function Navbar({ currentView }: NavbarProps) {
             aria-current={
               resolvedView === 'teams' || resolvedView === 'team-detail' ? 'page' : undefined
             }
-            className={primaryLinkClass(resolvedView === 'teams' || resolvedView === 'team-detail')}
+            className={cn(
+              primaryLinkClass(resolvedView === 'teams' || resolvedView === 'team-detail'),
+              'hidden xl:flex',
+            )}
           >
             فرق التعريب
           </Link>
           <Link
             href="/request"
             aria-current={pathname === '/request' ? 'page' : undefined}
-            className={primaryLinkClass(pathname === '/request')}
+            className={cn(primaryLinkClass(pathname === '/request'), 'hidden xl:flex')}
           >
             طلب تعريب
           </Link>
+          {/* Primer ActionBar overflow: secondary sections collapse into
+              one anchored menu below xl so search keeps its width. */}
+          <div className="xl:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="المزيد من الأقسام"
+                  className={primaryLinkClass(
+                    resolvedView === 'docs' ||
+                      resolvedView === 'teams' ||
+                      resolvedView === 'team-detail' ||
+                      pathname === '/request',
+                  )}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  المزيد
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem asChild>
+                  <Link href="/docs" aria-current={resolvedView === 'docs' ? 'page' : undefined}>
+                    الشروحات والأدوات
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/teams"
+                    aria-current={
+                      resolvedView === 'teams' || resolvedView === 'team-detail'
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    فرق التعريب
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/request" aria-current={pathname === '/request' ? 'page' : undefined}>
+                    طلب تعريب
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </nav>
+        <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-white/[0.09] lg:block" />
 
         {/* Mobile menu trigger (inline start = right, mirrors desktop nav) */}
         <div className="shrink-0 lg:hidden">
@@ -471,7 +524,7 @@ export function Navbar({ currentView }: NavbarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="ga-icon-hit h-9 w-9 shrink-0 rounded-[10px] border border-white/10 bg-white/5 text-foreground hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-primary"
+                className="ga-focus-inset ga-icon-hit h-8 w-8 shrink-0 rounded-md border border-white/10 bg-white/5 text-foreground hover:bg-white/10 focus-visible:ring-0"
                 aria-label="القائمة"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
@@ -505,7 +558,7 @@ export function Navbar({ currentView }: NavbarProps) {
                         type="button"
                         aria-expanded={profileOpen}
                         onClick={() => setProfileOpen(!profileOpen)}
-                        className="flex min-h-[44px] w-full items-center gap-3 rounded-[10px] border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="flex min-h-[44px] w-full items-center gap-3 rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-start transition-colors hover:bg-white/10 ga-focus-inset"
                       >
                         <Avatar className="h-8 w-8 shrink-0">
                           <AvatarImage
@@ -578,7 +631,7 @@ export function Navbar({ currentView }: NavbarProps) {
                               setMobileOpen(false)
                               window.location.href = '/'
                             }}
-                            className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 ga-focus-inset"
                           >
                             <LogOut className="h-4 w-4" aria-hidden="true" />
                             تسجيل الخروج
@@ -590,7 +643,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     <div className="flex gap-2">
                       <Button
                         asChild
-                        className="min-h-[44px] flex-1 rounded-[10px] bg-primary-dark font-bold text-primary-foreground shadow-none hover:bg-primary"
+                        className="min-h-[44px] flex-1 rounded-md bg-primary-dark font-bold text-primary-foreground shadow-none hover:bg-primary"
                       >
                         <Link href="/login" onClick={() => setMobileOpen(false)}>
                           <LogIn className="me-1.5 h-4 w-4" aria-hidden="true" />
@@ -600,7 +653,7 @@ export function Navbar({ currentView }: NavbarProps) {
                       <Button
                         asChild
                         variant="outline"
-                        className="min-h-[44px] flex-1 rounded-[10px] border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
+                        className="min-h-[44px] flex-1 rounded-md border-white/15 bg-white/[0.04] font-bold text-foreground shadow-none hover:bg-white/[0.08]"
                       >
                         <Link href="/login" onClick={() => setMobileOpen(false)}>
                           إنشاء حساب
@@ -619,7 +672,7 @@ export function Navbar({ currentView }: NavbarProps) {
                     aria-current={resolvedView === 'platform' ? 'page' : undefined}
                     onClick={() => setSectionsOpen(!sectionsOpen)}
                     className={cn(
-                      'flex min-h-[44px] w-full items-center justify-between rounded-[10px] border px-3 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                      'flex min-h-[44px] w-full items-center justify-between rounded-md border px-3 py-2.5 text-sm font-bold transition-colors ga-focus-inset',
                       resolvedView === 'platform'
                         ? 'border-primary/30 bg-primary/10 text-foreground'
                         : 'border-white/10 bg-white/5 text-foreground hover:bg-white/10',
@@ -706,8 +759,8 @@ export function Navbar({ currentView }: NavbarProps) {
         </div>
 
         {/* 2 — Search, proportional between nav and actions */}
-        <div className="flex min-w-0 flex-1 justify-center px-1">
-          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[190px] xl:max-w-[320px] 2xl:max-w-[380px]">
+        <div className="flex min-w-0 flex-1 justify-center">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[280px] xl:max-w-[320px] 2xl:max-w-[380px]">
             <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
@@ -722,9 +775,9 @@ export function Navbar({ currentView }: NavbarProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="ga-icon-hit flex h-9 items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                    className="ga-focus-inset ga-icon-hit flex h-8 items-center gap-2 rounded-md border border-white/10 bg-white/5 px-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:ring-0"
                   >
-                    <Avatar className="h-6 w-6">
+                    <Avatar className="h-5 w-5">
                       <AvatarImage
                         src={currentUser.avatarUrl || undefined}
                         alt={
@@ -804,32 +857,46 @@ export function Navbar({ currentView }: NavbarProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-2">
-                {/* Icon-only account actions (Batch 1.4): 36px visual,
-                    44px coarse-pointer hit area via .ga-icon-hit; full
-                    text labels stay in the mobile sheet. */}
-                <Link
-                  href="/login"
-                  aria-label="إنشاء حساب"
-                  title="إنشاء حساب"
-                  className="ga-icon-hit flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <UserPlus className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/login"
-                  aria-label="تسجيل الدخول"
-                  title="تسجيل الدخول"
-                  className="ga-icon-hit flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <LogIn className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-              </div>
+              <TooltipProvider delayDuration={300}>
+                <div className="flex items-center gap-2">
+                  {/* Primer IconButton: 32px control-medium, 16px icon,
+                      6px radius, tooltip on hover/focus, 44px coarse hit
+                      area via .ga-icon-hit; text labels in mobile sheet. */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href="/login"
+                        aria-label="إنشاء حساب"
+                        className="ga-focus-inset ga-icon-hit flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08]"
+                      >
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={4}>
+                      إنشاء حساب
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href="/login"
+                        aria-label="تسجيل الدخول"
+                        className="ga-focus-inset ga-icon-hit flex h-8 w-8 items-center justify-center rounded-md bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary"
+                      >
+                        <LogIn className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={4}>
+                      تسجيل الدخول
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </TooltipProvider>
             )}
           </div>
         </div>
 
-        <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-white/[0.09] xl:block" />
+        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-white/[0.09]" />
         {/* 4 — Logo at the opposite (left) end */}
         {logo}
       </div>
@@ -854,7 +921,7 @@ function MobileLink({
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'flex min-h-[44px] items-center gap-2 rounded-[10px] px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'flex min-h-[44px] items-center gap-2 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors ga-focus-inset',
         isActive
           ? 'border border-primary/30 bg-primary/15 text-foreground'
           : 'text-foreground/85 hover:bg-white/5 hover:text-foreground',

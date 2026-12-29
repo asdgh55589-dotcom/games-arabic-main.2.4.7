@@ -110,6 +110,20 @@
      unavailable or reduced transparency is preferred. */
   --ga-glass: rgb(10 13 18 / 0.55);
 
+  /* Primer design-token standards (GitHub Primer primitives, mapped to
+     Games Arabic tokens - values only, no @primer/* runtime dependency):
+     base size scale 4/8/12/16, control-medium 32px, borderRadius-medium
+     6px, borderWidth-thin 1px, overlay offset 4px, focus outline 2px
+     inset (-2px offset), icon 16px, counter pill. Header controls must
+     consume these tokens instead of ad-hoc heights/radii/gaps. */
+  --ga-control-height: 2rem; /* Primer control-medium */
+  --ga-control-radius: 0.375rem; /* Primer borderRadius-medium */
+  --ga-control-gap: 0.5rem; /* Primer base-size-8 */
+  --ga-border-width: 1px; /* Primer borderWidth-thin */
+  --ga-overlay-offset: 0.25rem; /* Primer overlay offset */
+  --ga-focus-outline-width: 2px;
+  --ga-icon-size: 1rem; /* Primer/Octicons 16px optical size */
+
   /* Neutral surfaces */
   --background: #0b0e13;
   --background-secondary: #10141b;
@@ -256,7 +270,26 @@
     backdrop-filter: none;
   }
 }
-/* 36px visual icon buttons keep a 44px hit area on coarse pointers. */
+/* Primer focus: 2px outline drawn inset (-2px offset), never a halo ring. */
+.ga-focus-inset:focus-visible {
+  outline: var(--ga-focus-outline-width) solid var(--ga-accent-text);
+  outline-offset: calc(-1 * var(--ga-focus-outline-width));
+}
+/* Primer CounterLabel: compact pill, tabular numerals. */
+.ga-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+/* 32px Primer control-medium icon buttons keep a 44px hit area on coarse pointers. */
 @media (pointer: coarse) {
   .ga-icon-hit {
     position: relative;
@@ -264,7 +297,7 @@
   .ga-icon-hit::after {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: -6px;
   }
 }
 
