@@ -175,8 +175,10 @@ eyebrow. Never a saturated platform surface, button, or text color.
   bell text uses foreground steps, not muted. Fallbacks:
   `@supports not (backdrop-filter)` alpha 0.92;
   `prefers-reduced-transparency` alpha 0.94, no blur.
-- Bar ~94-96% of viewport width (wrapper `padding-inline:
-  clamp(10px, 2.5vw, 36px)`), 48px tall, controls 36px. Icon-only
+- Bar 97.5% of viewport width (max 1920px), 44px tall, controls
+  34-36px, glass alpha 0.55 with `brightness(0.82)` backdrop so the
+  homepage hero banner pulled up under it (AppShell `-mt-[52px]` on
+  `/` only) stays visibly perceptible through the bar. Icon-only
   login/register/bell/avatar/menu with Arabic `aria-label` + `title`;
   full text labels remain in the mobile sheet (44px rows). Search keeps
   its overlay interaction (Meilisearch-backed `SearchBox`, `/` shortcut,

@@ -299,7 +299,7 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      'flex h-10 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold leading-none tracking-normal transition-colors xl:px-4',
+      'flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-[14.5px] font-semibold leading-none tracking-normal transition-colors xl:px-4',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
       active
         ? 'bg-white/[0.08] text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
@@ -312,7 +312,7 @@ export function Navbar({ currentView }: NavbarProps) {
       dir="ltr"
       aria-label="Games Arabic home"
       aria-current={pathname === '/' ? 'page' : undefined}
-      className="flex h-10 shrink-0 items-center gap-[0.3em] rounded-lg px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:text-[19px]"
+      className="flex h-9 shrink-0 items-center gap-[0.3em] rounded-lg px-1.5 text-base font-extrabold leading-none tracking-[-0.02em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary xl:text-[19px]"
     >
       <span className="text-ga-accent-text">{logoFirst}</span>
       <span className="text-foreground">{logoRest}</span>
@@ -320,8 +320,8 @@ export function Navbar({ currentView }: NavbarProps) {
   )
 
   return (
-    <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-2 pt-2.5">
-      <div className="ga-header-bar mx-auto flex h-[52px] w-[min(95%,1680px)] items-center gap-2 rounded-xl border border-white/[0.12] px-2.5 sm:px-3 lg:gap-4 lg:px-4 xl:gap-6 xl:px-5">
+    <header dir="rtl" className="sticky top-0 z-50 w-full px-0 pb-0 pt-2">
+      <div className="ga-header-bar mx-auto flex h-11 w-[min(97.5%,1920px)] items-center gap-2 rounded-[10px] border border-white/[0.12] px-2.5 sm:px-3 lg:gap-4 lg:px-4 xl:gap-6 xl:px-5">
         {/* 1 — Primary nav (inline start = right in RTL) */}
         <nav
           className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5"
@@ -812,7 +812,7 @@ export function Navbar({ currentView }: NavbarProps) {
                   href="/login"
                   aria-label="إنشاء حساب"
                   title="إنشاء حساب"
-                  className="ga-icon-hit flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="ga-icon-hit flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-white/[0.14] bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <UserPlus className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
                 </Link>
@@ -820,7 +820,7 @@ export function Navbar({ currentView }: NavbarProps) {
                   href="/login"
                   aria-label="تسجيل الدخول"
                   title="تسجيل الدخول"
-                  className="ga-icon-hit flex h-[38px] w-[38px] items-center justify-center rounded-lg bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="ga-icon-hit flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-primary-dark text-primary-foreground shadow-none transition-colors hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <LogIn className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
                 </Link>

@@ -326,7 +326,7 @@ export function SearchBox({
             }
             className={cn(
               'border-white/10 bg-white/5 ps-10 pe-9 shadow-none transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40',
-              overlay ? 'h-12 rounded-lg text-base' : 'h-10 rounded-lg text-sm',
+              overlay ? 'h-12 rounded-lg text-base' : 'h-9 rounded-lg text-sm',
             )}
           />
           {q && (

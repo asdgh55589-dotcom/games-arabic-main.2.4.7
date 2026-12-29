@@ -33,7 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           تخطي إلى المحتوى الرئيسي
         </a>
         <Navbar />
-        <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+        {/* Homepage: pull the hero banner up under the floating glass
+          header (8px offset + 44px bar) so artwork shows through it. */}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`flex-1 outline-none ${pathname === '/' ? '-mt-[52px]' : ''}`}
+        >
           <ErrorBoundary label="this page">{children}</ErrorBoundary>
         </main>
         <Footer />

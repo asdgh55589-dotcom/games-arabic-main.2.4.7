@@ -108,7 +108,7 @@
      (not muted) so text stays readable over bright artwork while the
      backdrop visibly shows through; fallbacks raise alpha when blur is
      unavailable or reduced transparency is preferred. */
-  --ga-glass: rgb(13 17 23 / 0.78);
+  --ga-glass: rgb(10 13 18 / 0.55);
 
   /* Neutral surfaces */
   --background: #0b0e13;
@@ -238,8 +238,8 @@
    is unavailable or the user prefers reduced transparency. */
 .ga-header-bar {
   background: var(--ga-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.08) brightness(0.94);
-  backdrop-filter: blur(18px) saturate(1.08) brightness(0.94);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15) brightness(0.82);
+  backdrop-filter: blur(14px) saturate(1.15) brightness(0.82);
   box-shadow:
     0 10px 28px rgb(0 0 0 / 0.20),
     inset 0 1px 0 rgb(255 255 255 / 0.05);
@@ -470,7 +470,7 @@ article[style*="--card-platform"]:hover {
 /* ===== تحسينات اللمس والتجاوب ===== */
 html {
   -webkit-tap-highlight-color: transparent;
-  scroll-padding-top: 4.5rem; /* floating header: 10px offset + 52px bar + 10px gap */
+  scroll-padding-top: 4rem; /* floating header: 8px offset + 44px bar + 12px gap */
   scrollbar-gutter: stable;
 }
 * {
