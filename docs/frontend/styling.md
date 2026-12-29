@@ -193,7 +193,7 @@ hardcode ad-hoc heights/radii/gaps in the bar):
 | icon optical size | `--ga-icon-size` | 16px (`h-4 w-4`) |
 | CounterLabel | `.ga-counter` | 18px pill, tabular numerals (bell unread) |
 | KeybindingHint | search `kbd` | mono `Ctrl K`, `dir="ltr"`; `/` and Ctrl/Cmd+K both open |
-| UnderlineNav | primary nav active | 2px accent underline, no pill fill |
+| UnderlineNav | primary nav active | filled surface + 2px accent underline + `aria-current` (الأخبار never compressed: `shrink-0`, search shrinks first) |
 | ActionBar overflow | `المزيد` menu | docs/teams/request collapse below xl |
 
 Bar geometry is owner-set: 97.5% width, 48px tall, every control 36px,
@@ -203,7 +203,16 @@ fill only); the only filled button in the bar is تسجيل الدخول. Platfo
 library gradients appear on the selected row only; all other rows and
 icon tiles stay neutral. Notification panel
 is an anchored overlay: logical `end-0`, 4px offset, 12px radius, 1px
-border, viewport-clamped width.
+border, viewport-clamped width. Owner correction (2026-12-29): the search
+field sits at the account end of the bar, directly beside the
+create-account icon (empty stretch after the primary nav, not centered);
+الأخبار keeps its full label with a clear filled+underlined active state.
+The library panel keeps platform > generation > localizations columns and
+adds a series section below them (mobile: below the families at L1):
+whole-card links in the existing `/series` card treatment — icon tile,
+series name, real `modCount`/`totalDownloads` from `GET /api/series`
+(«X تعريب · Y تحميل»), banner/logo behind at 35% opacity under a reading
+scrim — plus عرض كل السلاسل to `/series`.
 
 ### Glass header (unchanged geometry, Batch 1.4)
 

@@ -61,6 +61,37 @@ beforeEach(() => {
   }
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
+    if (url.startsWith('/api/series')) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: 's1',
+              slug: 'resident-evil',
+              name: 'Resident Evil',
+              bannerUrl: 'https://example.com/re-banner.jpg',
+              logoUrl: 'https://example.com/re-logo.png',
+              isFeatured: true,
+              isOfficial: false,
+              modCount: 12,
+              totalDownloads: 3400,
+            },
+            {
+              id: 's2',
+              slug: 'god-of-war',
+              name: 'God of War',
+              bannerUrl: '',
+              logoUrl: '',
+              isFeatured: false,
+              isOfficial: true,
+              modCount: 3,
+              totalDownloads: 250,
+            },
+          ],
+        }),
+      } as unknown as Response
+    }
     const platform = new URL(url, 'http://localhost').searchParams.get('platform') ?? 'PC'
     return { ok: true, json: async () => modsFor(platform) } as unknown as Response
   }) as unknown as typeof fetch
@@ -143,6 +174,33 @@ describe('navbar (batch 1.2)', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: /Xbox/ }))
     expect(await screen.findByRole('button', { name: /Xbox 360/ })).toBeTruthy()
     expect(await screen.findByRole('link', { name: /تعريب X360/ })).toBeTruthy()
+  })
+
+  it('series entries: whole-card links with real counts from /api/series', async () => {
+    render(<Navbar />)
+    const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
+    fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
+
+    // Hierarchy columns are still there above the series section.
+    expect(await screen.findByRole('button', { name: /PlayStation/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /PS4/ })).toBeTruthy()
+
+    const card = await screen.findByRole('link', { name: /Resident Evil/ })
+    expect(card.getAttribute('href')).toBe('/series/resident-evil')
+    // Real counts from the API payload, formatted like the /series cards.
+    expect(card.textContent).toContain('12 تعريب')
+    expect(card.textContent).toContain('3.4K تحميل')
+    const second = screen.getByRole('link', { name: /God of War/ })
+    expect(second.getAttribute('href')).toBe('/series/god-of-war')
+    expect(second.textContent).toContain('3 تعريب')
+    expect(second.textContent).toContain('250 تحميل')
+    // The old single footer link survives as عرض كل السلاسل -> /series.
+    expect(screen.getByRole('link', { name: 'عرض كل السلاسل' }).getAttribute('href')).toBe(
+      '/series',
+    )
+    // (No fetch-call assertion: series are cached for the session after the
+    // first panel open, so call counts depend on test order. The rendered
+    // counts above can only come from the /api/series payload.)
   })
 
   it('mouse click after hover-open does not close; Escape closes and refocuses', async () => {
@@ -243,5 +301,9 @@ describe('navbar (batch 1.2)', () => {
     expect(await screen.findByRole('button', { name: /PS5/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /كل المنصات/ }))
     expect(await screen.findByRole('button', { name: /Android/ })).toBeTruthy()
+    // Series entries are reachable from the first mobile library level.
+    const card = await screen.findByRole('link', { name: /Resident Evil/ })
+    expect(card.getAttribute('href')).toBe('/series/resident-evil')
+    expect(card.textContent).toContain('12 تعريب')
   })
 })

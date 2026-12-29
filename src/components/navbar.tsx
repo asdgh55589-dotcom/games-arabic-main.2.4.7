@@ -305,11 +305,14 @@ export function Navbar({ currentView }: NavbarProps) {
 
   const primaryLinkClass = (active: boolean) =>
     cn(
-      // Primer UnderlineNav, owner geometry: 36px controls in a 48px bar,
-      // active = 2px accent underline (structural, not a pill fill).
-      'ga-focus-inset flex h-9 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors',
+      // Primer UnderlineNav, owner geometry: 36px controls in a 48px bar.
+      // Active/pressed is unmistakable without relying on color alone:
+      // filled surface + 2px accent underline + aria-current at the call
+      // site; shrink-0 + nowrap so a label (الأخبار) is never compressed
+      // by the search field — search shrinks first.
+      'ga-focus-inset flex h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors active:bg-white/[0.14]',
       active
-        ? 'text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
+        ? 'bg-white/[0.09] font-bold text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
         : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
     )
 
@@ -439,7 +442,8 @@ export function Navbar({ currentView }: NavbarProps) {
           <Link
             href="/"
             aria-current={pathname === '/' ? 'page' : undefined}
-            className={primaryLinkClass(pathname === '/')}
+            data-active={pathname === '/' || undefined}
+            className={cn(primaryLinkClass(pathname === '/'), 'px-3.5')}
           >
             الأخبار
           </Link>
@@ -515,7 +519,6 @@ export function Navbar({ currentView }: NavbarProps) {
             </DropdownMenu>
           </div>
         </nav>
-        <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-white/[0.09] lg:block" />
 
         {/* Mobile menu trigger (inline start = right, mirrors desktop nav) */}
         <div className="shrink-0 lg:hidden">
@@ -758,9 +761,14 @@ export function Navbar({ currentView }: NavbarProps) {
           </Sheet>
         </div>
 
-        {/* 2 — Search, proportional between nav and actions */}
-        <div className="flex min-w-0 flex-1 justify-center">
-          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[280px] xl:max-w-[320px] 2xl:max-w-[380px]">
+        {/* 2 — Search sits at the account end of the bar (owner correction:
+            beside the create-account icon, not centered). The flexible
+            spacer is the empty stretch after the primary nav; in RTL
+            justify-end pushes the field to the inline-end (left), directly
+            adjacent to bell / إنشاء حساب / تسجيل الدخول. Search is the
+            element that shrinks at tight widths, never the nav labels. */}
+        <div className="flex min-w-0 flex-1 justify-end">
+          <div className="w-full min-w-0 max-w-[420px] lg:max-w-[240px] xl:max-w-[260px] 2xl:max-w-[320px]">
             <SearchBoxLoader onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>

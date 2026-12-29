@@ -59,6 +59,29 @@ describe('Primer top bar', () => {
     expect(search.className).toContain('h-9')
   })
 
+  it('الأخبار is uncompressed with a clear active state; search sits by create-account', () => {
+    render(<Navbar />)
+    // pathname is '/' in this suite, so الأخبار is the current page.
+    const news = screen.getByRole('link', { name: 'الأخبار' })
+    expect(news.getAttribute('aria-current')).toBe('page')
+    expect(news.className).toContain('shrink-0')
+    expect(news.className).toContain('whitespace-nowrap')
+    expect(news.className).toContain('px-3.5')
+    // Active = filled surface + 2px accent underline, not color alone.
+    expect(news.className).toContain('bg-white/[0.09]')
+    expect(news.className).toContain('shadow-[inset_0_-2px_0_var(--ga-accent-text)]')
+    expect(news.className).toContain('h-9')
+
+    // Search is pushed to the account end of the bar (justify-end in RTL),
+    // immediately before the bell/create-account/login cluster in DOM order.
+    const search = screen.getByRole('button', { name: 'ابحث عن تعريب' })
+    const searchWrap = search.parentElement?.parentElement as HTMLElement
+    expect(searchWrap.className).toContain('justify-end')
+    expect(searchWrap.className).not.toContain('justify-center')
+    const register = screen.getByRole('link', { name: 'إنشاء حساب' })
+    expect(search.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('opens search with Ctrl+K', () => {
     render(<Navbar />)
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
