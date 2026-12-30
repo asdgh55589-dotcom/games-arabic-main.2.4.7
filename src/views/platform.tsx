@@ -173,7 +173,7 @@ export function PlatformPage() {
         <>
           <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 lg:grid-cols-5">
             {data?.data?.map((m) => (
-              <ModCard key={m.id} mod={m} />
+              <ModCard key={m.id} mod={m} variant="tall" />
             ))}
           </div>
           {data && data.pagination.totalPages > 1 && (

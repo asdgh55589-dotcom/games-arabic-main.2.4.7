@@ -44,7 +44,7 @@ import { PlatformMark } from '@/components/platform-icons'
 interface ModCardProps {
   mod: ModSummary
   priority?: boolean
-  variant?: 'full' | 'compact'
+  variant?: 'full' | 'compact' | 'tall'
   query?: string
 }
 
@@ -309,7 +309,15 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
     >
       {/* حاجز مكان — يثبّت ارتفاع الكارت في الشبكة والكارت نفسه بيطلع فوقه عند الفتح */}
       <div aria-hidden className="invisible pointer-events-none select-none">
-        <div className={variant === 'compact' ? 'aspect-[16/9] w-full' : 'aspect-video w-full'} />
+        <div
+          className={
+            variant === 'compact'
+              ? 'aspect-[16/9] w-full'
+              : variant === 'tall'
+                ? 'aspect-[4/3] w-full'
+                : 'aspect-video w-full'
+          }
+        />
         <div className="p-2.5 sm:p-3">
           <div className={variant === 'compact' ? 'h-[15px]' : 'h-[18px]'} />
         </div>
@@ -331,7 +339,13 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
         {/* IMAGE — الصورة بتملأ حواف الكارت، من غير أي إطار */}
         <div
           onMouseEnter={() => setHovering(true)}
-          className={`relative w-full overflow-hidden bg-muted ${variant === 'compact' ? 'aspect-[16/9]' : 'aspect-video'}`}
+          className={`relative w-full overflow-hidden bg-muted ${
+            variant === 'compact'
+              ? 'aspect-[16/9]'
+              : variant === 'tall'
+                ? 'aspect-[4/3]'
+                : 'aspect-video'
+          }`}
         >
           <div
             className={`absolute inset-0 transition-transform duration-300 ${hovering ? 'scale-[1.04]' : ''}`}
