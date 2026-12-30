@@ -54,7 +54,7 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
   return (
     <div>
       <div
-        className="rounded-lg border border-white/10 px-3 py-2 transition-colors hover:border-white/25"
+        className="rounded-full border border-white/10 px-4 py-1.5 transition-colors hover:border-white/25"
         style={{
           background:
             'linear-gradient(90deg, #07080a 0%, #171a20 50%, #07080a 100%)',
@@ -69,10 +69,10 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
             src={team.logoUrl}
             alt=""
             loading="lazy"
-            className="h-9 w-9 shrink-0 rounded-md object-cover"
+            className="h-7 w-7 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white/10 font-bold text-[10px] text-white/70">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 font-bold text-[9px] text-white/70">
             {initials}
           </span>
         )}
