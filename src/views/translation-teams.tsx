@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Heart, Languages, MessageSquare, Search, Shield, Star, Users } from 'lucide-react'
+import { Download, Heart, Languages, Search, Shield, Star, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/use-document-title'
@@ -59,7 +59,7 @@ function Stars({ value, size = 12 }: { value: number; size?: number }) {
             style={{ width: size, height: size }}
           >
             <Star
-              className="absolute inset-0 text-white/25"
+              className="absolute inset-0 text-white/20"
               style={{ width: size, height: size }}
               strokeWidth={1.5}
             />
@@ -68,7 +68,7 @@ function Stars({ value, size = 12 }: { value: number; size?: number }) {
               style={{ width: `${fill * 100}%` }}
             >
               <Star
-                className="text-white"
+                className="text-amber-400"
                 style={{ width: size, height: size }}
                 strokeWidth={0}
                 fill="currentColor"
@@ -148,18 +148,23 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           className="flex shrink-0 items-center gap-2.5"
           style={{ fontFamily: 'var(--font-plex-arabic)' }}
         >
-          <StatCell icon={Languages} value={formatNumber(team.modCount)} label="إجمالي تعريبات" />
+          <StatCell icon={Languages} value={formatNumber(team.modCount)} label="تعريبات" />
           <StatDivider />
-          <StatCell icon={Download} value={formatNumber(team.downloads)} label="إجمالي تحميلات" />
+          <StatCell icon={Download} value={formatNumber(team.downloads)} label="تحميلات" />
           <StatDivider />
-          <StatCell icon={Heart} value={formatNumber(team.likes)} label="إجمالي إعجابات" />
+          <StatCell icon={Heart} value={formatNumber(team.likes)} label="إعجابات" />
           <StatDivider />
-          <StatCell icon={MessageSquare} value={formatNumber(team.reviews)} label="التقييمات" />
-          <StatDivider />
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5" dir="ltr">
             <Stars value={team.rating} />
-            <span className="font-semibold text-[12px] text-white tabular-nums" dir="ltr">
+            <span className="font-semibold text-[12px] text-white tabular-nums">
               {team.rating > 0 ? team.rating.toFixed(1) : '—'}
+            </span>
+            <span className="text-[11px] text-white/30">·</span>
+            <span className="font-semibold text-[12px] text-white/80 tabular-nums">
+              {team.rating > 0 ? Math.round((team.rating / 5) * 100) : 0}%
+            </span>
+            <span className="text-[10px] text-white/45" dir="rtl">
+              ({formatNumber(team.reviews)} تقييم)
             </span>
           </span>
         </div>
