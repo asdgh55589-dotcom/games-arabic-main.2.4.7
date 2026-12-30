@@ -53,8 +53,8 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
 
   return (
     <article className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
-      <div className="flex items-start gap-3">
-        <span className="w-6 shrink-0 pt-1.5 text-xs tabular-nums text-muted-foreground">
+      <div className="flex items-center gap-3">
+        <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
           {String(rank).padStart(2, '0')}
         </span>
         {team.logoUrl ? (
@@ -69,41 +69,39 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
             {initials}
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/teams/${team.slug}`}
-              className="truncate font-bold text-base text-foreground transition-colors hover:text-primary"
-            >
-              {team.name}
-            </Link>
-            {team.isOfficial && <Shield className="h-3.5 w-3.5 shrink-0 text-primary" />}
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground text-xs">
-            <span className="flex items-center gap-2" dir="ltr">
-              <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-                <span
-                  className="block h-full rounded-full bg-primary"
-                  style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
-                />
-              </span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {team.rating > 0 ? team.rating.toFixed(1) : '—'}
-              </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Link
+            href={`/teams/${team.slug}`}
+            className="truncate font-bold text-base text-foreground transition-colors hover:text-primary"
+          >
+            {team.name}
+          </Link>
+          {team.isOfficial && <Shield className="h-3.5 w-3.5 shrink-0 text-primary" />}
+        </div>
+        <div className="flex shrink-0 items-center gap-4 text-muted-foreground text-xs">
+          <span className="flex items-center gap-2" dir="ltr">
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+              <span
+                className="block h-full rounded-full bg-primary"
+                style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
+              />
             </span>
-            <span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {formatNumber(team.reviews)}
-              </span>{' '}
-              مراجعة
+            <span className="font-semibold text-foreground tabular-nums">
+              {team.rating > 0 ? team.rating.toFixed(1) : '—'}
             </span>
-            <span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {formatNumber(team.modCount)}
-              </span>{' '}
-              تعريب
-            </span>
-          </div>
+          </span>
+          <span className="whitespace-nowrap">
+            <span className="font-semibold text-foreground tabular-nums">
+              {formatNumber(team.reviews)}
+            </span>{' '}
+            مراجعة
+          </span>
+          <span className="whitespace-nowrap">
+            <span className="font-semibold text-foreground tabular-nums">
+              {formatNumber(team.modCount)}
+            </span>{' '}
+            تعريب
+          </span>
         </div>
       </div>
 
