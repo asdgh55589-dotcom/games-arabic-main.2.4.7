@@ -42,7 +42,7 @@ export function TeamsMobile({ data, loading }: TeamsMobileProps) {
     <div className="lg:hidden overflow-x-hidden" dir="rtl">
       {/* Header + search stacked (flex-col gap-2 px-3) */}
       <div className="flex flex-col gap-2 px-3 pb-3 pt-4">
-        <h1 className="break-words text-xl font-bold tracking-tight">فرق التعريب</h1>
+        <h1 className="break-words text-xl font-bold tracking-tight">الفرق المعربين واستوديوهات</h1>
         <p className="break-words text-sm leading-relaxed text-muted-foreground">
           اختر فريقاً لعرض جميع التعريبات التي قدّموها
         </p>
