@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Heart, Languages, Search, Shield, Star, Users } from 'lucide-react'
+import { Languages, Search, Shield, Star, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/use-document-title'
@@ -149,10 +149,6 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           style={{ fontFamily: 'var(--font-plex-arabic)' }}
         >
           <StatCell icon={Languages} value={formatNumber(team.modCount)} label="تعريبات" />
-          <StatDivider />
-          <StatCell icon={Download} value={formatNumber(team.downloads)} label="تحميلات" />
-          <StatDivider />
-          <StatCell icon={Heart} value={formatNumber(team.likes)} label="إعجابات" />
           <StatDivider />
           <span className="flex items-center gap-1.5" dir="ltr">
             <Stars value={team.rating} />
