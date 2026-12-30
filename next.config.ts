@@ -14,7 +14,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
+  // Netlify's Next runtime builds its own output; standalone only on other hosts.
+  output: process.env.NETLIFY === 'true' ? undefined : 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
   reactCompiler: true,
