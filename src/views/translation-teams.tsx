@@ -41,23 +41,23 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       alt=""
       loading="lazy"
       onError={onFail}
-      className="aspect-video w-full rounded-md object-cover"
+      className="aspect-video w-full rounded-md object-cover transition duration-500 hover:brightness-110"
     />
   )
 }
 
-function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
+function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; delay?: number }) {
   const [failed, setFailed] = useState<string[]>([])
   const covers = team.covers.filter((cover) => !failed.includes(cover))
   const initials = team.name.trim().slice(0, 2)
 
   return (
-    <div>
+    <div className="ga-in" style={{ animationDelay: `${delay}ms` }}>
       <div
-        className="rounded-full border border-white/10 px-4 py-1.5 transition-colors hover:border-white/25"
+        className="ga-glossbar rounded-full border border-white/10 px-4 py-1.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30"
         style={{
           background:
-            'linear-gradient(90deg, #07080a 0%, #171a20 50%, #07080a 100%)',
+            'linear-gradient(90deg, #04050a 0%, #1a1e26 50%, #04050a 100%)',
         }}
       >
         <div className="flex items-center gap-3">
@@ -79,11 +79,11 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Link
             href={`/teams/${team.slug}`}
-            className="truncate font-bold text-foreground text-sm transition-colors hover:text-primary"
+            className="truncate font-bold text-sm text-white transition-colors hover:text-white/70"
           >
             {team.name}
           </Link>
-          {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-primary" />}
+          {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-white" />}
         </div>
         <div className="flex shrink-0 items-center gap-3 text-[11px] text-white/55">
           <span className="flex items-center gap-2" dir="ltr">
@@ -141,17 +141,17 @@ function TeamSection({
   return (
     <section>
       <div className="mb-3 flex items-center gap-2">
-        <Icon className="h-4 w-4 text-primary" />
-        <h2 className="font-bold text-base text-foreground">{title}</h2>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+        <Icon className="h-4 w-4 text-white" />
+        <h2 className="ga-gloss font-bold text-base">{title}</h2>
+        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] tabular-nums text-white/60">
           {formatNumber(teams.length)}
         </span>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>
+      <p className="mb-3 text-white/45 text-xs">{subtitle}</p>
 
       <div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
         {visible.map((team, index) => (
-          <TeamCard key={team.id} team={team} rank={index + 1} />
+          <TeamCard key={team.id} team={team} rank={index + 1} delay={index * 45} />
         ))}
       </div>
 
@@ -174,7 +174,6 @@ export function TranslationTeamsPage() {
   useDocumentTitle('الفرق المعربين واستوديوهات')
   const { data, loading } = useFetch<TeamsResponse>('/api/teams')
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<'all' | 'official' | 'community'>('all')
 
   const teams = useMemo(() => data?.data ?? [], [data])
 
@@ -192,18 +191,13 @@ export function TranslationTeamsPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim()
-    return teams.filter((team) => {
-      if (q && !team.name.includes(q)) return false
-      if (kind === 'official') return team.isOfficial
-      if (kind === 'community') return !team.isOfficial
-      return true
-    })
-  }, [teams, query, kind])
+    return q ? teams.filter((team) => team.name.includes(q)) : teams
+  }, [teams, query])
 
   const official = filtered.filter((team) => team.isOfficial)
   const community = filtered.filter((team) => !team.isOfficial)
-  const showOfficial = kind !== 'community' && official.length > 0
-  const showCommunity = kind !== 'official' && community.length > 0
+  const showOfficial = official.length > 0
+  const showCommunity = community.length > 0
 
   const mobileData = teams.map(
     ({ id, slug, name, description, logoUrl, bannerUrl, isFeatured, isOfficial, modCount }) => ({
@@ -219,61 +213,53 @@ export function TranslationTeamsPage() {
     }),
   )
 
-  const filters: { key: 'all' | 'official' | 'community'; label: string; count: number }[] = [
-    { key: 'all', label: 'الكل', count: totals.teams },
-    { key: 'official', label: 'استوديوهات رسمية', count: totals.official },
-    { key: 'community', label: 'فرق المجتمع', count: totals.community },
-  ]
-
   return (
     <>
+      <style>{`
+        @keyframes gaFadeUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: none; }
+        }
+        .ga-in { animation: gaFadeUp 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+        .ga-gloss {
+          background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 42%, #a9adb5 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+        }
+        .ga-glossbar { box-shadow: inset 0 1px 0 rgba(255,255,255,0.07); }
+        .ga-glossbar:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 18px rgba(0,0,0,0.55); }
+        @media (prefers-reduced-motion: reduce) {
+          .ga-in { animation: none; }
+        }
+      `}</style>
       <div className="hidden lg:block">
-        <div className="mx-auto max-w-[1200px] px-4 py-8 lg:px-6" dir="rtl">
-          <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-            <div className="min-w-0">
-              <h1 className="font-bold text-3xl tracking-tight">الفرق المعربين واستوديوهات</h1>
-              <p className="mt-2 max-w-2xl text-muted-foreground text-sm leading-7">
-                كل من عرّب لعبة على Games Arabic في مكان واحد: الاستوديوهات الرسمية وفرق المجتمع، مع
-                تقييم كل فريق وعدد تعريباته وأغلفة أعماله.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {filters.map((filter) => (
-                <button
-                  key={filter.key}
-                  type="button"
-                  onClick={() => setKind(filter.key)}
-                  className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
-                    kind === filter.key
-                      ? 'bg-foreground text-background'
-                      : 'border border-border text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {filter.label}
-                  <span className="ms-1.5 text-[11px] tabular-nums opacity-70">
-                    {formatNumber(filter.count)}
-                  </span>
-                </button>
-              ))}
-            </div>
+        <div className="mx-auto w-full max-w-[1800px] px-4 py-8 lg:px-8" dir="rtl">
+          <header className="ga-in mb-6">
+            <h1 className="ga-gloss font-bold text-3xl tracking-tight">
+              الفرق المعربين واستوديوهات
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm text-white/50 leading-7">
+              مكان واحد لأرشفة التعريبات، ومتابعة تحديثاتها أولًا بأول، وتنظيمها للاعب العربي.
+            </p>
           </header>
 
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
+                <div key={i} className="h-32 animate-pulse rounded-xl bg-white/5" />
               ))}
             </div>
           ) : (
             <>
-              <div className="mb-5 flex flex-wrap items-center justify-end gap-3">
-                <div className="relative w-full max-w-xs">
-                  <Search className="pointer-events-none absolute inset-y-0 end-3 my-auto h-4 w-4 text-muted-foreground" />
+              <div className="ga-in mb-5 flex flex-wrap items-center justify-end gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search className="pointer-events-none absolute inset-y-0 end-3 my-auto h-4 w-4 text-white/40" />
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="ابحث عن فريق"
-                    className="w-full rounded-full border border-border bg-card px-4 py-2 pe-9 text-sm outline-none focus:border-primary/60"
+                    className="w-full rounded-full border border-white/10 bg-[#07080a] px-4 py-2 pe-9 text-sm outline-none transition-colors placeholder:text-white/35 focus:border-white/40"
                   />
                 </div>
               </div>
@@ -298,29 +284,31 @@ export function TranslationTeamsPage() {
                   />
                 )}
                 {!showOfficial && !showCommunity && (
-                  <div className="grid place-items-center rounded-xl border border-border bg-card px-4 py-14 text-center">
-                    <Users className="mb-2 h-8 w-8 text-muted-foreground/40" />
-                    <p className="text-sm text-muted-foreground">لا توجد جهة مطابقة</p>
+                  <div className="grid place-items-center rounded-xl border border-white/10 bg-[#07080a] px-4 py-14 text-center">
+                    <Users className="mb-2 h-8 w-8 text-white/25" />
+                    <p className="text-sm text-white/50">لا توجد جهة مطابقة</p>
                   </div>
                 )}
               </div>
 
-              <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-border bg-card px-4 py-4">
+              <div className="ga-in mt-6 grid grid-cols-3 gap-3 rounded-xl border border-white/10 bg-[#07080a] px-4 py-4">
                 <div className="text-center">
-                  <div className="font-bold text-xl tabular-nums">
+                  <div className="ga-gloss font-bold text-xl tabular-nums">
                     {formatNumber(totals.translations)}
                   </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">تعريب منشور</div>
+                  <div className="mt-0.5 text-white/45 text-xs">تعريب منشور</div>
                 </div>
                 <div className="text-center">
-                  <div className="font-bold text-xl tabular-nums">{formatNumber(totals.reviews)}</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">تقييم من الزوار</div>
+                  <div className="ga-gloss font-bold text-xl tabular-nums">
+                    {formatNumber(totals.reviews)}
+                  </div>
+                  <div className="mt-0.5 text-white/45 text-xs">تقييم من الزوار</div>
                 </div>
                 <div className="text-center">
-                  <div className="font-bold text-xl tabular-nums">
+                  <div className="ga-gloss font-bold text-xl tabular-nums">
                     {formatNumber(totals.downloads)}
                   </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">تحميل</div>
+                  <div className="mt-0.5 text-white/45 text-xs">تحميل</div>
                 </div>
               </div>
             </>
