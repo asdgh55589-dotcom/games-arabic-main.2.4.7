@@ -74,7 +74,7 @@ export function PlatformPage() {
     params.set('platform', platform)
     params.set('sort', sort)
     params.set('page', String(page))
-    params.set('limit', '24')
+    params.set('limit', '25')
     if (debouncedSearch) params.set('search', debouncedSearch)
     if (official !== 'all') params.set('translationType', official)
     return `/api/mods?${params.toString()}`
@@ -159,7 +159,7 @@ export function PlatformPage() {
 
       {/* الشبكة */}
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
           {Array.from({ length: 8 }).map((_, i) => (
             <ModCardSkeleton key={i} />
           ))}
@@ -171,7 +171,7 @@ export function PlatformPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
             {data?.data?.map((m) => (
               <ModCard key={m.id} mod={m} />
             ))}
