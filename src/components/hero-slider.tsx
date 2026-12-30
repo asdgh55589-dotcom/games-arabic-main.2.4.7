@@ -244,15 +244,15 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
               {/* 3. بيانات هادئة فوق الزر، في كبسولة ناعمة تحميها من الصورة */}
               <div
-                className="relative mt-3 inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-black/50 px-3.5 py-1.5 text-[10px] text-white/85 ring-1 ring-white/10 backdrop-blur-[3px] sm:mt-4 sm:gap-x-3.5 sm:gap-y-1.5 sm:px-4 sm:py-2 sm:text-[12px]"
+                className="relative mt-3 inline-flex max-w-full flex-nowrap items-center gap-x-3 overflow-x-auto whitespace-nowrap rounded-full bg-black/50 px-3.5 py-1.5 text-[10px] text-white/85 ring-1 ring-white/10 backdrop-blur-[3px] sm:mt-4 sm:gap-x-3.5 sm:px-4 sm:py-2 sm:text-[12px]"
                 style={{ boxShadow: '0 6px 22px rgba(0,0,0,0.35)' }}
               >
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.06] px-2.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
                   <PlatformMark platform={platform} size={13} color={brandColor} className="shrink-0" />
                   ARABIC {platform}
                 </span>
                 {/* اسم اللعبة من بيانات التعريب نفسه، مش من سجل اللعبة المرتبط */}
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]" style={{ unicodeBidi: 'isolate' }}>
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]" style={{ unicodeBidi: 'isolate' }}>
                   <Gamepad2 size={12} strokeWidth={2.4} className="shrink-0" style={{ color: '#c4b5fd' }} />
                   <span>{slide.name}</span>
                 </span>
@@ -261,7 +261,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                   return (
                     <span
                       key={item.key}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]"
+                      className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]"
                       style={{ unicodeBidi: 'isolate' }}
                     >
                       <Icon size={12} strokeWidth={2.4} className="shrink-0" style={{ color: item.iconColor }} />
