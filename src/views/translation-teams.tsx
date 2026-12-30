@@ -92,17 +92,17 @@ function StatCell({
 }) {
   return (
     <span className="flex items-center gap-1.5">
-      <Icon className="h-3.5 w-3.5 shrink-0 text-white/35" strokeWidth={1.75} />
-      <span className="flex flex-col leading-none">
-        <span className="font-bold text-[12px] text-white tabular-nums">{value}</span>
-        <span className="mt-1 text-[9px] text-white/45">{label}</span>
+      <Icon className="h-3.5 w-3.5 shrink-0 text-white/30" strokeWidth={1.75} />
+      <span className="flex flex-col items-center leading-none">
+        <span className="font-semibold text-[12px] text-white tabular-nums">{value}</span>
+        <span className="mt-1 whitespace-nowrap text-[9px] text-white/45">{label}</span>
       </span>
     </span>
   )
 }
 
 function StatDivider() {
-  return <span className="h-6 w-px shrink-0 bg-white/10" />
+  return <span className="h-7 w-px shrink-0 bg-white/10" />
 }
 
 function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; delay?: number }) {
@@ -145,7 +145,7 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-white" />}
         </div>
         <div
-          className="flex shrink-0 items-center gap-3"
+          className="flex shrink-0 items-center gap-2.5"
           style={{ fontFamily: 'var(--font-plex-arabic)' }}
         >
           <StatCell icon={Languages} value={formatNumber(team.modCount)} label="إجمالي تعريبات" />
