@@ -26,7 +26,11 @@ const nextConfig: NextConfig = {
   // هناك، فنُضمّن قيم المعاينة وقت البناء. على Vercel لا يتغير شيء.
   env:
     process.env.NETLIFY === 'true'
-      ? { JWT_SECRET: process.env.JWT_SECRET ?? '' }
+      ? {
+          JWT_SECRET: process.env.JWT_SECRET ?? '',
+          DATABASE_URL: process.env.DATABASE_URL ?? '',
+          DIRECT_URL: process.env.DIRECT_URL ?? '',
+        }
       : undefined,
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production',
