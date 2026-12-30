@@ -31,6 +31,20 @@ export interface TeamListItem {
 const COVER_LIMIT = 3
 
 /**
+ * أغلفة المعاينة: صور من أصول المشروع نفسه (public/cards) لأن صور بيانات
+ * التجربة (public/trial/real) غير موجودة في المستودع. تُستخدم في المعاينة فقط،
+ * وفي الإنتاج تأتي الأغلفة من أغلفة تعريبات الفريق الحقيقية.
+ */
+const TRIAL_COVERS = [
+  '/cards/assassins-creed-syndicate-2015.webp',
+  '/cards/bioshock-infinite-2013.webp',
+  '/cards/life-is-strange-2015.webp',
+  '/cards/assassins-creed-syndicate-2015-mvnmxv6o.webp',
+  '/cards/bioshock-infinite-2013-mvy477iq.webp',
+  '/cards/bioshock-infinite-2013-mvy47upx.webp',
+]
+
+/**
  * نسخة المعاينة (TRIAL_MODE): تبني الفرق من بيانات التعريبات التجريبية نفسها
  * بدل قاعدة البيانات، فلا يُختلق اسم فريق ولا رقم من خارج البيانات.
  * تعطي الفرق الخمسة الموجودة في العيّنة فقط، وليست قائمة الإنتاج.
@@ -62,11 +76,9 @@ export function buildTrialTeams(): TeamListItem[] {
       rating: reviews > 0 ? weighted / reviews : 0,
       reviews,
       downloads: mods.reduce((sum, m) => sum + m.downloads, 0),
-      covers: [...mods]
-        .sort((a, b) => b.downloads - a.downloads)
-        .slice(0, COVER_LIMIT)
-        .map((m) => m.thumbnailUrl)
-        .filter((url) => Boolean(url)),
+      covers: [0, 1, 2].map(
+        (offset) => TRIAL_COVERS[(index * COVER_LIMIT + offset) % TRIAL_COVERS.length],
+      ),
     }
   })
 }

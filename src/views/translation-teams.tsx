@@ -28,141 +28,140 @@ interface TeamsResponse {
   data: TeamData[]
 }
 
-const PAGE_SIZE = 10
-
-/** شريط التقييم: المسافة تعبئة بنسبة الدرجة من ٥، والدرجة بجانبها. */
-function RatingBar({ value }: { value: number }) {
-  const pct = Math.max(0, Math.min(100, (value / 5) * 100))
-  return (
-    <div className="flex items-center gap-2" dir="ltr">
-      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-      </div>
-      <span className="w-8 text-xs font-semibold tabular-nums text-foreground">
-        {value > 0 ? value.toFixed(1) : '—'}
-      </span>
-    </div>
-  )
-}
+const PAGE_SIZE = 6
 
 /**
- * شريط أغلفة تعريبات الفريق. لا نعرض أي مربّع فارغ: لو لم تكن للفريق أغلفة،
- * أو فشل تحميل كل الأغلفة، يختفي الشريط بالكامل ويبقى الصف مضغوطًا.
+ * صورة تعريب واحد بحجمها الطبيعي. لا نعرض مربّعًا فارغًا: الصورة التي تفشل
+ * في التحميل تُسقط نفسها، ولو سقطت كلها يختفي شريط الأغلفة بالكامل.
  */
-function CoverStrip({ covers }: { covers: string[] }) {
-  const [failed, setFailed] = useState<string[]>([])
-  const working = covers.filter((cover) => !failed.includes(cover))
-
-  if (working.length === 0) return null
-
+function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
   return (
-    <div className="mt-1.5 flex gap-1.5 ps-9">
-      {working.map((cover) => (
-        <img
-          key={cover}
-          src={cover}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed((list) => [...list, cover])}
-          className="h-8 w-14 rounded object-cover"
-        />
-      ))}
-    </div>
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={onFail}
+      className="h-24 w-[168px] rounded-lg object-cover"
+    />
   )
 }
 
-function TeamRow({ team, rank }: { team: TeamData; rank: number }) {
+function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
+  const [failed, setFailed] = useState<string[]>([])
+  const covers = team.covers.filter((cover) => !failed.includes(cover))
   const initials = team.name.trim().slice(0, 2)
+
   return (
-    <div className="border-border/60 border-b px-3 py-2 last:border-0">
-      <div className="flex items-center gap-3">
-        <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
+    <article className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
+      <div className="flex items-start gap-3">
+        <span className="w-6 shrink-0 pt-1.5 text-xs tabular-nums text-muted-foreground">
           {String(rank).padStart(2, '0')}
         </span>
         {team.logoUrl ? (
-          <img src={team.logoUrl} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-md object-cover" />
+          <img
+            src={team.logoUrl}
+            alt=""
+            loading="lazy"
+            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+          />
         ) : (
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted font-bold text-[10px] text-muted-foreground">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted font-bold text-xs text-muted-foreground">
             {initials}
           </span>
         )}
-        <Link
-          href={`/teams/${team.slug}`}
-          className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground transition-colors hover:text-primary"
-        >
-          {team.name}
-        </Link>
-        <div className="w-28 shrink-0">
-          <RatingBar value={team.rating} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/teams/${team.slug}`}
+              className="truncate font-bold text-base text-foreground transition-colors hover:text-primary"
+            >
+              {team.name}
+            </Link>
+            {team.isOfficial && <Shield className="h-3.5 w-3.5 shrink-0 text-primary" />}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
+            <span className="flex items-center gap-1.5">
+              <span className="font-semibold text-foreground tabular-nums">
+                {team.rating > 0 ? team.rating.toFixed(1) : '—'}
+              </span>
+              <span className="text-[11px]">تقييم</span>
+            </span>
+            <span>
+              <span className="font-semibold text-foreground tabular-nums">
+                {formatNumber(team.reviews)}
+              </span>{' '}
+              مراجعة
+            </span>
+            <span>
+              <span className="font-semibold text-foreground tabular-nums">
+                {formatNumber(team.modCount)}
+              </span>{' '}
+              تعريب
+            </span>
+          </div>
         </div>
-        <span className="w-10 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
-          {formatNumber(team.reviews)}
-        </span>
-        <span className="w-12 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
-          {formatNumber(team.modCount)}
-        </span>
+        <div className="hidden shrink-0 pt-2 sm:block" dir="ltr">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
+            />
+          </div>
+        </div>
       </div>
-      <CoverStrip covers={team.covers} />
-    </div>
+
+      {covers.length > 0 && (
+        <div className="mt-3 flex gap-2 ps-9">
+          {covers.slice(0, 3).map((cover) => (
+            <CoverImage
+              key={cover}
+              src={cover}
+              onFail={() => setFailed((list) => [...list, cover])}
+            />
+          ))}
+        </div>
+      )}
+    </article>
   )
 }
 
-function TeamPanel({
+function TeamSection({
   title,
   subtitle,
   teams,
-  emptyText,
   icon: Icon,
 }: {
   title: string
   subtitle: string
   teams: TeamData[]
-  emptyText: string
   icon: typeof Shield
 }) {
   const [shown, setShown] = useState(PAGE_SIZE)
   const visible = teams.slice(0, shown)
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="border-border border-b px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-primary" />
-          <h2 className="text-base font-bold text-foreground">{title}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">
-            {formatNumber(teams.length)}
-          </span>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
+    <section>
+      <div className="mb-3 flex items-center gap-2">
+        <Icon className="h-4 w-4 text-primary" />
+        <h2 className="font-bold text-base text-foreground">{title}</h2>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+          {formatNumber(teams.length)}
+        </span>
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>
 
-      <div className="flex items-center gap-3 border-border/60 border-b bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
-        <span className="w-6 shrink-0">#</span>
-        <span className="flex-1">الفريق</span>
-        <span className="w-28 shrink-0 whitespace-nowrap">التقييم</span>
-        <span className="w-10 shrink-0 text-center whitespace-nowrap">مراجعات</span>
-        <span className="w-12 shrink-0 text-center whitespace-nowrap">تعريبات</span>
+      <div className="space-y-3">
+        {visible.map((team, index) => (
+          <TeamCard key={team.id} team={team} rank={index + 1} />
+        ))}
       </div>
-
-      {visible.length === 0 ? (
-        <div className="grid place-items-center px-4 py-10 text-center">
-          <Users className="mb-2 h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">{emptyText}</p>
-        </div>
-      ) : (
-        <div>
-          {visible.map((team, index) => (
-            <TeamRow key={team.id} team={team} rank={index + 1} />
-          ))}
-        </div>
-      )}
 
       {teams.length > shown && (
-        <div className="border-border border-t px-4 py-3 text-center">
+        <div className="mt-3 text-center">
           <button
             type="button"
             onClick={() => setShown((value) => value + PAGE_SIZE)}
-            className="rounded-lg border border-border px-4 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+            className="rounded-lg border border-border px-4 py-1.5 font-medium text-foreground text-sm transition-colors hover:border-primary/50 hover:text-primary"
           >
             عرض المزيد
           </button>
@@ -170,20 +169,6 @@ function TeamPanel({
       )}
     </section>
   )
-}
-
-const OFFICIAL_PANEL = {
-  title: 'الاستوديوهات الرسمية',
-  subtitle: 'شركات واستوديوهات توطين معتمدة تعمل رسميًا على تعريب الألعاب.',
-  emptyText: 'لا يوجد استوديو رسمي مطابق',
-  icon: Shield,
-}
-
-const COMMUNITY_PANEL = {
-  title: 'فرق المجتمع',
-  subtitle: 'فرق ومترجمون مستقلون يقدمون تعريباتهم للعبة تلو الأخرى.',
-  emptyText: 'لا يوجد فريق مطابق',
-  icon: Users,
 }
 
 export function TranslationTeamsPage() {
@@ -218,24 +203,22 @@ export function TranslationTeamsPage() {
 
   const official = filtered.filter((team) => team.isOfficial)
   const community = filtered.filter((team) => !team.isOfficial)
-
-  // عند الفلتر «الكل»: نعرض الجدولين جنبًا إلى جنب فقط لو كان فيهما صفوف.
-  // جدول بلا صفوف يختفي ولا يأخذ نصف الصفحة فارغًا.
   const showOfficial = kind !== 'community' && official.length > 0
   const showCommunity = kind !== 'official' && community.length > 0
-  const twoColumns = showOfficial && showCommunity
 
-  const mobileData = teams.map(({ id, slug, name, description, logoUrl, bannerUrl, isFeatured, isOfficial, modCount }) => ({
-    id,
-    slug,
-    name,
-    description,
-    logoUrl,
-    bannerUrl,
-    isFeatured,
-    isOfficial,
-    modCount,
-  }))
+  const mobileData = teams.map(
+    ({ id, slug, name, description, logoUrl, bannerUrl, isFeatured, isOfficial, modCount }) => ({
+      id,
+      slug,
+      name,
+      description,
+      logoUrl,
+      bannerUrl,
+      isFeatured,
+      isOfficial,
+      modCount,
+    }),
+  )
 
   const filters: { key: 'all' | 'official' | 'community'; label: string; count: number }[] = [
     { key: 'all', label: 'الكل', count: totals.teams },
@@ -257,8 +240,8 @@ export function TranslationTeamsPage() {
 
           {loading ? (
             <div className="space-y-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-16 animate-pulse rounded-lg bg-muted" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-32 animate-pulse rounded-xl bg-muted" />
               ))}
             </div>
           ) : (
@@ -269,11 +252,15 @@ export function TranslationTeamsPage() {
                   <div className="mt-0.5 text-xs text-muted-foreground">جهة تعريب</div>
                 </div>
                 <div className="rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="font-bold text-2xl tabular-nums">{formatNumber(totals.official)}</div>
+                  <div className="font-bold text-2xl tabular-nums">
+                    {formatNumber(totals.official)}
+                  </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">استوديو رسمي</div>
                 </div>
                 <div className="rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="font-bold text-2xl tabular-nums">{formatNumber(totals.community)}</div>
+                  <div className="font-bold text-2xl tabular-nums">
+                    {formatNumber(totals.community)}
+                  </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">فريق مجتمع</div>
                 </div>
               </div>
@@ -309,12 +296,24 @@ export function TranslationTeamsPage() {
                 </div>
               </div>
 
-              <div className={twoColumns ? 'grid gap-5 lg:grid-cols-2' : 'space-y-5'}>
+              <div className="space-y-6">
                 {showOfficial && (
-                  <TeamPanel key={`official-${query}`} {...OFFICIAL_PANEL} teams={official} />
+                  <TeamSection
+                    key={`official-${query}`}
+                    title="الاستوديوهات الرسمية"
+                    subtitle="شركات واستوديوهات توطين معتمدة تعمل رسميًا على تعريب الألعاب."
+                    teams={official}
+                    icon={Shield}
+                  />
                 )}
                 {showCommunity && (
-                  <TeamPanel key={`community-${query}`} {...COMMUNITY_PANEL} teams={community} />
+                  <TeamSection
+                    key={`community-${query}`}
+                    title="فرق المجتمع"
+                    subtitle="فرق ومترجمون مستقلون يقدمون تعريباتهم للعبة تلو الأخرى."
+                    teams={community}
+                    icon={Users}
+                  />
                 )}
                 {!showOfficial && !showCommunity && (
                   <div className="grid place-items-center rounded-xl border border-border bg-card px-4 py-14 text-center">
