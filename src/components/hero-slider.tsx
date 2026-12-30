@@ -244,7 +244,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
               {/* 3. بيانات هادئة فوق الزر، في كبسولة ناعمة تحميها من الصورة */}
               <div
-                className="relative mt-3 inline-flex max-w-full flex-nowrap items-center gap-x-1.5 overflow-x-auto whitespace-nowrap rounded-full bg-black/50 px-2 py-1.5 text-[10px] text-white/85 ring-1 ring-white/10 backdrop-blur-[3px] sm:mt-4 sm:gap-x-2 sm:px-2.5 sm:py-2 sm:text-[12px]"
+                className="relative mt-3 inline-flex max-w-full flex-nowrap items-center gap-x-1 overflow-x-auto whitespace-nowrap rounded-full bg-black/50 px-2 py-1.5 text-[10px] text-white/85 ring-1 ring-white/10 backdrop-blur-[3px] sm:mt-4 sm:gap-x-1.5 sm:px-2.5 sm:py-2 sm:text-[12px]"
                 style={{ boxShadow: '0 6px 22px rgba(0,0,0,0.35)' }}
               >
                 <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
