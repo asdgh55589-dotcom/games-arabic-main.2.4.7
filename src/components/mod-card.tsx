@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import Image from 'next/image'
+import { localCardArt } from '@/lib/local-card-art'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, useEffect, useMemo, useState } from 'react'
@@ -138,7 +139,8 @@ function galleryOf(mod: ModSummary): string[] {
   let list: string[] = []
   if (Array.isArray(raw)) list = raw.filter((x): x is string => typeof x === 'string')
   else if (typeof raw === 'string') list = raw.split(',').map((x) => x.trim()).filter(Boolean)
-  const cover = mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE
+  const cover =
+    localCardArt(mod.thumbnailUrl) || mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE
   return [cover, ...list.filter((x) => x !== cover)].slice(0, 4)
 }
 
