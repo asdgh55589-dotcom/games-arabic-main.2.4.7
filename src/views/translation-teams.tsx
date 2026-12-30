@@ -41,7 +41,7 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       alt=""
       loading="lazy"
       onError={onFail}
-      className="h-24 w-[168px] rounded-lg object-cover"
+      className="h-[84px] w-[150px] rounded-lg object-cover"
     />
   )
 }
@@ -62,10 +62,10 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
             src={team.logoUrl}
             alt=""
             loading="lazy"
-            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+            className="h-11 w-11 shrink-0 rounded-lg object-cover"
           />
         ) : (
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted font-bold text-xs text-muted-foreground">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-muted font-bold text-xs text-muted-foreground">
             {initials}
           </span>
         )}
@@ -147,7 +147,7 @@ function TeamSection({
       </div>
       <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>
 
-      <div className="space-y-3">
+      <div className="grid gap-3 xl:grid-cols-2">
         {visible.map((team, index) => (
           <TeamCard key={team.id} team={team} rank={index + 1} />
         ))}
