@@ -85,20 +85,37 @@ function StatCell({
   icon: Icon,
   value,
   label,
+  href,
 }: {
   icon: typeof Languages
   value: string
   label: string
+  href?: string
 }) {
-  return (
-    <span className="flex items-center gap-1.5">
+  const body = (
+    <>
       <Icon className="h-3.5 w-3.5 shrink-0 text-white" strokeWidth={1.75} />
       <span className="flex items-baseline gap-1 leading-none">
         <span className="font-semibold text-[12px] text-white tabular-nums">{value}</span>
-        <span className="whitespace-nowrap text-[10px] text-white/65">{label}</span>
+        <span className="whitespace-nowrap text-[10px] text-white/65 transition-colors group-hover/stat:text-white">
+          {label}
+        </span>
       </span>
-    </span>
+    </>
   )
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="group/stat flex items-center gap-1.5 rounded-full px-1 py-0.5 transition-opacity hover:opacity-75"
+      >
+        {body}
+      </Link>
+    )
+  }
+
+  return <span className="flex items-center gap-1.5">{body}</span>
 }
 
 function StatDivider() {
@@ -152,7 +169,12 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           className="flex shrink-0 items-center gap-2.5"
           style={{ fontFamily: 'var(--font-plex-arabic)' }}
         >
-          <StatCell icon={Languages} value={formatNumber(team.modCount)} label="تعريبات" />
+          <StatCell
+            icon={Languages}
+            value={formatNumber(team.modCount)}
+            label="تعريبات"
+            href={`/teams/${team.slug}?tab=mods`}
+          />
           <StatDivider />
           <span className="flex items-center gap-1.5" dir="ltr">
             <Stars value={team.rating} />
@@ -301,9 +323,39 @@ export function TranslationTeamsPage() {
           </header>
 
           {loading ? (
-            <div className="space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-32 animate-pulse rounded-xl bg-white/5" />
+            <div className="space-y-7">
+              <div className="flex justify-end">
+                <div className="h-9 w-full max-w-sm animate-pulse rounded-full bg-white/[0.06]" />
+              </div>
+              {[0, 1].map((section) => (
+                <div key={section}>
+                  <div className="mb-3 flex items-center gap-2">
+                    <div className="h-4 w-4 animate-pulse rounded bg-white/10" />
+                    <div className="h-4 w-36 animate-pulse rounded bg-white/10" />
+                    <div className="h-4 w-8 animate-pulse rounded-full bg-white/[0.07]" />
+                  </div>
+                  <div className="mb-4 h-3 w-72 animate-pulse rounded bg-white/[0.05]" />
+                  <div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
+                    {[0, 1, 2, 3].map((card) => (
+                      <div key={card}>
+                        <div className="flex h-[42px] animate-pulse items-center gap-3 rounded-full bg-white/[0.06] px-4">
+                          <div className="h-3 w-4 rounded bg-white/10" />
+                          <div className="h-7 w-7 rounded-full bg-white/10" />
+                          <div className="h-3 w-32 rounded bg-white/10" />
+                          <div className="ms-auto h-3 w-24 rounded bg-white/10" />
+                        </div>
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          {[0, 1, 2].map((cover) => (
+                            <div
+                              key={cover}
+                              className="aspect-video animate-pulse rounded-md bg-white/[0.05]"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           ) : (
@@ -340,9 +392,11 @@ export function TranslationTeamsPage() {
                   />
                 )}
                 {!showOfficial && !showCommunity && (
-                  <div className="grid place-items-center rounded-xl border border-white/10 bg-[#07080a] px-4 py-14 text-center">
-                    <Users className="mb-2 h-8 w-8 text-white/25" />
-                    <p className="text-sm text-white/50">لا توجد جهة مطابقة</p>
+                  <div className="flex flex-col items-center justify-center gap-3 px-4 py-24 text-center">
+                    <Users className="h-7 w-7 text-white" aria-hidden />
+                    <p className="text-sm text-white/50">
+                      لا توجد فريق بهذا الاسم، تأكد من كتابة الاسم بشكل صحيح
+                    </p>
                   </div>
                 )}
               </div>
