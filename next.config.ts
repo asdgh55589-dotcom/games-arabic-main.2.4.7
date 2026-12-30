@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   // Section 4 item 30: explicit (Next defaults true) — self-documents the
   // compression guarantee so a future default change can't silently disable it.
   compress: true,
+  // على Netlify: الوسيط (edge middleware) يقرأ المتغيرات وقت التشغيل، وهي غير متاحة
+  // هناك، فنُضمّن قيم المعاينة وقت البناء. على Vercel لا يتغير شيء.
+  env:
+    process.env.NETLIFY === 'true'
+      ? { JWT_SECRET: process.env.JWT_SECRET ?? '' }
+      : undefined,
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production',
   },
