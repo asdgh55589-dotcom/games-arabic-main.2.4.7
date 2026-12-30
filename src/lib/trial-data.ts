@@ -11,7 +11,7 @@ import { TRIAL_ART_SHOTS } from '@/lib/trial-art'
  * في مسارات القراءة فقط (الرئيسية + قائمة التعريبات) عند TRIAL_MODE = true.
  * إرجاعه إلى false يعيد الموقع لقراءة قاعدة البيانات كما هي.
  */
-export const TRIAL_MODE = true
+export const TRIAL_MODE = false
 
 
 const TEAMS = [
