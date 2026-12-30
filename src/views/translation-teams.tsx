@@ -177,18 +177,6 @@ export function TranslationTeamsPage() {
 
   const teams = useMemo(() => data?.data ?? [], [data])
 
-  const totals = useMemo(
-    () => ({
-      teams: teams.length,
-      official: teams.filter((team) => team.isOfficial).length,
-      community: teams.filter((team) => !team.isOfficial).length,
-      translations: teams.reduce((sum, team) => sum + team.modCount, 0),
-      reviews: teams.reduce((sum, team) => sum + team.reviews, 0),
-      downloads: teams.reduce((sum, team) => sum + team.downloads, 0),
-    }),
-    [teams],
-  )
-
   const filtered = useMemo(() => {
     const q = query.trim()
     return q ? teams.filter((team) => team.name.includes(q)) : teams
@@ -233,7 +221,18 @@ export function TranslationTeamsPage() {
           .ga-in { animation: none; }
         }
       `}</style>
-      <div className="hidden lg:block">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          backgroundImage: "url('/teams-bg.webp')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          opacity: 0.5,
+        }}
+      />
+      <div className="relative z-10 hidden lg:block">
         <div className="mx-auto w-full max-w-[1800px] px-4 py-8 lg:px-8" dir="rtl">
           <header className="ga-in mb-6">
             <h1 className="ga-gloss font-bold text-3xl tracking-tight">
@@ -290,32 +289,13 @@ export function TranslationTeamsPage() {
                   </div>
                 )}
               </div>
-
-              <div className="ga-in mt-6 grid grid-cols-3 gap-3 rounded-xl border border-white/10 bg-[#07080a] px-4 py-4">
-                <div className="text-center">
-                  <div className="ga-gloss font-bold text-xl tabular-nums">
-                    {formatNumber(totals.translations)}
-                  </div>
-                  <div className="mt-0.5 text-white/45 text-xs">تعريب منشور</div>
-                </div>
-                <div className="text-center">
-                  <div className="ga-gloss font-bold text-xl tabular-nums">
-                    {formatNumber(totals.reviews)}
-                  </div>
-                  <div className="mt-0.5 text-white/45 text-xs">تقييم من الزوار</div>
-                </div>
-                <div className="text-center">
-                  <div className="ga-gloss font-bold text-xl tabular-nums">
-                    {formatNumber(totals.downloads)}
-                  </div>
-                  <div className="mt-0.5 text-white/45 text-xs">تحميل</div>
-                </div>
-              </div>
             </>
           )}
         </div>
       </div>
-      <TeamsMobile data={mobileData} loading={loading} />
+      <div className="relative z-10">
+        <TeamsMobile data={mobileData} loading={loading} />
+      </div>
     </>
   )
 }
