@@ -229,15 +229,6 @@ export function TranslationTeamsPage() {
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
-          opacity: 0.5,
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(4,5,9,0.72) 0%, rgba(4,5,9,0.58) 45%, rgba(4,5,9,0.78) 100%)',
         }}
       />
       <div className="relative z-10 hidden lg:block">
