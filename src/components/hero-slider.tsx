@@ -337,31 +337,35 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
           </div>
 
+          {/* ===== مؤشر الشرائح — على يسار الهيرو، رأسي من الأسفل للأعلى ===== */}
           <div
-            className="pointer-events-auto absolute bottom-5 right-6 flex items-center gap-2 sm:bottom-6 sm:right-10 lg:right-16"
+            className="pointer-events-auto absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2 sm:left-5 lg:left-7"
             dir="ltr"
           >
             <span
-              className="mr-1 hidden text-xs font-black tabular-nums text-white/70 sm:inline"
+              className="hidden text-[10px] font-black tabular-nums text-white/70 sm:inline"
               style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
             >
               {String(active + 1).padStart(2, '0')}
               <span className="mx-0.5 text-white/30">/</span>
               <span className="text-white/40">{String(slides.length).padStart(2, '0')}</span>
             </span>
-            {slides.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => goTo(i)}
-                aria-label={`الانتقال للشريحة ${i + 1}`}
-                className="rounded-full transition-all duration-300"
-                style={{
-                  width: i === active ? '22px' : '6px',
-                  height: '6px',
-                  backgroundColor: i === active ? color : 'rgba(255,255,255,0.22)',
-                }}
-              />
-            ))}
+            {/* col-reverse: الشريحة الأولى في الأسفل، والبقية تصعد لفوق */}
+            <div className="flex flex-col-reverse items-center gap-1.5">
+              {slides.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => goTo(i)}
+                  aria-label={`الانتقال للشريحة ${i + 1}`}
+                  className="rounded-full transition-all duration-300"
+                  style={{
+                    width: '6px',
+                    height: i === active ? '22px' : '6px',
+                    backgroundColor: i === active ? color : 'rgba(255,255,255,0.22)',
+                  }}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>
