@@ -52,9 +52,10 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
   const initials = team.name.trim().slice(0, 2)
 
   return (
-    <article className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
-      <div className="flex items-center gap-3">
-        <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
+    <>
+      <div className="rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40">
+        <div className="flex items-center gap-3">
+          <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
           {String(rank).padStart(2, '0')}
         </span>
         {team.logoUrl ? (
@@ -104,19 +105,16 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
           </span>
         </div>
       </div>
+    </div>
 
-      {covers.length > 0 && (
-        <div className="mt-3 flex gap-2 ps-9">
-          {covers.slice(0, 3).map((cover) => (
-            <CoverImage
-              key={cover}
-              src={cover}
-              onFail={() => setFailed((list) => [...list, cover])}
-            />
-          ))}
-        </div>
-      )}
-    </article>
+    {covers.length > 0 && (
+      <div className="mt-2 flex gap-2">
+        {covers.slice(0, 3).map((cover) => (
+          <CoverImage key={cover} src={cover} onFail={() => setFailed((list) => [...list, cover])} />
+        ))}
+      </div>
+    )}
+    </>
   )
 }
 
@@ -145,7 +143,7 @@ function TeamSection({
       </div>
       <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>
 
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
         {visible.map((team, index) => (
           <TeamCard key={team.id} team={team} rank={index + 1} />
         ))}
