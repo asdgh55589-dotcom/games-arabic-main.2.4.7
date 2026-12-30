@@ -1,0 +1,12 @@
+# إعدادات Netlify لبيئات المعاينة فقط (الإنتاج على Vercel)
+[build]
+  command = "npx prisma generate && npx next build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
