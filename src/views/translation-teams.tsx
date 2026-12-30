@@ -163,7 +163,7 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
             <span className="font-semibold text-[12px] text-white/80 tabular-nums">
               {percent}%
             </span>
-            <span className="text-[10px] text-white/45" dir="rtl">
+            <span className="text-[10px] text-white/45" dir="ltr">
               ({formatNumber(team.reviews)} تقييم)
             </span>
           </span>
