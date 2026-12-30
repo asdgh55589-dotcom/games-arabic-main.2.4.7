@@ -41,7 +41,7 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       alt=""
       loading="lazy"
       onError={onFail}
-      className="h-[84px] w-[150px] rounded-lg object-cover"
+      className="aspect-video w-full rounded-md object-cover"
     />
   )
 }
@@ -53,9 +53,15 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
 
   return (
     <div>
-      <div className="rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40">
+      <div
+        className="rounded-lg border border-white/10 px-3 py-2 transition-colors hover:border-white/25"
+        style={{
+          background:
+            'linear-gradient(90deg, #07080a 0%, #171a20 50%, #07080a 100%)',
+        }}
+      >
         <div className="flex items-center gap-3">
-          <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
+          <span className="w-5 shrink-0 text-[11px] text-white/40 tabular-nums">
           {String(rank).padStart(2, '0')}
         </span>
         {team.logoUrl ? (
@@ -63,42 +69,42 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
             src={team.logoUrl}
             alt=""
             loading="lazy"
-            className="h-11 w-11 shrink-0 rounded-lg object-cover"
+            className="h-9 w-9 shrink-0 rounded-md object-cover"
           />
         ) : (
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-muted font-bold text-xs text-muted-foreground">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-white/10 font-bold text-[10px] text-white/70">
             {initials}
           </span>
         )}
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Link
             href={`/teams/${team.slug}`}
-            className="truncate font-bold text-base text-foreground transition-colors hover:text-primary"
+            className="truncate font-bold text-foreground text-sm transition-colors hover:text-primary"
           >
             {team.name}
           </Link>
-          {team.isOfficial && <Shield className="h-3.5 w-3.5 shrink-0 text-primary" />}
+          {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-primary" />}
         </div>
-        <div className="flex shrink-0 items-center gap-4 text-muted-foreground text-xs">
+        <div className="flex shrink-0 items-center gap-3 text-[11px] text-white/55">
           <span className="flex items-center gap-2" dir="ltr">
-            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+            <span className="h-1 w-16 overflow-hidden rounded-full bg-white/15">
               <span
-                className="block h-full rounded-full bg-primary"
+                className="block h-full rounded-full bg-white"
                 style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
               />
             </span>
-            <span className="font-semibold text-foreground tabular-nums">
+            <span className="font-semibold text-white tabular-nums">
               {team.rating > 0 ? team.rating.toFixed(1) : '—'}
             </span>
           </span>
           <span className="whitespace-nowrap">
-            <span className="font-semibold text-foreground tabular-nums">
+            <span className="font-semibold text-white tabular-nums">
               {formatNumber(team.reviews)}
             </span>{' '}
             مراجعة
           </span>
           <span className="whitespace-nowrap">
-            <span className="font-semibold text-foreground tabular-nums">
+            <span className="font-semibold text-white tabular-nums">
               {formatNumber(team.modCount)}
             </span>{' '}
             تعريب
@@ -108,7 +114,7 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
     </div>
 
     {covers.length > 0 && (
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 grid grid-cols-3 gap-2">
         {covers.slice(0, 3).map((cover) => (
           <CoverImage key={cover} src={cover} onFail={() => setFailed((list) => [...list, cover])} />
         ))}
