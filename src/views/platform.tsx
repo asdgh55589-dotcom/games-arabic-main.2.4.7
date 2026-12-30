@@ -93,7 +93,7 @@ export function PlatformPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6" dir="rtl">
+    <div className="mx-auto w-full px-4 py-8 lg:px-6" dir="rtl">
       {/* رأس القسم والفلاتر في شريط واحد */}
       <section className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
         <div className="flex items-start gap-3 p-4 sm:p-5">
