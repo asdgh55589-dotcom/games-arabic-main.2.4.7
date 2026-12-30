@@ -41,7 +41,7 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       alt=""
       loading="lazy"
       onError={onFail}
-      className="aspect-video w-full rounded-md object-cover transition duration-500 hover:brightness-110"
+      className="aspect-video w-full rounded-md object-cover shadow-[0_2px_12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 transition duration-500 hover:brightness-110"
     />
   )
 }
@@ -230,6 +230,14 @@ export function TranslationTeamsPage() {
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
           opacity: 0.5,
+        }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(4,5,9,0.72) 0%, rgba(4,5,9,0.58) 45%, rgba(4,5,9,0.78) 100%)',
         }}
       />
       <div className="relative z-10 hidden lg:block">
