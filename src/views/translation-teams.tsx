@@ -52,7 +52,7 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
   const initials = team.name.trim().slice(0, 2)
 
   return (
-    <>
+    <div>
       <div className="rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40">
         <div className="flex items-center gap-3">
           <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -114,7 +114,7 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
         ))}
       </div>
     )}
-    </>
+    </div>
   )
 }
 
