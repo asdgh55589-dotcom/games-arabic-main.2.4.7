@@ -45,27 +45,36 @@ function RatingBar({ value }: { value: number }) {
   )
 }
 
-/** غلاف تعريب واحد — لو تعذّر تحميل الصورة يظهر مربّع محايد بدل أيقونة مكسورة. */
-function CoverThumb({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) {
-    return <span className="h-9 w-16 rounded bg-muted" />
-  }
+/**
+ * شريط أغلفة تعريبات الفريق. لا نعرض أي مربّع فارغ: لو لم تكن للفريق أغلفة،
+ * أو فشل تحميل كل الأغلفة، يختفي الشريط بالكامل ويبقى الصف مضغوطًا.
+ */
+function CoverStrip({ covers }: { covers: string[] }) {
+  const [failed, setFailed] = useState<string[]>([])
+  const working = covers.filter((cover) => !failed.includes(cover))
+
+  if (working.length === 0) return null
+
   return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="h-9 w-16 rounded object-cover"
-    />
+    <div className="mt-1.5 flex gap-1.5 ps-9">
+      {working.map((cover) => (
+        <img
+          key={cover}
+          src={cover}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed((list) => [...list, cover])}
+          className="h-8 w-14 rounded object-cover"
+        />
+      ))}
+    </div>
   )
 }
 
 function TeamRow({ team, rank }: { team: TeamData; rank: number }) {
   const initials = team.name.trim().slice(0, 2)
   return (
-    <div className="border-border/60 border-b px-3 py-3 last:border-0">
+    <div className="border-border/60 border-b px-3 py-2 last:border-0">
       <div className="flex items-center gap-3">
         <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">
           {String(rank).padStart(2, '0')}
@@ -93,13 +102,7 @@ function TeamRow({ team, rank }: { team: TeamData; rank: number }) {
           {formatNumber(team.modCount)}
         </span>
       </div>
-      {team.covers.length > 0 && (
-        <div className="mt-2 flex gap-1.5 ps-9">
-          {team.covers.map((cover) => (
-            <CoverThumb key={cover} src={cover} />
-          ))}
-        </div>
-      )}
+      <CoverStrip covers={team.covers} />
     </div>
   )
 }
@@ -169,6 +172,20 @@ function TeamPanel({
   )
 }
 
+const OFFICIAL_PANEL = {
+  title: 'الاستوديوهات الرسمية',
+  subtitle: 'شركات واستوديوهات توطين معتمدة تعمل رسميًا على تعريب الألعاب.',
+  emptyText: 'لا يوجد استوديو رسمي مطابق',
+  icon: Shield,
+}
+
+const COMMUNITY_PANEL = {
+  title: 'فرق المجتمع',
+  subtitle: 'فرق ومترجمون مستقلون يقدمون تعريباتهم للعبة تلو الأخرى.',
+  emptyText: 'لا يوجد فريق مطابق',
+  icon: Users,
+}
+
 export function TranslationTeamsPage() {
   useDocumentTitle('فرق التعريب')
   const { data, loading } = useFetch<TeamsResponse>('/api/teams')
@@ -201,6 +218,13 @@ export function TranslationTeamsPage() {
 
   const official = filtered.filter((team) => team.isOfficial)
   const community = filtered.filter((team) => !team.isOfficial)
+
+  // عند الفلتر «الكل»: نعرض الجدولين جنبًا إلى جنب فقط لو كان فيهما صفوف.
+  // جدول بلا صفوف يختفي ولا يأخذ نصف الصفحة فارغًا.
+  const showOfficial = kind !== 'community' && official.length > 0
+  const showCommunity = kind !== 'official' && community.length > 0
+  const twoColumns = showOfficial && showCommunity
+
   const mobileData = teams.map(({ id, slug, name, description, logoUrl, bannerUrl, isFeatured, isOfficial, modCount }) => ({
     id,
     slug,
@@ -285,50 +309,20 @@ export function TranslationTeamsPage() {
                 </div>
               </div>
 
-              {kind !== 'official' && (
-                <div className={kind === 'all' ? 'grid gap-5 lg:grid-cols-2' : ''}>
-                  {kind === 'all' ? (
-                    <>
-                      <TeamPanel
-                        key={`official-${query}`}
-                        title="الاستوديوهات الرسمية"
-                        subtitle="شركات واستوديوهات توطين معتمدة تعمل رسميًا على تعريب الألعاب."
-                        teams={official}
-                        emptyText="لا يوجد استوديو رسمي مطابق"
-                        icon={Shield}
-                      />
-                      <TeamPanel
-                        key={`community-${query}`}
-                        title="فرق المجتمع"
-                        subtitle="فرق ومترجمون مستقلون يقدمون تعريباتهم للعبة تلو الأخرى."
-                        teams={community}
-                        emptyText="لا يوجد فريق مطابق"
-                        icon={Users}
-                      />
-                    </>
-                  ) : (
-                    <TeamPanel
-                      key={`community-${query}`}
-                      title="فرق المجتمع"
-                      subtitle="فرق ومترجمون مستقلون يقدمون تعريباتهم للعبة تلو الأخرى."
-                      teams={community}
-                      emptyText="لا يوجد فريق مطابق"
-                      icon={Users}
-                    />
-                  )}
-                </div>
-              )}
-
-              {kind === 'official' && (
-                <TeamPanel
-                  key={`official-${query}`}
-                  title="الاستوديوهات الرسمية"
-                  subtitle="شركات واستوديوهات توطين معتمدة تعمل رسميًا على تعريب الألعاب."
-                  teams={official}
-                  emptyText="لا يوجد استوديو رسمي مطابق"
-                  icon={Shield}
-                />
-              )}
+              <div className={twoColumns ? 'grid gap-5 lg:grid-cols-2' : 'space-y-5'}>
+                {showOfficial && (
+                  <TeamPanel key={`official-${query}`} {...OFFICIAL_PANEL} teams={official} />
+                )}
+                {showCommunity && (
+                  <TeamPanel key={`community-${query}`} {...COMMUNITY_PANEL} teams={community} />
+                )}
+                {!showOfficial && !showCommunity && (
+                  <div className="grid place-items-center rounded-xl border border-border bg-card px-4 py-14 text-center">
+                    <Users className="mb-2 h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm text-muted-foreground">لا توجد جهة مطابقة</p>
+                  </div>
+                )}
+              </div>
 
               <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-border bg-card px-4 py-4">
                 <div className="text-center">
