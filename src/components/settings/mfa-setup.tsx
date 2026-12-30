@@ -111,7 +111,7 @@ export function MfaSetup({ onEnabled }: { onEnabled: () => void }) {
           <div className="flex items-start gap-2 text-sm">
             <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p className="leading-7">
-              الخطوة ١: افتح تطبيق المصادقة (Google Authenticator أو Authy) وامسح الرمز — أو أدخل
+              الخطوة 1: افتح تطبيق المصادقة (Google Authenticator أو Authy) وامسح الرمز — أو أدخل
               المفتاح يدوياً.
             </p>
           </div>
@@ -132,7 +132,7 @@ export function MfaSetup({ onEnabled }: { onEnabled: () => void }) {
           )}
           <form onSubmit={verify} className="space-y-3">
             <label className="block text-sm font-bold" htmlFor="mfa-setup-code">
-              الخطوة ٢: أدخل الرمز المكوّن من 6 أرقام من التطبيق
+              الخطوة 2: أدخل الرمز المكوّن من 6 أرقام من التطبيق
             </label>
             <Input
               id="mfa-setup-code"
@@ -157,7 +157,7 @@ export function MfaSetup({ onEnabled }: { onEnabled: () => void }) {
         <div className="space-y-4">
           <p className="flex items-start gap-2 text-sm leading-7">
             <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-green-600" />
-            تم التفعيل! الخطوة ٣: احفظ رموز الاسترداد العشرة — كل رمز يُستخدم مرة واحدة عند فقدان
+            تم التفعيل! الخطوة 3: احفظ رموز الاسترداد العشرة — كل رمز يُستخدم مرة واحدة عند فقدان
             هاتفك.
           </p>
           <div dir="ltr" className="grid grid-cols-2 gap-2 font-mono text-xs">

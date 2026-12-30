@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     if (sentLastHour >= RESEND_MAX_PER_HOUR) {
       return fail(
         'RESEND_LIMITED',
-        'تجاوزت الحد الأقصى لإعادة الإرسال (٣ في الساعة)، حاول لاحقاً',
+        'تجاوزت الحد الأقصى لإعادة الإرسال (3 في الساعة)، حاول لاحقاً',
         429,
       )
     }

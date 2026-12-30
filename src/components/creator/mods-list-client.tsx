@@ -144,7 +144,7 @@ export function ModsListClient({
   const { dict, locale } = useStudioLanguage()
   const { user } = useAuth()
   useRealtimeSync({ userId: user?.id ?? null })
-  const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
 
   const [status, setStatus] = useState(initialStatus || 'all')
   const [query, setQuery] = useState(initialQuery || '')
@@ -386,7 +386,7 @@ function ModCard({
   onAction: (id: string, action: string) => void
 }) {
   const { dict, locale } = useStudioLanguage()
-  const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
   const meta = STATUS_META[mod.workflowStatus] || STATUS_META.DRAFT
   const StatusIcon = meta.icon
 

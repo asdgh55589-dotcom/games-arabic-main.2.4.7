@@ -16,6 +16,7 @@
 export interface Author {
   id: string
   username: string
+  displayName?: string | null
   email?: string
   avatarUrl: string | null
   bannerUrl: string | null
@@ -25,6 +26,8 @@ export interface Author {
   specialRoles: string
   qualityScore: number
   joinedAt: string | Date
+  /** عدد التعريبات المنشورة للناشر — يوفّره مسار الرئيسية فقط (اختياري). */
+  publishedCount?: number
 }
 
 export interface GameSummary {

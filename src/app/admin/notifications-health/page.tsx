@@ -191,7 +191,7 @@ export default function NotificationsHealthPage() {
                         {failure.lastError}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(failure.updatedAt).toLocaleString('ar')}
+                        {new Date(failure.updatedAt).toLocaleString('ar-u-nu-latn')}
                       </td>
                       <td className="px-4 py-3">
                         {/* الزر داخل span لأن Radix لا يفعّل التلميح على زر معطّل */}

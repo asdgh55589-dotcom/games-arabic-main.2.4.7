@@ -133,7 +133,7 @@ export default async function LevelPage({ params }: { params: Promise<{ user: st
                     </div>
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(entry.createdAt).toLocaleDateString('ar-EG')}
+                    {new Date(entry.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                   </div>
                 </div>
               ))}

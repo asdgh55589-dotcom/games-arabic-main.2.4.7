@@ -42,7 +42,7 @@ function generateAlertTemplate(data: InactiveAlertData): string {
             (user) => `
           <div class="user-item">
             <strong>${user.username}</strong> - ${user.email}<br>
-            آخر دخول: ${user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString('ar') : 'لم يسجل دخول'}<br>
+            آخر دخول: ${user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString('ar-u-nu-latn') : 'لم يسجل دخول'}<br>
             التعريبات: ${user.modCount} | التحميلات: ${user.totalDownloads.toLocaleString()}
           </div>
         `,

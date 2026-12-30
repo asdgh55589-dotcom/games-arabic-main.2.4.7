@@ -9,6 +9,7 @@ import { CreatorLeaderboardCard } from '@/components/creator-leaderboard-card'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { HeroSlider } from '@/components/hero-slider'
 import { HomeSidebar } from '@/components/home-sidebar'
+import { HeroSkeleton } from '@/components/hero-skeleton'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { NewsFeatured } from '@/components/news-featured'
 import { NewsTicker } from '@/components/news-ticker'
@@ -20,8 +21,10 @@ import { formatNumber } from '@/lib/format'
 import { reportError } from '@/lib/error-reporting'
 import { HOME_TEAMS_STALE_MS, normalizeHomeData } from '@/lib/home-data'
 import { getSectionIcon } from '@/lib/section-icons'
+import { PLATFORM_KEY_MAP, getPlatformColor } from '@/lib/constants/platforms'
 import type { HomeData, ModSummary } from '@/lib/types'
 import { HomeMobile } from './home-mobile'
+import { HOME_VARIANTS } from './home-variants'
 
 // Section 4 item 24: ads pull sanitize-html (~150KB) and are below-fold +
 // client-fetched — keep them out of the first-paint bundle.
@@ -161,6 +164,15 @@ export function HomePage() {
   // Fix 1 (LEDA-14): coerce nullable/malformed payloads to safe defaults —
   // downstream `.length` / `.slice` / `.map` calls can never crash.
   const homeData = normalizeHomeData(data?.data)
+
+  // Design directions under review: ?home=a|b|c renders one of the alternate
+  // compositions from home-variants.tsx. Read from the URL on the client so the
+  // page keeps its static/ISR behaviour instead of going dynamic.
+  const [variant, setVariant] = useState<string | null>(null)
+  useEffect(() => {
+    setVariant(new URLSearchParams(window.location.search).get('home'))
+  }, [])
+  const VariantView = variant ? HOME_VARIANTS[variant as keyof typeof HOME_VARIANTS] : null
   const sidebarRef = useRef<HTMLDivElement>(null)
 
   // R11 — نفس الأرقام كانت تُعرض مرتين: مرة داخل بطاقات أقسام المنصات
@@ -238,7 +250,14 @@ export function HomePage() {
       .then((json) => {
         if (cancelled) return
         if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
-          setSections(json.data)
+          // ترتيب الأقسام كما في الهيكل العظمي بالضبط، حتى لا يتغيّر الترتيب بعد التحميل
+          const skeletonOrder = new Map(FALLBACK_SECTIONS.map((sec, idx) => [sec.key, idx]))
+          const ordered = [...json.data].sort((a: SectionItem, b: SectionItem) => {
+            const ai = skeletonOrder.has(a.key) ? (skeletonOrder.get(a.key) as number) : 99
+            const bi = skeletonOrder.has(b.key) ? (skeletonOrder.get(b.key) as number) : 99
+            return ai - bi
+          })
+          setSections(ordered)
         }
       })
       .catch((err: unknown) => {
@@ -252,6 +271,17 @@ export function HomePage() {
       cancelled = true
     }
   }, [homeSettled])
+
+  if (VariantView) {
+    return (
+      <VariantView
+        data={homeData as unknown as Parameters<typeof VariantView>[0]['data']}
+        sections={sections}
+        loading={loading}
+        showSkeleton={showSkeleton}
+      />
+    )
+  }
 
   return (
     <>
@@ -282,7 +312,7 @@ export function HomePage() {
           ) : null}
           {/* ===== Hero Slider — شريط متحرك يعرض أحدث التعريبات ===== */}
           {showSkeleton ? (
-            <div className="h-[clamp(360px,52vh,580px)] w-full animate-pulse bg-secondary" />
+            <HeroSkeleton />
           ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
             <ErrorBoundary label="hero slider" fallback={null}>
               <HeroSlider slides={homeData.latestMods} />
@@ -354,7 +384,11 @@ export function HomePage() {
                   if (isEmpty && !loading) return null
                   const showDivider = firstSectionRendered
                   firstSectionRendered = true
-                  const Icon = getSectionIcon(section.icon)
+                  const Icon = getSectionIcon(section.icon, section.slug || section.key)
+                  // لون القسم من هوية المنصة نفسها، حتى يبقى نفس اللون قبل وبعد تحميل البيانات
+                  const sectionColor = PLATFORM_KEY_MAP[(section.key || '').toUpperCase()]
+                    ? getPlatformColor(section.key)
+                    : section.color
                   return (
                     <section key={section.id} className={showDivider ? 'pt-4' : 'pt-2'}>
                       <div className="mb-3 flex items-center justify-between border-b-[3px] border-border pb-3">
@@ -363,12 +397,12 @@ export function HomePage() {
                             className="section-glow relative w-1 self-stretch rounded-full"
                             style={
                               {
-                                backgroundColor: section.color,
-                                '--glow-color': section.color,
+                                backgroundColor: sectionColor,
+                                '--glow-color': sectionColor,
                               } as React.CSSProperties
                             }
                           />
-                          <Icon width={20} height={20} color={section.color} />
+                          <Icon width={20} height={20} color={sectionColor} />
                           <h2 className="text-2xl font-black uppercase tracking-wider text-foreground">
                             {section.name}
                           </h2>
@@ -378,14 +412,14 @@ export function HomePage() {
                           variant="outline"
                           size="sm"
                           className="shrink-0 border-[2px] border-border font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] platform-hover-btn min-h-[44px]"
-                          style={{ '--platform-color': section.color } as React.CSSProperties}
+                          style={{ '--platform-color': sectionColor } as React.CSSProperties}
                         >
                           <Link href={`/platform/${section.key}`}>
                             عرض الكل <ArrowLeft className="mr-1.5 h-4 w-4" />
                           </Link>
                         </Button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
+                      <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
                         {showSkeleton ? (
                           Array.from({ length: 10 }).map((_, i) => <ModCardSkeleton key={i} />)
                         ) : isEmpty ? (
@@ -414,7 +448,7 @@ export function HomePage() {
                     ? Array.from({ length: 6 }).map((_, i) => (
                         <div
                           key={i}
-                          className="h-24 animate-pulse bg-secondary border-[3px] border-border sm:h-28"
+                          className="skeleton-sweep relative h-24 overflow-hidden bg-secondary border-[3px] border-border sm:h-28"
                         />
                       ))
                     : homeData?.topSeries?.slice(0, 6).map((s) => (

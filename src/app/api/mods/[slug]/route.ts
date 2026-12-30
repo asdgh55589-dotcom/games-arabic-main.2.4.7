@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger'
 import { authorPublicSelect, categoryCardSelect, gameDetailSelect } from '@/lib/prisma-selects'
 import { rateLimit } from '@/lib/rate-limit'
 import { hasRoleAtLeast } from '@/lib/roles'
+import { buildTrialDetail, findTrialMod, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/mods/[slug] - single mod by slug
 //
@@ -16,6 +17,16 @@ import { hasRoleAtLeast } from '@/lib/roles'
 // from inflating view counts before a human actually visits the page.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
+
+  // ==== صفحة تفاصيل تجريبية (TRIAL_MODE): تُبنى من الـ fixture، بلا قاعدة بيانات ====
+  if (TRIAL_MODE) {
+    const trialMod = findTrialMod(slug)
+    if (trialMod) {
+      return ok(serialize(buildTrialDetail(trialMod)), {
+        headers: { 'Cache-Control': 'no-store' },
+      })
+    }
+  }
 
   // R10 — حدّ معدل على هذا المسار.
   // السبب: المسار يكتب عدّاد المشاهدات، ومسار /api/mods* مستثنى من فحص حظر

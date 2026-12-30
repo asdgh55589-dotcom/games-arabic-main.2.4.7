@@ -227,7 +227,7 @@ export function FilesManager({
                       {showUploader && <td className="px-4 py-3">{f.user?.username || '—'}</td>}
                       <td className="px-4 py-3">{f.mod?.name || '—'}</td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(f.createdAt).toLocaleDateString('ar')}
+                        {new Date(f.createdAt).toLocaleDateString('ar-u-nu-latn')}
                       </td>
                     </tr>
                   ))}

@@ -200,7 +200,7 @@ export default async function CreatorsPage({ searchParams }: PageProps) {
     publishedMods: allCreators.reduce((sum, u) => sum + u.mods.length, 0),
     downloads: allCreators
       .reduce((sum, u) => sum + u.mods.reduce((s, m) => s + (m.downloads || 0), 0), 0)
-      .toLocaleString('ar-EG'),
+      .toLocaleString('ar-EG-u-nu-latn'),
     banned: allCreators.filter((u) => u.banStatus?.startsWith('banned')).length,
   }
 

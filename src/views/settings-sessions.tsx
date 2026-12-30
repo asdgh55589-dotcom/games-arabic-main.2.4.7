@@ -67,7 +67,7 @@ function formatTime(date: string | Date): string {
   if (diffH < 24) return `قبل ${diffH} ساعة`
   const diffD = Math.floor(diffH / 24)
   if (diffD < 7) return `قبل ${diffD} يوم`
-  return d.toLocaleDateString('ar-EG')
+  return d.toLocaleDateString('ar-EG-u-nu-latn')
 }
 
 export default function SessionsView() {

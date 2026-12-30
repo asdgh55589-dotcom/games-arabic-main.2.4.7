@@ -254,7 +254,7 @@ export function OnboardingPage() {
                 </p>
               )}
               {usernameState === 'invalid' && (
-                <p className="mt-1 text-xs text-destructive">حروف إنجليزية وأرقام و _ - فقط (٣ أحرف على الأقل)</p>
+                <p className="mt-1 text-xs text-destructive">حروف إنجليزية وأرقام و _ - فقط (3 أحرف على الأقل)</p>
               )}
             </div>
             <Button
@@ -304,7 +304,7 @@ export function OnboardingPage() {
             )}
             <div>
               <label className="mb-1 block text-sm font-medium" htmlFor="ob-pass">
-                كلمة المرور (٨ أحرف على الأقل)
+                كلمة المرور (8 أحرف على الأقل)
               </label>
               <Input
                 id="ob-pass"

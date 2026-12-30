@@ -863,14 +863,14 @@ export function UserActions({
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">تاريخ الانضمام</div>
                 <div className="text-sm">
-                  {user.createdAt ? new Date(user.createdAt).toLocaleDateString('ar-EG') : '—'}
+                  {user.createdAt ? new Date(user.createdAt).toLocaleDateString('ar-EG-u-nu-latn') : '—'}
                 </div>
               </div>
               <div className="rounded-lg border p-3">
                 <div className="text-xs text-muted-foreground">آخر دخول</div>
                 <div className="text-sm">
                   {user.lastLoginAt
-                    ? new Date(user.lastLoginAt).toLocaleDateString('ar-EG')
+                    ? new Date(user.lastLoginAt).toLocaleDateString('ar-EG-u-nu-latn')
                     : 'لم يدخل بعد'}
                 </div>
               </div>

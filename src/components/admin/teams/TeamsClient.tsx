@@ -398,7 +398,7 @@ export function TeamsClient() {
       label: 'التحميلات',
       sortable: true,
       render: (team) => (
-        <span className="font-medium">{team.totalDownloads.toLocaleString('ar-EG')}</span>
+        <span className="font-medium">{team.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</span>
       ),
     },
     {
@@ -411,7 +411,7 @@ export function TeamsClient() {
       key: 'createdAt',
       label: 'تاريخ الإنشاء',
       sortable: true,
-      render: (team) => new Date(team.createdAt).toLocaleDateString('ar-EG'),
+      render: (team) => new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn'),
     },
     {
       key: 'status',

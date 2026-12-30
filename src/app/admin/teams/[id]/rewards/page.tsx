@@ -156,7 +156,7 @@ export default function TeamRewardsPage({ params }: { params: Promise<{ id: stri
                 {rewards.transactions.map((tx) => (
                   <tr key={tx.id} className="border-t">
                     <td className="px-4 py-3 text-muted-foreground">
-                      {new Date(tx.createdAt).toLocaleDateString('ar-SA')}
+                      {new Date(tx.createdAt).toLocaleDateString('ar-SA-u-nu-latn')}
                     </td>
                     <td className="px-4 py-3">{tx.reason}</td>
                     <td className="px-4 py-3 font-bold">

@@ -4,25 +4,35 @@ import { X } from 'lucide-react'
 import Link from 'next/link'
 import { useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
+import { setConsent } from '@/lib/consent'
 
 const CONSENT_COOKIE = 'cookie_consent'
-const CONSENT_VALUE = 'accepted'
 const CONSENT_MAX_AGE = 60 * 60 * 24 * 365
+const CONSENT_STORAGE_KEY = 'cookie_consent'
 
 let dismissed = false
 const listeners = new Set<() => void>()
 
-function hasConsentCookie(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    document.cookie
-      .split(';')
-      .some((c) => c.trim().startsWith(`${CONSENT_COOKIE}=${CONSENT_VALUE}`))
-  )
+function readCookie(): string | null {
+  if (typeof document === 'undefined') return null
+  const entry = document.cookie
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${CONSENT_COOKIE}=`))
+  return entry ? decodeURIComponent(entry.slice(CONSENT_COOKIE.length + 1)) : null
+}
+
+function readStorage(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage.getItem(CONSENT_STORAGE_KEY)
+  } catch {
+    return null
+  }
 }
 
 function getSnapshot(): boolean {
-  return dismissed || hasConsentCookie()
+  return dismissed || readCookie() !== null || readStorage() !== null
 }
 
 function getServerSnapshot(): boolean {
@@ -34,9 +44,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function accept(): void {
+function persist(value: 'accepted' | 'dismissed'): void {
   dismissed = true
-  document.cookie = `${CONSENT_COOKIE}=${CONSENT_VALUE}; path=/; max-age=${CONSENT_MAX_AGE}; SameSite=Lax`
+  document.cookie = `${CONSENT_COOKIE}=${value}; path=/; max-age=${CONSENT_MAX_AGE}; SameSite=Lax`
+  try {
+    window.localStorage.setItem(CONSENT_STORAGE_KEY, value)
+  } catch {
+    // storage blocked; the cookie above still carries the decision
+  }
+  if (value === 'accepted') setConsent('granted')
   listeners.forEach((l) => l())
 }
 
@@ -61,13 +77,17 @@ export function CookieConsent() {
         </Link>
       </p>
 
-      <Button size="lg" className="h-9 shrink-0 rounded-lg px-5 text-[13px]" onClick={accept}>
+      <Button
+        size="lg"
+        className="h-9 shrink-0 rounded-lg px-5 text-[13px]"
+        onClick={() => persist('accepted')}
+      >
         موافق
       </Button>
 
       <button
         type="button"
-        onClick={accept}
+        onClick={() => persist('dismissed')}
         aria-label="إغلاق إشعار الكوكيز"
         className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-background-secondary hover:text-foreground"
       >

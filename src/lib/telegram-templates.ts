@@ -145,7 +145,7 @@ export function formatPost(
     story,
     download_link: mod.files?.[0]?.downloadUrl || '',
     hashtags: generateHashtags(mod.game.name, mod.game.platform, mod.teamRelation?.name || ''),
-    publish_date: new Date().toLocaleDateString('ar-SA'),
+    publish_date: new Date().toLocaleDateString('ar-SA-u-nu-latn'),
     mod_name: mod.arabicTitle || mod.name,
     file_size: mod.fileSize || '',
     ...overrides,
@@ -187,7 +187,7 @@ export function maskIp(ip: string | null): string {
 
 function fmtTime(d: Date = new Date()): string {
   try {
-    return d.toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
+    return d.toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
   } catch {
     return d.toISOString()
   }

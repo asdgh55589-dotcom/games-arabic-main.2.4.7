@@ -33,7 +33,7 @@ export default async function CreatorSuspendedPage() {
   }
   const { dict, dir, locale } = await getStudioDict()
   const t = dict.suspended
-  const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
 
   return (
     <div className="grid min-h-screen place-items-center bg-background px-4" dir={dir}>

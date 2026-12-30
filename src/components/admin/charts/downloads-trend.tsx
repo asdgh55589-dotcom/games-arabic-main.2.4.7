@@ -37,7 +37,7 @@ export function DownloadsTrend({ data, loading, error }: DownloadsTrendProps) {
   const chartData = useMemo(() => {
     if (!data) return []
     return data.map((d) => ({
-      date: new Date(d.date).toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
+      date: new Date(d.date).toLocaleDateString('ar-SA-u-nu-latn', { month: 'short', day: 'numeric' }),
       التحميلات: d.count,
     }))
   }, [data])

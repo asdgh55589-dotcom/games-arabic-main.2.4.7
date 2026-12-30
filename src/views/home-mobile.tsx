@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { HeroSlider } from '@/components/hero-slider'
 import { ErrorBoundary } from '@/components/error-boundary'
+import { HeroSkeleton } from '@/components/hero-skeleton'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
 import { NewsFeatured } from '@/components/news-featured'
 // Sidebar blocks removed for phone — kept in desktop home.tsx
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
 import { getSectionIcon } from '@/lib/section-icons'
+import { PLATFORM_KEY_MAP, getPlatformColor } from '@/lib/constants/platforms'
 import type { HomeData } from '@/lib/types'
 
 interface SectionItem {
@@ -63,13 +65,11 @@ export function HomeMobile({
 
       {/* 1. HeroSlider (compact) */}
       {loading ? (
-        <div className="h-[300px] w-full animate-pulse bg-secondary" />
+        <HeroSkeleton />
       ) : homeData?.latestMods && homeData.latestMods.length > 0 ? (
-        <div className="[&_.h-\[clamp\(360px\,52vh\,580px\)\]]:h-[300px] [&_.h-\[clamp\(360px\,52vh\,580px\)\]]:min-h-[300px]">
-          <ErrorBoundary label="hero slider" fallback={null}>
-            <HeroSlider slides={homeData.latestMods} />
-          </ErrorBoundary>
-        </div>
+        <ErrorBoundary label="hero slider" fallback={null}>
+          <HeroSlider slides={homeData.latestMods} />
+        </ErrorBoundary>
       ) : null}
 
       {/* 2. NewsTicker */}
@@ -93,7 +93,10 @@ export function HomeMobile({
           const isEmpty = mods.length === 0
           // إخفاء القسم الفارغ على الموبايل أيضاً
           if (isEmpty && !loading) return null
-          const Icon = getSectionIcon(section.icon)
+          const Icon = getSectionIcon(section.icon, section.slug || section.key)
+          const sectionColor = PLATFORM_KEY_MAP[(section.key || '').toUpperCase()]
+            ? getPlatformColor(section.key)
+            : section.color
           return (
             <section key={section.id} className="pt-2">
               <div className="mb-3 flex items-center justify-between border-b-[2px] border-border pb-2">
@@ -102,12 +105,12 @@ export function HomeMobile({
                     className="section-glow relative w-1 self-stretch rounded-full"
                     style={
                       {
-                        backgroundColor: section.color,
-                        '--glow-color': section.color,
+                        backgroundColor: sectionColor,
+                        '--glow-color': sectionColor,
                       } as React.CSSProperties
                     }
                   />
-                  <Icon width={16} height={16} color={section.color} />
+                  <Icon width={16} height={16} color={sectionColor} />
                   <h2 className="text-base font-black uppercase tracking-wider text-foreground">
                     {section.name}
                   </h2>
@@ -117,14 +120,14 @@ export function HomeMobile({
                   variant="outline"
                   size="sm"
                   className="h-7 shrink-0 border-[2px] border-border px-2 text-xs font-bold uppercase tracking-wider shadow-[2px_2px_0_0_var(--border)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0_0_var(--border)] platform-hover-btn touch-manipulation"
-                  style={{ '--platform-color': section.color } as React.CSSProperties}
+                  style={{ '--platform-color': sectionColor } as React.CSSProperties}
                 >
                   <Link href={`/platform/${section.key}`}>
                     عرض الكل <ArrowLeft className="mr-1 h-3 w-3" />
                   </Link>
                 </Button>
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 items-start gap-2">
                 {loading ? (
                   Array.from({ length: 3 }).map((_, i) => (
                     <ModCardSkeleton key={i} variant="compact" />
@@ -163,7 +166,7 @@ export function HomeMobile({
             </Link>
           </Button>
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 items-start gap-2">
           {loading
             ? Array.from({ length: 3 }).map((_, i) => (
                 <div
@@ -226,7 +229,7 @@ export function HomeMobile({
             </Link>
           </Button>
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 items-start gap-2">
           {teamsLoading && !teams?.length ? (
             Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="h-24 animate-pulse bg-secondary border-[2px] border-border" />

@@ -10,7 +10,7 @@ export default function MediaOverviewClient() {
     <div className="space-y-4" dir="rtl">
       {(data as any)?.generatedAt ? (
         <div className="text-[12px] text-muted-foreground">
-          آخر تحديث: {new Date((data as any).generatedAt).toLocaleString('ar-SA')}
+          آخر تحديث: {new Date((data as any).generatedAt).toLocaleString('ar-SA-u-nu-latn')}
         </div>
       ) : null}
       <SocialOverviewPage />

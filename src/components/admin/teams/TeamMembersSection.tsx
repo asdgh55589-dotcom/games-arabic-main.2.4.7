@@ -335,7 +335,7 @@ export function TeamMembersSection({ teamId, memberships, onRefresh }: Props) {
                     <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{bio}</div>
                   )}
                   <div className="text-xs text-muted-foreground">
-                    انضم في {new Date(m.joinedAt).toLocaleDateString('ar-EG')}
+                    انضم في {new Date(m.joinedAt).toLocaleDateString('ar-EG-u-nu-latn')}
                   </div>
                 </div>
 

@@ -170,7 +170,7 @@ export default function TeamDashboardPage({ params }: { params: Promise<{ id: st
                   {(item.qualityScore ?? 0).toFixed(0)}% جودة
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(item.updatedAt).toLocaleDateString('ar-SA')}
+                  {new Date(item.updatedAt).toLocaleDateString('ar-SA-u-nu-latn')}
                 </span>
               </div>
             </div>

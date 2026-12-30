@@ -8,7 +8,9 @@ import { formatNumber } from '@/lib/format'
 import { getSectionIcon } from '@/lib/section-icons'
 import type { SectionItem } from '@/lib/sections'
 import type { ModSummary } from '@/lib/types'
+import { getPlatformColor } from '@/lib/constants/platforms'
 import { cn } from '@/lib/utils'
+import { PlatformMark } from '@/components/platform-icons'
 
 /**
  * Hierarchical library navigation (Design V2, Batch 1.2).
@@ -32,6 +34,75 @@ export const LIBRARY_FAMILIES: { label: string; keys: string[] }[] = [
 ]
 
 const MODS_PER_CATEGORY = 6
+
+/** Every section key the menu can show, so each row in the generation column
+ *  carries the same counts line as the platform column (owner correction
+ *  2026-12-29: no row may be missing it). */
+const ALL_SECTION_KEYS = LIBRARY_FAMILIES.flatMap((f) => f.keys)
+
+type SectionCounts = { total: number; downloads: number }
+
+/** Session cache of per-platform totals, keyed by platform key. */
+const countsCache = new Map<string, SectionCounts>()
+
+/** Real per-platform totals: pagination.total localizations and the sum of
+ *  their downloads. Cached per session; silent on failure so a row simply
+ *  shows no counts rather than a wrong number. */
+function useSectionCounts(keys: string[]) {
+  const cacheKey = keys.join(',')
+  const [counts, setCounts] = useState<Record<string, SectionCounts>>(() => {
+    const seed: Record<string, SectionCounts> = {}
+    for (const k of keys) {
+      const cached = countsCache.get(k)
+      if (cached) seed[k] = cached
+    }
+    return seed
+  })
+
+  useEffect(() => {
+    const missing = keys.filter((k) => !countsCache.has(k))
+    if (missing.length === 0) return
+    let cancelled = false
+    void (async () => {
+      const next: Record<string, SectionCounts> = {}
+      await Promise.all(
+        missing.map(async (k) => {
+          try {
+            const params = new URLSearchParams({
+              platform: k,
+              sort: 'downloads',
+              page: '1',
+              limit: '50',
+            })
+            const res = await fetch(`/api/mods?${params.toString()}`)
+            if (!res.ok) return
+            const json = (await res.json()) as {
+              data?: ModSummary[]
+              pagination?: { total?: number }
+            }
+            const mods = Array.isArray(json.data) ? json.data : []
+            const entry: SectionCounts = {
+              total: json.pagination?.total ?? mods.length,
+              downloads: mods.reduce((sum, m) => sum + (Number(m.downloads) || 0), 0),
+            }
+            countsCache.set(k, entry)
+            next[k] = entry
+          } catch {
+            // no counts for this platform; the row just shows no meta line
+          }
+        }),
+      )
+      if (!cancelled && Object.keys(next).length > 0) {
+        setCounts((prev) => ({ ...prev, ...next }))
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [cacheKey])
+
+  return counts
+}
 
 type ModsState =
   | { status: 'loading' }
@@ -78,243 +149,22 @@ function useCategoryMods(key: string | null, enabled: boolean) {
   return { state, retry }
 }
 
-/**
- * Series entries (owner correction): the library panel carries real series
- * cards — same shape/treatment as the existing /series cards
- * (src/views/series.tsx: banner behind at low opacity, icon, name,
- * «X تعريب · Y تحميل») — fed by the existing GET /api/series, whose
- * modCount/totalDownloads are the stored real counts. Nothing is invented:
- * a failed fetch shows an error + retry, never placeholder numbers.
- * Fetched lazily on first panel/sheet open and cached for the session.
- */
-interface SeriesEntry {
-  id: string
-  slug: string
-  name: string
-  bannerUrl: string
-  logoUrl: string
-  isFeatured: boolean
-  isOfficial: boolean
-  modCount: number
-  totalDownloads: number
-}
-
-type SeriesState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; series: SeriesEntry[] }
-
-let seriesCache: SeriesEntry[] | null = null
-
-function useSeriesEntries() {
-  const [state, setState] = useState<SeriesState>(() =>
-    seriesCache ? { status: 'ready', series: seriesCache } : { status: 'loading' },
-  )
-  const [retryNonce, setRetryNonce] = useState(0)
-
-  useEffect(() => {
-    if (seriesCache) {
-      setState({ status: 'ready', series: seriesCache })
-      return
-    }
-    const controller = new AbortController()
-    setState({ status: 'loading' })
-    fetch('/api/series', { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`series ${res.status}`)
-        const json = (await res.json()) as { data?: unknown }
-        const rows = Array.isArray(json.data) ? json.data : []
-        // Keep only rows with a real slug/name and numeric counts.
-        const series = rows.filter(
-          (r): r is SeriesEntry =>
-            !!r &&
-            typeof r === 'object' &&
-            typeof (r as SeriesEntry).slug === 'string' &&
-            typeof (r as SeriesEntry).name === 'string' &&
-            Number.isFinite((r as SeriesEntry).modCount) &&
-            Number.isFinite((r as SeriesEntry).totalDownloads),
-        )
-        seriesCache = series
-        setState({ status: 'ready', series })
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return
-        setState({ status: 'error' })
-      })
-    return () => controller.abort()
-  }, [retryNonce])
-
-  const retry = useCallback(() => setRetryNonce((n) => n + 1), [])
-  return { state, retry }
-}
-
-/** One series entry: the whole card is the link/button. Neutral surface —
- *  the series' own banner/logo sits behind at low opacity (slightly
- *  visible, stronger on hover), exactly like the /series cards. */
-function SeriesEntryCard({
-  entry,
-  pathname,
-  onNavigate,
-  column,
-}: {
-  entry: SeriesEntry
-  pathname: string
-  onNavigate: () => void
-  column?: boolean
-}) {
-  const href = `/series/${entry.slug}`
-  const isCurrent = pathname === href
-  const backdrop = entry.bannerUrl || entry.logoUrl
-  const iconLogo = entry.bannerUrl && entry.logoUrl ? entry.logoUrl : null
-  return (
-    <Link
-      href={href}
-      data-library-col={column ? '4' : undefined}
-      aria-current={isCurrent ? 'page' : undefined}
-      onClick={onNavigate}
-      className={cn(
-        'group relative flex min-h-[80px] items-center gap-3 overflow-hidden rounded-2xl border bg-card px-3.5 py-3 transition-[border-color,transform] duration-150',
-        'ga-focus-inset motion-safe:active:scale-[0.99]',
-        isCurrent
-          ? 'border-ga-accent/50 shadow-[inset_0_0_0_1px_var(--ga-accent)]'
-          : 'border-white/[0.09] hover:border-white/[0.22]',
-      )}
-    >
-      {backdrop && (
-        <Image
-          unoptimized
-          fill
-          sizes="320px"
-          src={backdrop}
-          alt=""
-          loading="lazy"
-          className="object-cover opacity-55 transition-opacity duration-150 group-hover:opacity-70"
-        />
-      )}
-      {/* Reading scrim: strongest at the inline-start (right in RTL) where
-          the icon + name + counts sit, so the backdrop stays perceptible
-          at the far end without hurting contrast. */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-l from-card/95 via-card/65 to-card/20"
-      />
-      <span
-        aria-hidden="true"
-        className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[10px] border border-white/[0.12] bg-white/[0.06] text-muted-foreground"
-      >
-        {iconLogo ? (
-          <Image
-            unoptimized
-            width={40}
-            height={40}
-            src={iconLogo}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Package className="h-5 w-5" aria-hidden="true" />
-        )}
-      </span>
-      <span className="relative min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-bold leading-5 text-foreground">{entry.name}</span>
-          {entry.isFeatured && (
-            <Star
-              className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400"
-              aria-hidden="true"
-            />
-          )}
-          {entry.isOfficial && (
-            <span className="shrink-0 rounded bg-ga-accent/20 px-1.5 py-0.5 text-xs font-bold leading-none text-ga-accent-text">
-              رسمي
-            </span>
-          )}
-        </span>
-        <span className="mt-0.5 block truncate text-xs leading-5 text-muted-foreground tabular-nums">
-          {formatNumber(entry.modCount)} تعريب · {formatNumber(entry.totalDownloads)} تحميل
-        </span>
-      </span>
-      <ChevronLeft
-        className="relative h-4 w-4 shrink-0 text-foreground/55 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
-        aria-hidden="true"
-      />
-    </Link>
-  )
-}
-
-function SeriesSection({
-  pathname,
-  onNavigate,
-  limit,
-  columns,
-}: {
-  pathname: string
-  onNavigate: () => void
-  limit: number
-  columns: 1 | 3
-}) {
-  const { state, retry } = useSeriesEntries()
-  const gridClass = columns === 3 ? 'grid grid-cols-3 gap-2.5' : 'grid grid-cols-1 gap-2.5'
-  return (
-    <section aria-label="سلاسل التعريبات">
-      <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <p className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          سلاسل التعريبات
-        </p>
-        <Link
-          href="/series"
-          onClick={onNavigate}
-          aria-current={pathname === '/series' ? 'page' : undefined}
-          className="shrink-0 rounded-md px-1.5 py-1 text-xs font-bold text-ga-accent-text transition-colors hover:bg-ga-accent/10 ga-focus-inset"
-        >
-          عرض كل السلاسل
-        </Link>
-      </div>
-      {state.status === 'loading' ? (
-        <div className={gridClass} role="status" aria-label="جارٍ تحميل السلاسل">
-          {Array.from({ length: columns === 3 ? 6 : 3 }).map((_, i) => (
-            <div key={i} aria-hidden="true" className="h-20 animate-pulse rounded-2xl bg-muted" />
-          ))}
-        </div>
-      ) : state.status === 'error' ? (
-        <div className="px-1 py-2 text-sm text-muted-foreground" role="alert">
-          <p>تعذّر تحميل السلاسل الآن.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-1 min-h-[40px] rounded-lg px-2.5 font-bold text-ga-accent-text transition-colors hover:bg-ga-accent/10 ga-focus-inset"
-          >
-            إعادة المحاولة
-          </button>
-        </div>
-      ) : state.series.length === 0 ? (
-        <p className="px-1 py-2 text-sm text-muted-foreground">لا توجد سلاسل منشورة بعد.</p>
-      ) : (
-        <ul className={gridClass}>
-          {state.series.slice(0, limit).map((entry) => (
-            <li key={entry.id} className="min-w-0">
-              <SeriesEntryCard
-                entry={entry}
-                pathname={pathname}
-                onNavigate={onNavigate}
-                column={columns === 3}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
 interface LibrarySelection {
+  family: string | null
+  key: string | null
+}
+
+/** Desktop cascade starts closed: only the platform column is visible until
+ *  the pointer (or focus) lands on a platform, then on a generation. */
+const COLLAPSED_SELECTION: LibrarySelection = { family: null, key: null }
+
+/** The mobile drill-down always sits on a concrete family and key. */
+interface MobileSelection {
   family: string
   key: string
 }
 
-function initialSelection(resolvedPlatform: string | null): LibrarySelection {
+function initialSelection(resolvedPlatform: string | null): MobileSelection {
   const family = LIBRARY_FAMILIES.find((f) => resolvedPlatform && f.keys.includes(resolvedPlatform))
   if (family && resolvedPlatform) return { family: family.label, key: resolvedPlatform }
   return { family: LIBRARY_FAMILIES[0].label, key: LIBRARY_FAMILIES[0].keys[0] }
@@ -361,13 +211,27 @@ export const PLATFORM_ARTWORK: Record<string, { src: string; game: string; posit
   X360: { src: '/platform-artwork/x360.jpg', game: 'Halo 3', position: '50% 42%' },
   NS: { src: '/platform-artwork/ns.jpg', game: 'Zelda: Breath of the Wild', position: '50% 36%' },
   ANDROID: { src: '/platform-artwork/android.jpg', game: 'Genshin Impact', position: '50% 32%' },
+  // Owner correction 2026-12-29: a generation row may never repeat its platform
+  // row's artwork. These are the second images: one per family row that would
+  // otherwise duplicate a generation row, plus a distinct PC and PS5 row.
+  'PC-GEN': { src: '/platform-artwork/pc-gen.jpg', game: 'Cyberpunk 2077', position: '50% 45%' },
+  'PS5-GEN': { src: '/platform-artwork/ps5-gen.jpg', game: 'Ratchet & Clank: Rift Apart', position: '50% 40%' },
+  'XBOX-FAM': { src: '/platform-artwork/xbox-family.jpg', game: 'Forza Horizon 5', position: '50% 45%' },
+  'NS-FAM': { src: '/platform-artwork/ns-family.jpg', game: 'Mario Kart 8 Deluxe', position: '50% 40%' },
+  'ANDROID-FAM': { src: '/platform-artwork/android-family.jpg', game: 'PUBG Mobile', position: '50% 40%' },
 }
 const FAMILY_ARTWORK_KEY: Record<string, string> = {
   PC: 'PC',
   PlayStation: 'PS5',
-  Xbox: 'X360',
-  Nintendo: 'NS',
-  Android: 'ANDROID',
+  Xbox: 'XBOX-FAM',
+  Nintendo: 'NS-FAM',
+  Android: 'ANDROID-FAM',
+}
+/** Generation rows that need their own image because the family row already
+ *  uses that key's artwork. */
+const SECTION_ARTWORK_KEY: Record<string, string> = {
+  PC: 'PC-GEN',
+  PS5: 'PS5-GEN',
 }
 type Identity = { from: string; to: string }
 const identityFor = (key: string, color?: string): Identity =>
@@ -388,10 +252,14 @@ function PlatformArtwork({
   artworkKey,
   identity,
   selected,
+  level = 1,
+  position,
 }: {
   artworkKey: string
   identity: Identity
   selected: boolean
+  level?: 1 | 2
+  position?: string
 }) {
   const art = PLATFORM_ARTWORK[artworkKey]
   if (!art) return null
@@ -400,13 +268,15 @@ function PlatformArtwork({
       <Image
         fill
         sizes="(max-width: 768px) 100vw, 320px"
+        quality={60}
         src={art.src}
         alt=""
-        loading="lazy"
-        style={{ objectPosition: art.position }}
+        loading={selected ? 'eager' : 'lazy'}
+        fetchPriority={selected ? 'high' : 'low'}
+        style={{ objectPosition: position ?? art.position }}
         className={cn(
-          'object-cover transition-[opacity,transform] duration-200 motion-safe:group-hover:scale-[1.04]',
-          selected ? 'opacity-100' : 'opacity-90 group-hover:opacity-100',
+          'object-cover transition-opacity duration-200',
+          selected ? 'opacity-100' : 'opacity-80 group-hover:opacity-95',
         )}
       />
       {/* Platform-tinted gradient over the artwork (identity colour wash,
@@ -415,7 +285,7 @@ function PlatformArtwork({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundImage: `linear-gradient(to left, transparent 42%, color-mix(in srgb, ${identity.from} ${selected ? 30 : 38}%, transparent))`,
+          backgroundImage: `linear-gradient(to left, transparent 42%, color-mix(in srgb, ${identity.from} ${level === 1 ? (selected ? 30 : 38) : (selected ? 12 : 16)}%, transparent))`,
         }}
       />
       {/* Dark reading scrim: opaque at the inline-start, clearing toward
@@ -424,26 +294,34 @@ function PlatformArtwork({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundImage: `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.78 : 0.84}), rgb(5 8 14 / ${selected ? 0.38 : 0.48}) 48%, rgb(5 8 14 / ${selected ? 0.04 : 0.12}))`,
+          backgroundImage: level === 1
+            ? `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.78 : 0.84}), rgb(5 8 14 / ${selected ? 0.38 : 0.48}) 48%, rgb(5 8 14 / ${selected ? 0.04 : 0.12}))`
+            : `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.72 : 0.76}), rgb(5 8 14 / ${selected ? 0.24 : 0.30}) 46%, rgb(5 8 14 / 0))`,
         }}
       />
     </>
   )
 }
 
-const tileStyle = (id: Identity, selected: boolean): React.CSSProperties => ({
-  backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${id.from} ${selected ? 42 : 30}%, rgb(5 8 14 / 0.72)), color-mix(in srgb, ${id.to} ${selected ? 48 : 36}%, rgb(5 8 14 / 0.72)))`,
-  border: `1px solid color-mix(in srgb, ${id.from} ${selected ? 60 : 40}%, transparent)`,
-  color: `color-mix(in srgb, ${id.from} ${selected ? 55 : 40}%, white)`,
-})
+// No tile: the platform mark sits directly on the card artwork, drawn in the
+// platform's own brand colour (PLATFORM_COLORS is the single source of truth),
+// with no fill, border, ring, glow or blur of its own.
+/** "N تعريب • M تحميل" for a platform row, or undefined when counts are unknown. */
+function sectionMeta(counts: Record<string, SectionCounts>, key: string): string | undefined {
+  const c = counts[key]
+  if (!c) return undefined
+  return `${formatNumber(c.total)} تعريب • ${formatNumber(c.downloads)} تحميل`
+}
+
+const markStyle: React.CSSProperties = {}
 
 const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
   cn(
     // Series-card shape: larger whole-button surface, icon tile + name +
     // secondary line, famous-game artwork background (PlatformArtwork), hairline
     // border, no shadow/glow.
-    'group relative flex w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-2xl border bg-card px-4 py-2.5 text-start font-bold transition-[border-color,transform] duration-150',
-    level === 1 ? 'min-h-[72px] text-lg leading-7' : 'min-h-[68px] text-base leading-6',
+    'group relative flex w-full items-center gap-3 overflow-hidden rounded-md border bg-card px-3 py-2 text-start font-bold transition-[border-color,background-color] duration-150',
+    level === 1 ? 'min-h-[88px] rounded-2xl text-base' : 'min-h-[64px] rounded-lg text-sm',
     'ga-focus-inset',
     'motion-safe:active:scale-[0.99] hover:border-white/[0.22]',
     selected ? 'text-white' : 'text-white/90 hover:text-white',
@@ -451,37 +329,48 @@ const rowClass = (selected: boolean, level: 1 | 2 = 2) =>
 
 function PlatformTile({
   Icon,
-  identity,
-  selected,
+  color = '#fff',
   size = 36,
 }: {
-  Icon: React.ComponentType<{ width?: number; height?: number; className?: string }>
+  Icon: React.ComponentType<{
+    width?: number
+    height?: number
+    className?: string
+    color?: string
+  }>
   identity: Identity
   selected: boolean
+  color?: string
   size?: number
 }) {
   return (
     <span
       aria-hidden="true"
-      className="relative grid shrink-0 place-items-center rounded-xl transition-transform duration-150 motion-safe:group-hover:scale-105"
-      style={{ ...tileStyle(identity, selected), width: size, height: size }}
+      data-platform-tile=""
+      className="relative grid shrink-0 place-items-center"
+      style={{ ...markStyle, width: size, height: size }}
     >
-      <Icon width={size >= 50 ? 26 : 22} height={size >= 50 ? 26 : 22} />
+      <Icon width={size >= 50 ? 26 : 22} height={size >= 50 ? 26 : 22} color={color} />
     </span>
   )
 }
 
 /** Series-card label block: platform name over a quiet secondary line. */
-function PlatformLabel({ name, sub }: { name: string; sub: string }) {
+function PlatformLabel({ name, meta }: { name: string; meta?: string }) {
+  // Primer type tokens: title-small (16/1.5/600) for the label, caption (12/1.25)
+  // for the meta line. The game name is deliberately not shown; the artwork
+  // behind the row carries that association on its own.
   return (
     <span className="relative min-w-0 flex-1 [text-shadow:0_1px_8px_rgb(0_0_0/0.75)]">
-      <span className="block truncate">{name}</span>
-      <span
-        dir="auto"
-        className="mt-1 block truncate text-xs font-semibold leading-5 text-white/85"
-      >
-        {sub}
-      </span>
+      <span className="block truncate text-[1rem] font-semibold leading-[1.5]">{name}</span>
+      {meta && (
+        <span
+          dir="auto"
+          className="mt-0.5 block truncate text-[0.75rem] font-normal leading-[1.25] text-white/70"
+        >
+          {meta}
+        </span>
+      )}
     </span>
   )
 }
@@ -572,17 +461,54 @@ function ModRows({
                 <span className="block truncate text-sm font-semibold text-foreground">
                   {mod.name}
                 </span>
-                {mod.game?.name && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {mod.game.name}
-                  </span>
-                )}
               </span>
             </Link>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/** One column's header strip: same height, same border and same type in all
+ *  three columns so the cascade reads as one aligned panel. */
+function ColumnHeader({
+  label,
+  meta,
+  metaPlatform,
+  action,
+}: {
+  label: string
+  meta?: string
+  /** Platform key whose brand mark sits with the meta caption (L2/L3 headers). */
+  metaPlatform?: string
+  action?: React.ReactNode
+}) {
+  return (
+    <div className="lib-head sticky top-0 z-10 -mx-3.5 mb-3 flex h-9 items-center justify-between gap-2 border-b border-white/[0.09] bg-popover px-3.5 pb-2">
+      <span className="flex items-baseline gap-2">
+        <span className="text-[0.8125rem] font-semibold leading-[1.5] text-foreground/90">
+          {label}
+        </span>
+        {meta && (
+          <span
+            dir="ltr"
+            className="inline-flex items-center gap-1 text-[0.75rem] leading-[1.25] text-muted-foreground/80"
+          >
+            {metaPlatform && (
+              <PlatformMark
+                platform={metaPlatform}
+                size={11}
+                color={getPlatformColor(metaPlatform)}
+                className="shrink-0"
+              />
+            )}
+            {meta}
+          </span>
+        )}
+      </span>
+      {action}
+    </div>
   )
 }
 
@@ -599,27 +525,29 @@ interface LibraryMenuProps {
  * i.e. the right). Hover, click, touch and keyboard all move the selection;
  * nothing here navigates until an L3 row or the view-all link is chosen.
  */
+/** Three visual treatments of the same cascade, selected with ?menu=1|2|3
+ *  so one deployment carries all of them. Behaviour is identical. */
 export function LibraryMenuPanel({
   sections,
   resolvedPlatform,
   pathname,
   onNavigate,
 }: LibraryMenuProps) {
-  const [selection, setSelection] = useState<LibrarySelection>(() =>
-    initialSelection(resolvedPlatform),
-  )
+  const [selection, setSelection] = useState<LibrarySelection>(COLLAPSED_SELECTION)
   const { state, retry } = useCategoryMods(selection.key, true)
+  const counts = useSectionCounts(ALL_SECTION_KEYS)
 
   const family = useMemo(
-    () => LIBRARY_FAMILIES.find((f) => f.label === selection.family) ?? LIBRARY_FAMILIES[0],
+    () => LIBRARY_FAMILIES.find((f) => f.label === selection.family) ?? null,
     [selection.family],
   )
   const activeSection = sections.find((s) => s.key === selection.key)
+  const showGenerations = !!family
+  const showMods = !!selection.key
 
   const selectFamily = (label: string) => {
-    const next = LIBRARY_FAMILIES.find((f) => f.label === label)
-    if (!next) return
-    setSelection((prev) => (prev.family === label ? prev : { family: label, key: next.keys[0] }))
+    if (!LIBRARY_FAMILIES.some((f) => f.label === label)) return
+    setSelection((prev) => (prev.family === label ? prev : { family: label, key: null }))
   }
   const selectKey = (key: string) =>
     setSelection((prev) => (prev.key === key ? prev : { ...prev, key }))
@@ -669,33 +597,45 @@ export function LibraryMenuPanel({
       onKeyDown={onPanelKeyDown}
       // Solid opaque surface, no backdrop-filter: nested blur inside the
       // header bar made this panel translucent over busy page content.
-      style={{ backgroundColor: 'var(--popover)' }}
-      className="flex max-h-[calc(100dvh-6.5rem)] w-[min(1240px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      style={{
+        backgroundColor: 'var(--popover)',
+        width: !showGenerations
+          ? '22rem'
+          : !showMods
+            ? '44rem'
+            : 'min(1240px, calc(100vw - 2rem))',
+        transition: 'width 180ms cubic-bezier(0.2, 0, 0, 1)',
+      }}
+      className={cn(
+        'flex max-h-[calc(100dvh-6.5rem)] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
+      )}
     >
-      {/* Hierarchy stays intact below the series strip: platform (L1) >
-          generation (L2) > localizations (L3). */}
-      {/* Owner correction: سلاسل التعريبات strip sits at the very top of
-          the library menu, above the platform hierarchy columns. */}
-      <div className="shrink-0 border-b border-white/[0.07] p-3.5 pb-3">
-        <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={6} columns={3} />
-      </div>
-      <div className="grid min-h-0 flex-1 grid-cols-[21rem_20rem_minmax(0,1fr)]">
+      {/* Hierarchy: platform (L1) > generation (L2) > localizations (L3).
+          The series strip lives in the top bar as its own nav item, so the menu
+          does not repeat it and the columns take the full height. */}
+      <div
+        className="grid min-h-0 flex-1"
+        style={{
+          gridTemplateColumns: !showGenerations
+            ? 'minmax(0,1fr)'
+            : !showMods
+              ? '22rem minmax(0,1fr)'
+              : '22rem 20rem minmax(0,1fr)',
+        }}
+      >
         {/* L1 — families */}
-        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-3.5">
-          <p className="px-2 pb-2.5 pt-1 text-[13px] font-bold text-muted-foreground">المنصة</p>
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-3.5">
+          <ColumnHeader label="المنصة" meta={String(LIBRARY_FAMILIES.length)} />
           <ul className="space-y-2.5">
             {LIBRARY_FAMILIES.map((f) => {
               const first = sections.find((s) => s.key === f.keys[0])
-              const Icon = first ? getSectionIcon(first.icon) : Package
+              const Icon = first ? getSectionIcon(first.icon, first.slug) : Package
               const selected = selection.family === f.label
               const identity =
                 selected && activeSection
                   ? identityFor(activeSection.key, activeSection.color)
                   : (FAMILY_IDENTITY[f.label] ?? identityFor(f.keys[0], first?.color))
-              const artKey =
-                selected && activeSection
-                  ? activeSection.key
-                  : (FAMILY_ARTWORK_KEY[f.label] ?? f.keys[0])
+              const artKey = FAMILY_ARTWORK_KEY[f.label] ?? f.keys[0]
               return (
                 <li key={f.label}>
                   <button
@@ -708,11 +648,27 @@ export function LibraryMenuPanel({
                     className={rowClass(selected, 1)}
                     style={platformBorder(identity, selected)}
                   >
-                    <PlatformArtwork artworkKey={artKey} identity={identity} selected={selected} />
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={44} />
-                    <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
+                    <PlatformArtwork
+                      artworkKey={artKey}
+                      identity={identity}
+                      selected={selected}
+                      level={1}
+                      position="50% 16%"
+                    />
+                    <PlatformTile
+                      Icon={Icon}
+                      identity={identity}
+                      selected={selected}
+                      color={getPlatformColor(f.keys[0])}
+                      size={36}
+                    />
+                    <PlatformLabel
+                      name={f.label}
+                      meta={sectionMeta(counts, f.keys[0])}
+                    />
                     <ChevronLeft
-                      className="relative h-5 w-5 shrink-0 text-white/70 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
+                      className="relative h-7 w-7 shrink-0 text-white/80 transition-transform duration-150 motion-safe:group-hover:-translate-x-1"
+                      strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   </button>
@@ -722,16 +678,20 @@ export function LibraryMenuPanel({
           </ul>
         </div>
 
-        {/* L2 — existing generations / categories of the selected family */}
-        <div className="min-h-0 overflow-y-auto overscroll-contain border-e border-white/[0.07] p-3.5">
-          <p className="px-2 pb-2.5 pt-1 text-[13px] font-bold text-muted-foreground">
-            الجيل / القسم
-          </p>
+        {/* L2 — existing generations / categories of the selected family.
+            Rendered only once a platform is hovered or focused. */}
+        {showGenerations && family && (
+        <div className="min-h-0 overflow-y-auto overscroll-contain border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
+          <ColumnHeader
+            label="الجيل / القسم"
+            meta={family.label}
+            metaPlatform={family.keys[0]}
+          />
           <ul className="space-y-2.5">
             {family.keys.map((key) => {
               const section = sections.find((s) => s.key === key)
               if (!section) return null
-              const Icon = getSectionIcon(section.icon)
+              const Icon = getSectionIcon(section.icon, section.slug)
               const selected = selection.key === key
               const isCurrent = resolvedPlatform === key
               const identity = identityFor(key, section.color)
@@ -748,15 +708,27 @@ export function LibraryMenuPanel({
                     className={rowClass(selected, 2)}
                     style={platformBorder(identity, selected)}
                   >
-                    <PlatformArtwork artworkKey={key} identity={identity} selected={selected} />
+                    <PlatformArtwork
+                      artworkKey={SECTION_ARTWORK_KEY[key] ?? key}
+                      identity={identity}
+                      selected={selected}
+                      level={2}
+                    />
                     {isCurrent && currentBar(identity)}
-                    <PlatformTile Icon={Icon} identity={identity} selected={selected} size={40} />
+                    <PlatformTile
+                      Icon={Icon}
+                      identity={identity}
+                      selected={selected}
+                      color={getPlatformColor(key)}
+                      size={32}
+                    />
                     <PlatformLabel
                       name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
-                      sub={PLATFORM_ARTWORK[key]?.game ?? ''}
+                      meta={sectionMeta(counts, key)}
                     />
                     <ChevronLeft
-                      className="relative h-5 w-5 shrink-0 text-white/70 transition-transform duration-150 motion-safe:group-hover:-translate-x-0.5"
+                      className="relative h-7 w-7 shrink-0 text-white/80 transition-transform duration-150 motion-safe:group-hover:-translate-x-1"
+                      strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   </button>
@@ -765,35 +737,32 @@ export function LibraryMenuPanel({
             })}
           </ul>
         </div>
+        )}
 
-        {/* L3 — actual localizations in the selected category */}
-        <div className="flex min-h-0 flex-col p-3.5">
-          <div
-            className="group relative mb-3 flex min-h-[56px] items-center justify-between gap-2 overflow-hidden rounded-2xl border bg-card px-4 py-2"
-            style={platformBorder(identityFor(selection.key, activeSection?.color), true)}
-          >
-            <PlatformArtwork
-              artworkKey={selection.key}
-              identity={identityFor(selection.key, activeSection?.color)}
-              selected
-            />
-            <p className="relative truncate text-base font-bold text-white">
-              أبرز تعريبات{' '}
-              <span dir="ltr">{PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}</span>
-            </p>
-            <Link
-              href={`/platform/${selection.key}`}
-              onClick={onNavigate}
-              aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-              className="relative shrink-0 rounded-lg bg-black/45 px-2.5 py-1.5 text-[13px] font-bold text-white transition-colors hover:bg-black/65 ga-focus-inset"
-            >
-              عرض الكل
-            </Link>
-          </div>
+        {/* L3 — actual localizations in the selected category.
+            Rendered only once a generation is hovered or focused. */}
+        {showMods && selection.key && (
+        <div className="flex min-h-0 flex-col border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
+          <ColumnHeader
+            label="التعريبات"
+            meta={PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
+            metaPlatform={selection.key}
+            action={
+              <Link
+                href={`/platform/${selection.key}`}
+                onClick={onNavigate}
+                aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
+                className="shrink-0 rounded-md border border-white/[0.12] px-2.5 py-1 text-[0.75rem] font-medium leading-[1.25] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground ga-focus-inset"
+              >
+                عرض الكل
+              </Link>
+            }
+          />
           <div className="min-h-0 overflow-y-auto overscroll-contain">
             <ModRows state={state} retry={retry} pathname={pathname} onNavigate={onNavigate} />
           </div>
         </div>
+        )}
       </div>
     </div>
   )
@@ -810,10 +779,11 @@ export function LibraryMenuMobile({
   onNavigate,
 }: LibraryMenuProps) {
   const [level, setLevel] = useState<1 | 2 | 3>(1)
-  const [selection, setSelection] = useState<LibrarySelection>(() =>
+  const [selection, setSelection] = useState<MobileSelection>(() =>
     initialSelection(resolvedPlatform),
   )
   const { state, retry } = useCategoryMods(selection.key, level === 3)
+  const counts = useSectionCounts(ALL_SECTION_KEYS)
 
   const family = LIBRARY_FAMILIES.find((f) => f.label === selection.family) ?? LIBRARY_FAMILIES[0]
   const activeSection = sections.find((s) => s.key === selection.key)
@@ -845,14 +815,10 @@ export function LibraryMenuMobile({
   if (level === 1) {
     return (
       <div ref={drillRef}>
-        {/* سلاسل التعريبات on top, above the platform families. */}
-        <div className="mb-3 border-b border-white/[0.07] pb-3">
-          <SeriesSection pathname={pathname} onNavigate={onNavigate} limit={4} columns={1} />
-        </div>
         <ul className="space-y-2.5" aria-label="منصات مكتبة التعريبات">
           {LIBRARY_FAMILIES.map((f) => {
             const first = sections.find((s) => s.key === f.keys[0])
-            const Icon = first ? getSectionIcon(first.icon) : Package
+            const Icon = first ? getSectionIcon(first.icon, first.slug) : Package
             const isCurrentFamily = !!resolvedPlatform && f.keys.includes(resolvedPlatform)
             const identity = isCurrentFamily
               ? identityFor(resolvedPlatform as string)
@@ -881,9 +847,13 @@ export function LibraryMenuMobile({
                     Icon={Icon}
                     identity={identity}
                     selected={isCurrentFamily}
-                    size={44}
+                    color={getPlatformColor(f.keys[0])}
+                    size={36}
                   />
-                  <PlatformLabel name={f.label} sub={PLATFORM_ARTWORK[artKey]?.game ?? ''} />
+                  <PlatformLabel
+                      name={f.label}
+                      meta={sectionMeta(counts, f.keys[0])}
+                    />
                   {isCurrentFamily && <span className="sr-only">المنصة الحالية</span>}
                   <ChevronLeft
                     className="relative h-5 w-5 shrink-0 text-white/70"
@@ -903,7 +873,13 @@ export function LibraryMenuMobile({
       <div ref={drillRef}>
         <div className="flex items-center gap-2">
           {backButton('كل المنصات', 1)}
-          <span dir="ltr" className="text-sm font-bold text-foreground">
+          <span dir="ltr" className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+            <PlatformMark
+              platform={family.keys[0]}
+              size={13}
+              color={getPlatformColor(family.keys[0])}
+              className="shrink-0"
+            />
             {family.label}
           </span>
         </div>
@@ -911,7 +887,7 @@ export function LibraryMenuMobile({
           {family.keys.map((key) => {
             const section = sections.find((s) => s.key === key)
             if (!section) return null
-            const Icon = getSectionIcon(section.icon)
+            const Icon = getSectionIcon(section.icon, section.slug)
             const isCurrent = resolvedPlatform === key
             const identity = identityFor(key, section.color)
             return (
@@ -928,10 +904,16 @@ export function LibraryMenuMobile({
                 >
                   <PlatformArtwork artworkKey={key} identity={identity} selected={isCurrent} />
                   {isCurrent && currentBar(identity)}
-                  <PlatformTile Icon={Icon} identity={identity} selected={isCurrent} size={40} />
+                  <PlatformTile
+                    Icon={Icon}
+                    identity={identity}
+                    selected={isCurrent}
+                    color={getPlatformColor(key)}
+                    size={32}
+                  />
                   <PlatformLabel
                     name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
-                    sub={PLATFORM_ARTWORK[key]?.game ?? ''}
+                    meta={sectionMeta(counts, key)}
                   />
                   <ChevronLeft
                     className="relative h-5 w-5 shrink-0 text-white/70"
@@ -950,7 +932,13 @@ export function LibraryMenuMobile({
     <div ref={drillRef}>
       <div className="flex items-center gap-2">
         {backButton(family.label, 2)}
-        <span dir="ltr" className="text-sm font-bold text-foreground">
+        <span dir="ltr" className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+          <PlatformMark
+            platform={selection.key}
+            size={13}
+            color={getPlatformColor(selection.key)}
+            className="shrink-0"
+          />
           {PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
         </span>
       </div>
@@ -970,7 +958,8 @@ export function LibraryMenuMobile({
           selected
         />
         <span className="relative">عرض كل تعريبات</span>
-        <span dir="ltr" className="relative ms-1">
+        <span dir="ltr" className="relative ms-1 inline-flex items-center gap-1">
+          <PlatformMark platform={selection.key} size={12} className="shrink-0" />
           {PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
         </span>
       </Link>

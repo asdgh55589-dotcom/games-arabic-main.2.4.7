@@ -28,7 +28,7 @@ export default function BecomeCreatorApplyPage() {
   const router = useRouter()
   const { dict, dir, locale } = useStudioLanguage()
   const t = dict.apply
-  const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
   const BackIcon = dir === 'rtl' ? ArrowRight : ArrowLeft
 
   const [step, setStep] = useState(1)

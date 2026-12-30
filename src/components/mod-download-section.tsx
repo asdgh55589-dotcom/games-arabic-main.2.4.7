@@ -33,7 +33,7 @@ interface DownloadSectionProps {
 }
 
 /**
- * ModDownloadSection — تبويبة التحميل بالمفهوم ٢ المعتمد (الكارت المرآتي).
+ * ModDownloadSection — تبويبة التحميل بالمفهوم 2 المعتمد (الكارت المرآتي).
  *
  * - كارت لكل ملف أب: هيدر flex واحد (عنوان + شارة v teal + بيانات date/size/⬇ في نفس السطر)
  * - داخل الكارت: صفوف المرآة (أيقونة المنصة + شيبات إحصائيات + شارة ثقة + زر أبيض/أسود)
@@ -194,7 +194,7 @@ export function ModDownloadSection({
 
   return (
     <>
-      {/* ===== كروت الملفات (مفهوم ٢ — عمود واحد) ===== */}
+      {/* ===== كروت الملفات (مفهوم 2 — عمود واحد) ===== */}
       <div className="flex flex-col gap-2.5">
         {files.map((file, fileIndex) => {
           const isExpanded = expandedIds.has(file.id)

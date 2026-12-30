@@ -16,7 +16,7 @@ export function formatDate(date: Date | string | null | undefined): string {
 }
 
 // تنسيق التاريخ بالعربية كاملة (يوم شهر سنة) — باستخدام الأرقام العربية (1234567890)
-// مش الأرقام الهندية (١٢٣٤٥٦٧٨٩٠) — نستخدم UTC لتجنب إزاحة يوم بسبب المنطقة الزمنية
+// مش الأرقام الهندية (1234567890) — نستخدم UTC لتجنب إزاحة يوم بسبب المنطقة الزمنية
 export function formatArabicDate(date: Date | string | null | undefined, locale: 'ar' | 'en' = 'ar'): string {
   if (!date) return '—'
   const d = typeof date === 'string' ? new Date(date) : date

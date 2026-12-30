@@ -351,7 +351,7 @@ export default function AdminAuditPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span>{timeAgo(log.createdAt)}</span>
                     <span>•</span>
-                    <span>{new Date(log.createdAt).toLocaleDateString('ar-EG')}</span>
+                    <span>{new Date(log.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="font-semibold text-muted-foreground">IP:</span>

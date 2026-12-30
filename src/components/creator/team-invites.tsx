@@ -114,7 +114,7 @@ export function TeamInvites({ userRole, teamRole }: TeamInvitesProps = {}) {
                     {inv.inviteeUsername ? `@${inv.inviteeUsername}` : inv.inviteeEmailMasked}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    الدور: {inv.role} · تنتهي {new Date(inv.expiresAt).toLocaleDateString('ar')}
+                    الدور: {inv.role} · تنتهي {new Date(inv.expiresAt).toLocaleDateString('ar-u-nu-latn')}
                   </p>
                 </div>
                 <Badge variant={inv.status === 'pending' ? 'default' : 'secondary'}>

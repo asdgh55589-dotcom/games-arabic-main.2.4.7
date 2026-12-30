@@ -108,7 +108,14 @@ export function getModTitles(
   push(
     'type',
     'نوع التعريب',
-    nonEmpty(mod.translationType) ? (mod.translationType as string).trim() : 'غير محدد',
+    (() => {
+      const raw = nonEmpty(mod.translationType) ? (mod.translationType as string).trim() : ''
+      if (!raw) return 'غير محدد'
+      const key = raw.toLowerCase()
+      if (key === 'official') return 'رسمي'
+      if (key === 'unofficial') return 'غير رسمي'
+      return raw
+    })(),
   )
   pushIf('content', 'محتوى التعريب', mod.translationScope)
   push('releaseDate', 'تاريخ إصدار التعريب', formatDate(mod.releaseDate))

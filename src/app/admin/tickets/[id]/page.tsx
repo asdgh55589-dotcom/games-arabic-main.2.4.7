@@ -130,7 +130,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
           <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
             <span className="font-mono">#{ticket.id.slice(-6)}</span>
             <span>•</span>
-            <span>{new Date(ticket.createdAt).toLocaleString('ar-SA')}</span>
+            <span>{new Date(ticket.createdAt).toLocaleString('ar-SA-u-nu-latn')}</span>
           </div>
         </div>
       </div>
@@ -158,7 +158,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                   </Badge>
                 )}
                 <span className="text-xs text-muted-foreground mr-auto">
-                  {new Date(msg.createdAt).toLocaleString('ar-SA')}
+                  {new Date(msg.createdAt).toLocaleString('ar-SA-u-nu-latn')}
                 </span>
               </div>
               <p className="text-sm whitespace-pre-wrap">{msg.content}</p>

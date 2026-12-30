@@ -83,7 +83,7 @@ export function ChangelogDisplay({ changelogs }: ChangelogDisplayProps) {
                 <h4 className="text-sm font-bold text-foreground">{entry.title}</h4>
               </div>
               <span className="text-xs text-muted-foreground whitespace-nowrap">
-                {new Date(entry.createdAt).toLocaleDateString('ar-SA', {
+                {new Date(entry.createdAt).toLocaleDateString('ar-SA-u-nu-latn', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',

@@ -1387,7 +1387,7 @@ export function SettingsPage() {
                   ) : (
                   <>
                   <p className="text-xs text-muted-foreground mb-6">
-                    تأكد من استخدام كلمة مرور قوية (٨ أحرف على الأقل)
+                    تأكد من استخدام كلمة مرور قوية (8 أحرف على الأقل)
                   </p>
                   <Form {...passwordForm}>
                     <form

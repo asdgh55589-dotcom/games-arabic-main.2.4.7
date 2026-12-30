@@ -238,7 +238,7 @@ export function CreatorsClient({
       label: 'التحميلات',
       sortable: true,
       render: (u) => (
-        <span className="font-medium">{u.totalDownloads.toLocaleString('ar-EG')}</span>
+        <span className="font-medium">{u.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</span>
       ),
     },
     {
@@ -272,7 +272,7 @@ export function CreatorsClient({
       key: 'createdAt',
       label: 'تاريخ الانضمام',
       sortable: true,
-      render: (u) => new Date(u.createdAt).toLocaleDateString('ar-EG'),
+      render: (u) => new Date(u.createdAt).toLocaleDateString('ar-EG-u-nu-latn'),
     },
     {
       key: 'status',
@@ -533,7 +533,7 @@ export function CreatorsClient({
                   <div className="text-xs text-muted-foreground">تعريب</div>
                 </div>
                 <div className="text-center">
-                  <div className="font-bold">{user.totalDownloads.toLocaleString('ar-EG')}</div>
+                  <div className="font-bold">{user.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</div>
                   <div className="text-xs text-muted-foreground">تحميل</div>
                 </div>
                 <div className="text-center">

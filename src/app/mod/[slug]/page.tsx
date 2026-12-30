@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: ModPageProps): Promise<Metada
 
     const ratingText = mod.rating ? `تقييم ${mod.rating}/5` : ''
     const downloadsText = mod.downloads
-      ? `${Number(mod.downloads).toLocaleString('ar-EG')} تحميل`
+      ? `${Number(mod.downloads).toLocaleString('ar-EG-u-nu-latn')} تحميل`
       : ''
     const rawDesc = mod.description || mod.summary || 'تعريب احترافي لألعابك المفضلة بالعربية'
     const description = `${rawDesc.substring(0, 155)} ${ratingText} ${downloadsText}`.trim()

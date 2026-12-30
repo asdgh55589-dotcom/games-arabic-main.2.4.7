@@ -6,12 +6,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { highlightMatch } from '@/components/search-highlight'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useDebounced } from '@/hooks/use-debounced'
 import { formatNumber } from '@/lib/format'
 import type { SearchResponse } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 
 interface DropdownTeam {
   id: string
@@ -422,9 +423,15 @@ export function SearchBox({
                         {m.game.name} · {formatNumber(m.downloads)} تحميل
                       </div>
                     </div>
-                    <Badge variant="outline" className="shrink-0">
-                      {m.game.platform}
-                    </Badge>
+                    <span className="inline-flex shrink-0 items-center">
+                      <PlatformMark
+                        platform={m.game.platform}
+                        size={16}
+                        color={getPlatformColor(m.game.platform)}
+                        className="shrink-0"
+                      />
+                      <span className="sr-only">{m.game.platform}</span>
+                    </span>
                   </Link>
                 ))}
               </div>

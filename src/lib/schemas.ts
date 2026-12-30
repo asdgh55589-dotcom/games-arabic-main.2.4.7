@@ -66,7 +66,7 @@ export const EmailSchema = z.string().min(1, 'الإيميل مطلوب').email(
 
 export const PasswordSchema = z
   .string()
-  .min(8, '٨ أحرف على الأقل')
+  .min(8, '8 أحرف على الأقل')
   .max(100, 'كلمة المرور طويلة جداً')
 
 export const DisplayNameSchema = z.string().min(1, 'الاسم مطلوب').max(50, 'الحد الأقصى 50 حرف')
@@ -191,7 +191,7 @@ export const DisableMfaSchema = z
 /** P0 setup-password (OAuth-only users): stricter policy than change-password. */
 export const SetupPasswordSchema = z
   .object({
-    password: z.string().min(10, '١٠ أحرف على الأقل').max(128, 'كلمة المرور طويلة جداً').optional(),
+    password: z.string().min(10, '10 أحرف على الأقل').max(128, 'كلمة المرور طويلة جداً').optional(),
     confirmPassword: z.string().min(1, 'تأكيد كلمة المرور مطلوب').optional(),
     email: EmailSchema.optional(),
   })

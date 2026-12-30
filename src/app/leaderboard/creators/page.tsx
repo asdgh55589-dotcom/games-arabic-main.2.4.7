@@ -111,7 +111,7 @@ export default async function CreatorsLeaderboard() {
                     <div className="text-xs text-muted-foreground">تعريب</div>
                   </div>
                   <div className="text-center hidden sm:block">
-                    <div className="font-bold">{item.totalDownloads.toLocaleString('ar-EG')}</div>
+                    <div className="font-bold">{item.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</div>
                     <div className="text-xs text-muted-foreground">تحميل</div>
                   </div>
                   <div className="text-center">

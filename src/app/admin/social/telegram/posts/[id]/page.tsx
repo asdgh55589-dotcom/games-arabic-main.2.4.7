@@ -87,7 +87,7 @@ export default function EditTelegramPostPage() {
             <PostStatusBadge status={post.status} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            آخر تحديث: {new Date(post.updatedAt).toLocaleString('ar-SA')}
+            آخر تحديث: {new Date(post.updatedAt).toLocaleString('ar-SA-u-nu-latn')}
             {post.externalId ? ` — معرّف الرسالة: ${post.externalId}` : ''}
           </p>
         </div>

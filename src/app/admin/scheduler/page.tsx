@@ -212,10 +212,10 @@ export default function SchedulerPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        {new Date(job.scheduledAt).toLocaleString('ar-SA')}
+                        {new Date(job.scheduledAt).toLocaleString('ar-SA-u-nu-latn')}
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        {job.executedAt ? new Date(job.executedAt).toLocaleString('ar-SA') : '—'}
+                        {job.executedAt ? new Date(job.executedAt).toLocaleString('ar-SA-u-nu-latn') : '—'}
                       </td>
                       <td className="px-4 py-3">{job.retries}/3</td>
                       <td className="px-4 py-3">

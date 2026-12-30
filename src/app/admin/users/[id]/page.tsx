@@ -352,7 +352,7 @@ export default function UserDetailPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
               <span className="text-xs text-muted-foreground">تاريخ الانضمام</span>
-              <div className="text-sm">{new Date(user.joinedAt).toLocaleDateString('ar')}</div>
+              <div className="text-sm">{new Date(user.joinedAt).toLocaleDateString('ar-u-nu-latn')}</div>
             </div>
             <div>
               <span className="text-xs text-muted-foreground">آخر دخول</span>
@@ -370,7 +370,7 @@ export default function UserDetailPage() {
             </div>
             <div>
               <span className="text-xs text-muted-foreground">تاريخ الإنشاء</span>
-              <div className="text-sm">{new Date(user.createdAt).toLocaleDateString('ar')}</div>
+              <div className="text-sm">{new Date(user.createdAt).toLocaleDateString('ar-u-nu-latn')}</div>
             </div>
           </div>
 
@@ -389,7 +389,7 @@ export default function UserDetailPage() {
               {isTempBanned && user.bannedUntil && (
                 <div className="text-sm">
                   <span className="text-muted-foreground">ينتهي في: </span>
-                  {new Date(user.bannedUntil).toLocaleDateString('ar')}
+                  {new Date(user.bannedUntil).toLocaleDateString('ar-u-nu-latn')}
                 </div>
               )}
               {user.bannedAt && (

@@ -109,7 +109,7 @@ export function AboutPage() {
           </div>
 
           <p className="text-center text-xs text-muted-foreground">
-            آخر تحديثٍ لهذه الصفحة: السادس عشر من يوليو ٢٠٢٦
+            آخر تحديثٍ لهذه الصفحة: السادس عشر من يوليو 2026
           </p>
         </div>
       </Card>

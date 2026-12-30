@@ -112,7 +112,7 @@ export function statusMeta(
 // ---------------------------------------------------------------------------
 
 /** Every admin surface formats dates with this locale — not `ar`/`ar-EG`. */
-export const AR_LOCALE = 'ar-SA'
+export const AR_LOCALE = 'ar-SA-u-nu-latn'
 
 const EM_DASH = '—'
 

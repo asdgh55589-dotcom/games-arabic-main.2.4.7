@@ -283,7 +283,7 @@ export function TeamDetailPage() {
                   <StatCell
                     icon={Calendar}
                     label="تاريخ الإنشاء"
-                    value={new Date(team.createdAt).toLocaleDateString('ar-EG', {
+                    value={new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn', {
                       year: 'numeric',
                       month: 'short',
                     })}
@@ -686,7 +686,7 @@ function StatsTab({ team }: { team: TeamDetail }) {
                         {m.bio || '—'}
                       </td>
                       <td className="px-4 py-2.5 text-center text-xs text-slate-500 font-mono">
-                        {new Date(m.joinedAt || team.createdAt).toLocaleDateString('ar-EG')}
+                        {new Date(m.joinedAt || team.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                       </td>
                     </tr>
                   )

@@ -409,7 +409,7 @@ export function ModRequestsClient({
       label: 'تاريخ الطلب',
       sortable: true,
       render: (req) => (
-        <span className="text-sm">{new Date(req.createdAt).toLocaleDateString('ar-EG')}</span>
+        <span className="text-sm">{new Date(req.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
       ),
     },
     {
@@ -583,7 +583,7 @@ export function ModRequestsClient({
           r.user.username,
           r.status,
           String(r.interestCount),
-          new Date(r.createdAt).toLocaleDateString('ar-EG'),
+          new Date(r.createdAt).toLocaleDateString('ar-EG-u-nu-latn'),
         ])
         const csv = `\uFEFF${headers.join(',')}\n${rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\n')}`
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -664,7 +664,7 @@ export function ModRequestsClient({
                 </div>
                 <div className="text-center">
                   <div className="text-xs">
-                    {new Date(req.createdAt).toLocaleDateString('ar-EG')}
+                    {new Date(req.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                   </div>
                   <div className="text-muted-foreground text-xs">التاريخ</div>
                 </div>

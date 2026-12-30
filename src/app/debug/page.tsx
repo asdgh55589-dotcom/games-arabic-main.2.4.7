@@ -40,7 +40,7 @@ function collect() {
     مقاس_البطاقة: cardRect ? `${Math.round(cardRect.width)}×${Math.round(cardRect.height)}` : null,
     ارتفاع_العنوان: titleRect ? Math.round(titleRect.height) : null,
     حجم_خط_العنوان: title ? getComputedStyle(title).fontSize : null,
-    الوقت: new Date().toLocaleString('ar-EG'),
+    الوقت: new Date().toLocaleString('ar-EG-u-nu-latn'),
   }
 }
 
