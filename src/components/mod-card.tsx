@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import Image from 'next/image'
-import { localCardArt } from '@/lib/local-card-art'
+import { localAvatar, localCardArt } from '@/lib/local-card-art'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, useEffect, useMemo, useState } from 'react'
@@ -554,7 +554,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                         unoptimized
                         width={22}
                         height={22}
-                        src={mod.author.avatarUrl}
+                        src={localAvatar(mod.author.avatarUrl) || mod.author.avatarUrl}
                         alt=""
                         className="h-[18px] w-[18px] shrink-0 rounded-full object-cover ring-1 ring-white/10"
                         loading="lazy"
@@ -589,7 +589,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                         unoptimized
                         width={36}
                         height={36}
-                        src={mod.author.avatarUrl}
+                        src={localAvatar(mod.author.avatarUrl) || mod.author.avatarUrl}
                         alt=""
                         className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/10"
                         onError={(e) => {

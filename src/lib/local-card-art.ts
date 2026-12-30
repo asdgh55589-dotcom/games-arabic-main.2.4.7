@@ -16,3 +16,14 @@ export function localCardArt(url?: string | null): string | undefined {
   if (!url) return undefined
   return LOCAL_CARD_ART[url]
 }
+
+const LOCAL_AVATARS: Record<string, string> = {
+  'https://lh3.googleusercontent.com/a/ACg8ocLt5gzMs5Gt-m21m0egXDgbcmgtpmZtYHNi96woxu9isbJI9IY=s96-c':
+    '/avatars/author-default.webp',
+}
+
+/** صورة كاتب محلية بدل الاستضافة الخارجية، مع الرجوع للرابط الأصلي عند غيابها. */
+export function localAvatar(url?: string | null): string | undefined {
+  if (!url) return undefined
+  return LOCAL_AVATARS[url]
+}
