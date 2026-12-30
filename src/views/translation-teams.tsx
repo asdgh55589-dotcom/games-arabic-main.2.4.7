@@ -79,12 +79,17 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
             </Link>
             {team.isOfficial && <Shield className="h-3.5 w-3.5 shrink-0 text-primary" />}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
-            <span className="flex items-center gap-1.5">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground text-xs">
+            <span className="flex items-center gap-2" dir="ltr">
+              <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full bg-primary"
+                  style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
+                />
+              </span>
               <span className="font-semibold text-foreground tabular-nums">
                 {team.rating > 0 ? team.rating.toFixed(1) : '—'}
               </span>
-              <span className="text-[11px]">تقييم</span>
             </span>
             <span>
               <span className="font-semibold text-foreground tabular-nums">
@@ -98,14 +103,6 @@ function TeamCard({ team, rank }: { team: TeamData; rank: number }) {
               </span>{' '}
               تعريب
             </span>
-          </div>
-        </div>
-        <div className="hidden shrink-0 pt-2 sm:block" dir="ltr">
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
-            />
           </div>
         </div>
       </div>
