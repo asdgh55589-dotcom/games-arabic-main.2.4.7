@@ -171,7 +171,7 @@ function TeamSection({
 }
 
 export function TranslationTeamsPage() {
-  useDocumentTitle('فرق التعريب')
+  useDocumentTitle('الفرق المعربين واستوديوهات')
   const { data, loading } = useFetch<TeamsResponse>('/api/teams')
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | 'official' | 'community'>('all')
@@ -229,12 +229,33 @@ export function TranslationTeamsPage() {
     <>
       <div className="hidden lg:block">
         <div className="mx-auto max-w-[1200px] px-4 py-8 lg:px-6" dir="rtl">
-          <header className="mb-6">
-            <h1 className="font-bold text-3xl tracking-tight">فرق التعريب</h1>
-            <p className="mt-2 max-w-2xl text-muted-foreground text-sm leading-7">
-              كل من عرّب لعبة على Games Arabic في مكان واحد: الاستوديوهات الرسمية وفرق المجتمع، مع
-              تقييم كل فريق وعدد تعريباته وأغلفة أعماله.
-            </p>
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+            <div className="min-w-0">
+              <h1 className="font-bold text-3xl tracking-tight">الفرق المعربين واستوديوهات</h1>
+              <p className="mt-2 max-w-2xl text-muted-foreground text-sm leading-7">
+                كل من عرّب لعبة على Games Arabic في مكان واحد: الاستوديوهات الرسمية وفرق المجتمع، مع
+                تقييم كل فريق وعدد تعريباته وأغلفة أعماله.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {filters.map((filter) => (
+                <button
+                  key={filter.key}
+                  type="button"
+                  onClick={() => setKind(filter.key)}
+                  className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
+                    kind === filter.key
+                      ? 'bg-foreground text-background'
+                      : 'border border-border text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {filter.label}
+                  <span className="ms-1.5 text-[11px] tabular-nums opacity-70">
+                    {formatNumber(filter.count)}
+                  </span>
+                </button>
+              ))}
+            </div>
           </header>
 
           {loading ? (
@@ -245,45 +266,7 @@ export function TranslationTeamsPage() {
             </div>
           ) : (
             <>
-              <div className="mb-5 grid grid-cols-3 gap-3">
-                <div className="rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="font-bold text-2xl tabular-nums">{formatNumber(totals.teams)}</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">جهة تعريب</div>
-                </div>
-                <div className="rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="font-bold text-2xl tabular-nums">
-                    {formatNumber(totals.official)}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">استوديو رسمي</div>
-                </div>
-                <div className="rounded-xl border border-border bg-card px-4 py-3">
-                  <div className="font-bold text-2xl tabular-nums">
-                    {formatNumber(totals.community)}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">فريق مجتمع</div>
-                </div>
-              </div>
-
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5">
-                  {filters.map((filter) => (
-                    <button
-                      key={filter.key}
-                      type="button"
-                      onClick={() => setKind(filter.key)}
-                      className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
-                        kind === filter.key
-                          ? 'bg-foreground text-background'
-                          : 'border border-border text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {filter.label}
-                      <span className="ms-1.5 text-[11px] tabular-nums opacity-70">
-                        {formatNumber(filter.count)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+              <div className="mb-5 flex flex-wrap items-center justify-end gap-3">
                 <div className="relative w-full max-w-xs">
                   <Search className="pointer-events-none absolute inset-y-0 end-3 my-auto h-4 w-4 text-muted-foreground" />
                   <input
