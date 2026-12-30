@@ -13,6 +13,3 @@
   DATABASE_URL = "postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require&connection_limit=5&connect_timeout=15"
   DIRECT_URL = "postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require&connect_timeout=15"
   JWT_SECRET = "nFGPkxjnfMF5Elu1uMH3xDSGC33KDpj8MggDdDAI"
-
-[[plugins]]
-  package = "@netlify/plugin-nextjs"
