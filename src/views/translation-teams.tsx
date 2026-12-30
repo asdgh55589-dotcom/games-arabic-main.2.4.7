@@ -1,6 +1,6 @@
 'use client'
 
-import { Search, Shield, Users } from 'lucide-react'
+import { Download, Heart, Languages, MessageSquare, Search, Shield, Star, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/use-document-title'
@@ -21,6 +21,7 @@ interface TeamData {
   rating: number
   reviews: number
   downloads: number
+  likes: number
   covers: string[]
 }
 
@@ -44,6 +45,64 @@ function CoverImage({ src, onFail }: { src: string; onFail: () => void }) {
       className="aspect-video w-full rounded-md object-cover shadow-[0_2px_12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 transition duration-500 hover:brightness-110"
     />
   )
+}
+
+function Stars({ value, size = 12 }: { value: number; size?: number }) {
+  return (
+    <span className="flex items-center gap-0.5" dir="ltr">
+      {[0, 1, 2, 3, 4].map((index) => {
+        const fill = Math.max(0, Math.min(1, value - index))
+        return (
+          <span
+            key={index}
+            className="relative inline-block shrink-0"
+            style={{ width: size, height: size }}
+          >
+            <Star
+              className="absolute inset-0 text-white/25"
+              style={{ width: size, height: size }}
+              strokeWidth={1.5}
+            />
+            <span
+              className="absolute inset-y-0 start-0 overflow-hidden"
+              style={{ width: `${fill * 100}%` }}
+            >
+              <Star
+                className="text-white"
+                style={{ width: size, height: size }}
+                strokeWidth={0}
+                fill="currentColor"
+              />
+            </span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function StatCell({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: typeof Languages
+  value: string
+  label: string
+}) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <Icon className="h-3.5 w-3.5 shrink-0 text-white/35" strokeWidth={1.75} />
+      <span className="flex flex-col leading-none">
+        <span className="font-bold text-[12px] text-white tabular-nums">{value}</span>
+        <span className="mt-1 text-[9px] text-white/45">{label}</span>
+      </span>
+    </span>
+  )
+}
+
+function StatDivider() {
+  return <span className="h-6 w-px shrink-0 bg-white/10" />
 }
 
 function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; delay?: number }) {
@@ -85,29 +144,23 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           </Link>
           {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-white" />}
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-[11px] text-white/55">
-          <span className="flex items-center gap-2" dir="ltr">
-            <span className="h-1 w-16 overflow-hidden rounded-full bg-white/15">
-              <span
-                className="block h-full rounded-full bg-white"
-                style={{ width: `${Math.max(0, Math.min(100, (team.rating / 5) * 100))}%` }}
-              />
-            </span>
-            <span className="font-semibold text-white tabular-nums">
+        <div
+          className="flex shrink-0 items-center gap-3"
+          style={{ fontFamily: 'var(--font-plex-arabic)' }}
+        >
+          <StatCell icon={Languages} value={formatNumber(team.modCount)} label="إجمالي تعريبات" />
+          <StatDivider />
+          <StatCell icon={Download} value={formatNumber(team.downloads)} label="إجمالي تحميلات" />
+          <StatDivider />
+          <StatCell icon={Heart} value={formatNumber(team.likes)} label="إجمالي إعجابات" />
+          <StatDivider />
+          <StatCell icon={MessageSquare} value={formatNumber(team.reviews)} label="التقييمات" />
+          <StatDivider />
+          <span className="flex items-center gap-1.5">
+            <Stars value={team.rating} />
+            <span className="font-semibold text-[12px] text-white tabular-nums" dir="ltr">
               {team.rating > 0 ? team.rating.toFixed(1) : '—'}
             </span>
-          </span>
-          <span className="whitespace-nowrap">
-            <span className="font-semibold text-white tabular-nums">
-              {formatNumber(team.reviews)}
-            </span>{' '}
-            مراجعة
-          </span>
-          <span className="whitespace-nowrap">
-            <span className="font-semibold text-white tabular-nums">
-              {formatNumber(team.modCount)}
-            </span>{' '}
-            تعريب
           </span>
         </div>
       </div>
