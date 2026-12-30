@@ -45,6 +45,23 @@ function RatingBar({ value }: { value: number }) {
   )
 }
 
+/** غلاف تعريب واحد — لو تعذّر تحميل الصورة يظهر مربّع محايد بدل أيقونة مكسورة. */
+function CoverThumb({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return <span className="h-9 w-16 rounded bg-muted" />
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="h-9 w-16 rounded object-cover"
+    />
+  )
+}
+
 function TeamRow({ team, rank }: { team: TeamData; rank: number }) {
   const initials = team.name.trim().slice(0, 2)
   return (
@@ -66,24 +83,20 @@ function TeamRow({ team, rank }: { team: TeamData; rank: number }) {
         >
           {team.name}
         </Link>
-        <RatingBar value={team.rating} />
-        <span className="w-9 text-center text-xs tabular-nums text-muted-foreground">
+        <div className="w-28 shrink-0">
+          <RatingBar value={team.rating} />
+        </div>
+        <span className="w-10 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
           {formatNumber(team.reviews)}
         </span>
-        <span className="w-9 text-center text-xs tabular-nums text-muted-foreground">
+        <span className="w-12 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
           {formatNumber(team.modCount)}
         </span>
       </div>
       {team.covers.length > 0 && (
         <div className="mt-2 flex gap-1.5 ps-9">
           {team.covers.map((cover) => (
-            <img
-              key={cover}
-              src={cover}
-              alt=""
-              loading="lazy"
-              className="h-9 w-16 rounded object-cover"
-            />
+            <CoverThumb key={cover} src={cover} />
           ))}
         </div>
       )}
@@ -123,9 +136,9 @@ function TeamPanel({
       <div className="flex items-center gap-3 border-border/60 border-b bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
         <span className="w-6 shrink-0">#</span>
         <span className="flex-1">الفريق</span>
-        <span className="w-[5.5rem]">التقييم</span>
-        <span className="w-9 text-center">المراجعات</span>
-        <span className="w-9 text-center">التعريبات</span>
+        <span className="w-28 shrink-0 whitespace-nowrap">التقييم</span>
+        <span className="w-10 shrink-0 text-center whitespace-nowrap">مراجعات</span>
+        <span className="w-12 shrink-0 text-center whitespace-nowrap">تعريبات</span>
       </div>
 
       {visible.length === 0 ? (
