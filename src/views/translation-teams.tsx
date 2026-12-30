@@ -92,10 +92,10 @@ function StatCell({
 }) {
   return (
     <span className="flex items-center gap-1.5">
-      <Icon className="h-3.5 w-3.5 shrink-0 text-white/30" strokeWidth={1.75} />
-      <span className="flex flex-col items-center leading-none">
+      <Icon className="h-3.5 w-3.5 shrink-0 text-white" strokeWidth={1.75} />
+      <span className="flex items-baseline gap-1 leading-none">
         <span className="font-semibold text-[12px] text-white tabular-nums">{value}</span>
-        <span className="mt-1 whitespace-nowrap text-[9px] text-white/45">{label}</span>
+        <span className="whitespace-nowrap text-[10px] text-white/65">{label}</span>
       </span>
     </span>
   )
