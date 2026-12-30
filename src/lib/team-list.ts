@@ -77,7 +77,7 @@ export function buildTrialTeams(): TeamListItem[] {
       reviews,
       downloads: mods.reduce((sum, m) => sum + m.downloads, 0),
       covers: [0, 1, 2].map(
-        (offset) => TRIAL_COVERS[(index * COVER_LIMIT + offset) % TRIAL_COVERS.length],
+        (offset) => TRIAL_COVERS[(index + offset) % TRIAL_COVERS.length],
       ),
     }
   })
