@@ -109,6 +109,10 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
   const [failed, setFailed] = useState<string[]>([])
   const covers = team.covers.filter((cover) => !failed.includes(cover))
   const initials = team.name.trim().slice(0, 2)
+  // التقييم يُعرض بمنزلة عشرية واحدة، والنسبة تُحسب من الرقم المعروض نفسه
+  // حتى يتطابقا دائمًا (4.5 ← 90%).
+  const score = team.rating > 0 ? Math.round(team.rating * 10) / 10 : 0
+  const percent = Math.round((score / 5) * 100)
 
   return (
     <div className="ga-in" style={{ animationDelay: `${delay}ms` }}>
@@ -153,11 +157,11 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
           <span className="flex items-center gap-1.5" dir="ltr">
             <Stars value={team.rating} />
             <span className="font-semibold text-[12px] text-white tabular-nums">
-              {team.rating > 0 ? team.rating.toFixed(1) : '—'}
+              {score > 0 ? score.toFixed(1) : '—'}
             </span>
             <span className="text-[11px] text-white/30">·</span>
             <span className="font-semibold text-[12px] text-white/80 tabular-nums">
-              {team.rating > 0 ? Math.round((team.rating / 5) * 100) : 0}%
+              {percent}%
             </span>
             <span className="text-[10px] text-white/45" dir="rtl">
               ({formatNumber(team.reviews)} تقييم)
