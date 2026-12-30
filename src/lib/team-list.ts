@@ -24,6 +24,8 @@ export interface TeamListItem {
   reviews: number
   /** مجموع تحميلات تعريبات الفريق */
   downloads: number
+  /** مجموع إعجابات (endorsements) تعريبات الفريق */
+  likes: number
   /** حتى ثلاثة أغلفة لتعريبات الفريق */
   covers: string[]
 }
@@ -76,6 +78,7 @@ export function buildTrialTeams(): TeamListItem[] {
       rating: reviews > 0 ? weighted / reviews : 0,
       reviews,
       downloads: mods.reduce((sum, m) => sum + m.downloads, 0),
+      likes: mods.reduce((sum, m) => sum + m.endorsements, 0),
       covers: [0, 1, 2].map(
         (offset) => TRIAL_COVERS[(index + offset) % TRIAL_COVERS.length],
       ),

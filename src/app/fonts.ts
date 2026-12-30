@@ -1,3 +1,4 @@
+import { IBM_Plex_Sans_Arabic } from 'next/font/google'
 import localFont from 'next/font/local'
 
 export const cairo = localFont({
@@ -12,4 +13,15 @@ export const cairo = localFont({
   display: 'swap',
   preload: true,
   variable: '--font-cairo',
+})
+
+/**
+ * خط واجهة/عرض للأرقام والتسميات الصغيرة (خلايا الإحصاءات في صفحة الفرق).
+ * خط عربي هندسي واضح في الأحجام الصغيرة، والأرقام فيه بعرض ثابت.
+ */
+export const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-plex-arabic',
 })

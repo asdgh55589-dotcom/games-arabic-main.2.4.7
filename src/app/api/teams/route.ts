@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
           by: ['teamId'],
           where: { teamId: { in: ids } },
           _avg: { rating: true },
-          _sum: { ratingCount: true, downloads: true },
+          _sum: { ratingCount: true, downloads: true, endorsements: true },
         })
       : []
 
@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
         rating: stat?._avg.rating ?? 0,
         reviews: stat?._sum.ratingCount ?? 0,
         downloads: stat?._sum.downloads ?? 0,
+        likes: stat?._sum.endorsements ?? 0,
         covers: coversByTeam.get(team.id) ?? [],
       }
     })
