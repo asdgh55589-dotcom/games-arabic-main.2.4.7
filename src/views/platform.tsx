@@ -93,7 +93,7 @@ export function PlatformPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-8 lg:px-6" dir="rtl">
+    <div className="mx-auto max-w-[1440px] px-4 py-8 lg:px-6" dir="rtl">
       {/* رأس القسم والفلاتر في شريط واحد */}
       <section className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
         <div className="flex items-start gap-3 p-4 sm:p-5">
@@ -159,7 +159,7 @@ export function PlatformPage() {
 
       {/* الشبكة */}
       {loading ? (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 8 }).map((_, i) => (
             <ModCardSkeleton key={i} />
           ))}
@@ -171,7 +171,7 @@ export function PlatformPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 lg:grid-cols-5">
             {data?.data?.map((m) => (
               <ModCard key={m.id} mod={m} />
             ))}
