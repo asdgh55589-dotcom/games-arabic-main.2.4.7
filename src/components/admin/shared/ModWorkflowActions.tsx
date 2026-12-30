@@ -833,7 +833,7 @@ export function ModWorkflowActions({
                     {h.toStatus}
                   </span>
                   <span className="mr-auto text-xs text-muted-foreground">
-                    {h.changedBy} · {new Date(h.changedAt).toLocaleString('ar-EG')}
+                    {h.changedBy} · {new Date(h.changedAt).toLocaleString('ar-EG-u-nu-latn')}
                   </span>
                 </div>
               ))

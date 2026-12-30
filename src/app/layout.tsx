@@ -5,7 +5,6 @@ import { cairo } from './fonts'
 import './globals.css'
 import { PasswordSetupBanner } from '@/components/auth/password-setup-banner'
 import { ClarityScript } from '@/components/clarity-script'
-import { ConsentBanner } from '@/components/consent-banner'
 import { AppShell } from '@/components/layout/app-shell'
 import { PostHogProvider } from '@/components/posthog-provider'
 import { SeoUpdater } from '@/components/seo-updater'
@@ -107,7 +106,6 @@ export default function RootLayout({
                   <AppShell>{children}</AppShell>
                 </Suspense>
                 <Toaster />
-                <ConsentBanner />
               </SettingsProvider>
             </AuthProvider>
           </ThemeProvider>

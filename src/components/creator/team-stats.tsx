@@ -115,8 +115,8 @@ export function TeamStats({ userRole, teamRole }: TeamStatsProps = {}) {
   }
 
   const cards = [
-    { label: 'إجمالي التحميلات', value: data.stats.totalDownloads.toLocaleString('ar') },
-    { label: 'التأييدات', value: data.stats.totalEndorsements.toLocaleString('ar') },
+    { label: 'إجمالي التحميلات', value: data.stats.totalDownloads.toLocaleString('ar-u-nu-latn') },
+    { label: 'التأييدات', value: data.stats.totalEndorsements.toLocaleString('ar-u-nu-latn') },
     { label: 'متوسط التقييم', value: data.stats.avgRating.toFixed(1) },
     { label: 'متوسط الجودة', value: `${Math.round(data.stats.avgQuality)}%` },
     { label: 'الأعضاء', value: String(data.memberCount) },

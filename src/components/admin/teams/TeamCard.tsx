@@ -59,7 +59,7 @@ export function TeamCard({ team, onRefresh }: TeamCardProps) {
             <div className="text-xs text-muted-foreground">تعريب</div>
           </div>
           <div className="text-center">
-            <div className="font-bold">{team.totalDownloads.toLocaleString('ar-EG')}</div>
+            <div className="font-bold">{team.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</div>
             <div className="text-xs text-muted-foreground">تحميل</div>
           </div>
         </div>

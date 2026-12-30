@@ -44,7 +44,7 @@ export class HandlebarsTemplateRenderer implements TemplateRenderer {
     })
 
     Handlebars.registerHelper('formatDate', (date: Date) => {
-      return new Intl.DateTimeFormat('ar-SA', {
+      return new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',

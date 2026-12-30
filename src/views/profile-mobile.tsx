@@ -468,7 +468,7 @@ export function ProfileMobile({
                               'زائر'}
                           </span>
                           <span className="text-xs text-gray-600">
-                            • {new Date(comment.createdAt).toLocaleDateString('ar-EG')}
+                            • {new Date(comment.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                           </span>
                         </div>
                         <p className="mt-1 break-words text-sm text-gray-300 line-clamp-3 whitespace-pre-wrap">

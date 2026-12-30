@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Eye, ThumbsUp } from 'lucide-react'
+import { Download, Eye, Heart, ThumbsUp } from 'lucide-react'
 import { formatNumber } from '@/lib/format'
 import type { ModSummary } from '@/lib/types'
 
@@ -31,30 +31,31 @@ export function ModStatRow({ mod, variant = 'sidebar' }: ModStatRowProps) {
 
   if (variant === 'card' || variant === 'cardCompact') {
     const compact = variant === 'cardCompact'
-    const iconClass = compact
-      ? 'h-3 w-3 text-primary'
-      : 'h-3 w-3 text-primary sm:h-3.5 sm:w-3.5'
+    const iconClass = compact ? 'h-3 w-3 text-white/85' : 'h-3.5 w-3.5 text-white/85'
     const valueClass = compact
-      ? 'text-[10px] font-bold leading-[1.3] text-foreground/90'
-      : 'text-[10px] font-bold leading-[1.3] text-foreground/90 sm:text-[11px]'
+      ? 'text-[10px] font-bold leading-none text-white'
+      : 'text-[11px] font-bold leading-none text-white'
     return (
       <>
-        <div className="flex items-center justify-center gap-1" title="التحميلات">
+        <div
+          className="flex items-center justify-center gap-1 rounded-full bg-white/[0.05] px-1.5 py-1 ring-1 ring-inset ring-white/[0.07]"
+          title="التحميلات"
+        >
           <Download className={iconClass} />
           <span className={valueClass}>{downloads}</span>
         </div>
         <div
-          className="flex items-center justify-center gap-1 border-s border-border/60"
+          className="flex items-center justify-center gap-1 rounded-full bg-white/[0.05] px-1.5 py-1 ring-1 ring-inset ring-white/[0.07]"
           title="المشاهدات"
         >
           <Eye className={iconClass} />
           <span className={valueClass}>{views}</span>
         </div>
         <div
-          className="flex items-center justify-center gap-1 border-s border-border/60"
+          className="flex items-center justify-center gap-1 rounded-full bg-white/[0.05] px-1.5 py-1 ring-1 ring-inset ring-white/[0.07]"
           title="الإعجابات"
         >
-          <ThumbsUp className={iconClass} />
+          <Heart className={iconClass} />
           <span className={valueClass}>{endorsements}</span>
         </div>
       </>

@@ -11,18 +11,18 @@ export function TermsPage() {
     <div className="mx-auto max-w-[800px] px-4 py-8 lg:px-6" dir="rtl">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">شروط الخدمة</h1>
-        <p className="mt-2 text-muted-foreground">آخر تحديث: ١٦ يوليو ٢٠٢٦</p>
+        <p className="mt-2 text-muted-foreground">آخر تحديث: 16 يوليو 2026</p>
       </div>
 
       <Card className="p-6 sm:p-8">
         <div className="space-y-4 text-sm leading-relaxed text-foreground/90">
-          <h2 className="text-lg font-bold text-primary">١. قبول الشروط</h2>
+          <h2 className="text-lg font-bold text-primary">1. قبول الشروط</h2>
           <p>
             باستخدامك لموقع GAMES ARABIC، فإنك توافق على هذه الشروط والأحكام. إذا كنت لا توافق على
             أي جزء منها، يُرجى عدم استخدام الموقع.
           </p>
 
-          <h2 className="text-lg font-bold text-primary">٢. طبيعة الخدمة</h2>
+          <h2 className="text-lg font-bold text-primary">2. طبيعة الخدمة</h2>
           <p>
             GAMES ARABIC هو منصة لتعريب وأرشفة الألعاب العربية. يوفّر الموقع تعريبات (ترجمات عربية)
             لألعاب مختلفة على منصات متعددة، مع روابط تحميل ومجتمع للنقاش والدعم. الموقع مجاني
@@ -33,7 +33,7 @@ export function TermsPage() {
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
             <h2 className="flex items-center gap-2 text-lg font-bold text-amber-500">
               <AlertTriangle className="h-5 w-5" />
-              ٣. حقوق الملكية وعدم سرقة الأعمال
+              3. حقوق الملكية وعدم سرقة الأعمال
             </h2>
             <p className="mt-2">
               <strong>نؤكّد بشدة أننا لا نسرق أي أعمال لأي فريق تعريب أو معرّب مستقل.</strong> جميع
@@ -52,7 +52,7 @@ export function TermsPage() {
           <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
             <h2 className="flex items-center gap-2 text-lg font-bold text-primary">
               <FileText className="h-5 w-5" />
-              ٤. حق الفريق في طلب الحذف
+              4. حق الفريق في طلب الحذف
             </h2>
             <p className="mt-2">
               <strong>
@@ -80,14 +80,14 @@ export function TermsPage() {
             </p>
           </div>
 
-          <h2 className="text-lg font-bold text-primary">٥. سياسة الإعلانات</h2>
+          <h2 className="text-lg font-bold text-primary">5. سياسة الإعلانات</h2>
           <p>
             كما هو موضّح في صفحة "من نحن"، الروابط الخاصة بنا قد تحتوي على إعلان أو اثنين لتغطية
             تكاليف الاستضافة والدومين. هذه الإعلانات سهلة التخطّي. الروابط الخاصة بالمعربين لا نضع
             عليها أي إعلانات من جانبنا.
           </p>
 
-          <h2 className="text-lg font-bold text-primary">٦. سلوك المستخدم</h2>
+          <h2 className="text-lg font-bold text-primary">6. سلوك المستخدم</h2>
           <ul className="mr-6 list-disc space-y-1.5">
             <li>يُمنع نشر محتوى مسيء أو غير قانوني في التعليقات.</li>
             <li>يُمنع السبام أو الإعلان عن مواقع أخرى دون إذن.</li>
@@ -95,7 +95,7 @@ export function TermsPage() {
             <li>المخالفات تؤدي إلى حذف المحتوى وربما حظر الحساب.</li>
           </ul>
 
-          <h2 className="text-lg font-bold text-primary">٧. إخلاء المسؤولية</h2>
+          <h2 className="text-lg font-bold text-primary">7. إخلاء المسؤولية</h2>
           <p>
             الموقع يوفّر روابط تحميل من مصادر متعددة (روابط المعربين + نسخ احتياطية). لا نتحمّل
             مسؤولية أي ضرر قد يلحق بجهازك أو لعبتك نتيجة تركيب تعريب. ننصح دائماً بأخذ نسخة احتياطية

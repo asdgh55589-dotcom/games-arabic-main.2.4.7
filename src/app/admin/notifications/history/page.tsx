@@ -197,7 +197,7 @@ export default function NotificationHistoryPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        {new Date(log.createdAt).toLocaleString('ar-SA')}
+                        {new Date(log.createdAt).toLocaleString('ar-SA-u-nu-latn')}
                       </td>
                     </tr>
                   ))

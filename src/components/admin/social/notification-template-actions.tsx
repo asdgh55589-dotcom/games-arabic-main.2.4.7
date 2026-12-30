@@ -348,7 +348,7 @@ export function NotificationTemplateActions({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{e.action}</span>
                       <span className="text-xs text-muted-foreground">
-                        {e.createdAt ? new Date(e.createdAt).toLocaleString('ar-SA') : '—'}
+                        {e.createdAt ? new Date(e.createdAt).toLocaleString('ar-SA-u-nu-latn') : '—'}
                       </span>
                     </div>
                     {e.username ? (

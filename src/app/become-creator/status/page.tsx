@@ -23,7 +23,7 @@ export default function BecomeCreatorStatusPage() {
   const { user, loading: authLoading } = useAuth()
   const { dict, dir, locale } = useStudioLanguage()
   const t = dict.applyStatus
-  const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
 
   const [request, setRequest] = useState<RequestStatus | null>(null)
   const [loading, setLoading] = useState(true)

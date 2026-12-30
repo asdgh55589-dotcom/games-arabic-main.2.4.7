@@ -235,7 +235,7 @@ export default function TicketsPage() {
                   <td className="px-4 py-3">{ticket.assignedUser?.username || '—'}</td>
                   <td className="px-4 py-3 text-muted-foreground">{ticket._count.messages}</td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">
-                    {new Date(ticket.createdAt).toLocaleDateString('ar-SA')}
+                    {new Date(ticket.createdAt).toLocaleDateString('ar-SA-u-nu-latn')}
                   </td>
                 </tr>
               ))
@@ -291,7 +291,7 @@ export default function TicketsPage() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{new Date(ticket.createdAt).toLocaleDateString('ar-SA')}</span>
+                  <span>{new Date(ticket.createdAt).toLocaleDateString('ar-SA-u-nu-latn')}</span>
                   <span>
                     {CATEGORY_LABELS[ticket.category]} • {PRIORITY_LABELS[ticket.priority]}
                   </span>

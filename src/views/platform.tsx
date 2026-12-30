@@ -18,6 +18,8 @@ import { useDebounced } from '@/hooks/use-debounced'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
 import type { ModSummary } from '@/lib/types'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 
 export function PlatformPage() {
   const params = useParams()
@@ -77,7 +79,10 @@ export function PlatformPage() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 lg:px-6" dir="rtl">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">ARABIC {platform}</h1>
+        <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight">
+          <PlatformMark platform={platform} size={28} color={getPlatformColor(platform)} />
+          ARABIC {platform}
+        </h1>
       </div>
 
       {/* الفلاتر */}

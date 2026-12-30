@@ -555,8 +555,8 @@ export function AdminsClient({
                         {log.details || '—'}
                       </td>
                       <td className="py-2 text-xs">
-                        {new Date(log.createdAt).toLocaleDateString('ar-EG')}{' '}
-                        {new Date(log.createdAt).toLocaleTimeString('ar-EG', {
+                        {new Date(log.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}{' '}
+                        {new Date(log.createdAt).toLocaleTimeString('ar-EG-u-nu-latn', {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}

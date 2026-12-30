@@ -57,7 +57,7 @@ function fmtDate(value: string | null | undefined): string {
   if (!value) return '—'
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString('ar-SA')
+  return d.toLocaleString('ar-SA-u-nu-latn')
 }
 
 function apiErrorMessage(body: unknown, fallback: string): string {

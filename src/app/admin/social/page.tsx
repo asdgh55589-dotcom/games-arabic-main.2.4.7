@@ -116,7 +116,7 @@ export default function SocialOverviewPage() {
 
       {(data as any)?.generatedAt ? (
         <div className="text-[12px] text-muted-foreground">
-          آخر تحديث: {new Date((data as any).generatedAt).toLocaleString('ar-SA')}
+          آخر تحديث: {new Date((data as any).generatedAt).toLocaleString('ar-SA-u-nu-latn')}
         </div>
       ) : null}
 

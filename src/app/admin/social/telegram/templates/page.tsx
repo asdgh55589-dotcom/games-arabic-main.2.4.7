@@ -35,7 +35,7 @@ import { NOTIFICATION_TYPE_LABELS } from '@/lib/notifications/types'
 function fmtDate(value: string | null | undefined): string {
   if (!value) return '—'
   const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar-SA')
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar-SA-u-nu-latn')
 }
 
 function errMessage(err: unknown, fallback: string): string {

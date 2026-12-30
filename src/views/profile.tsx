@@ -706,7 +706,7 @@ export function ProfilePage() {
                                 </span>
                               )}
                               <span className="text-xs text-gray-600">
-                                • {new Date(comment.createdAt).toLocaleDateString('ar-EG')}
+                                • {new Date(comment.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                               </span>
                             </div>
                             <p className="text-sm text-gray-300 line-clamp-2 text-right" dir="rtl">
@@ -1009,7 +1009,7 @@ function LevelTab({ username, role, tier }: { username: string; role: string; ti
                   </div>
                 </div>
                 <div className="text-xs text-gray-400">
-                  {new Date(entry.createdAt).toLocaleDateString('ar-EG')}
+                  {new Date(entry.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                 </div>
               </div>
             ))}

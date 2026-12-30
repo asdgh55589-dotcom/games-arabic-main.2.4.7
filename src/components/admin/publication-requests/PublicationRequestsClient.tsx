@@ -273,7 +273,7 @@ export function PublicationRequestsClient({
       sortable: true,
       render: (mod) => (
         <div>
-          <div className="text-sm">{new Date(mod.updatedAt).toLocaleDateString('ar-EG')}</div>
+          <div className="text-sm">{new Date(mod.updatedAt).toLocaleDateString('ar-EG-u-nu-latn')}</div>
           <div className="text-xs text-muted-foreground">منذ {mod.waitingDays} يوم</div>
         </div>
       ),
@@ -458,7 +458,7 @@ export function PublicationRequestsClient({
           m.author.username,
           m.source.label,
           m.game?.name || '',
-          new Date(m.updatedAt).toLocaleDateString('ar-EG'),
+          new Date(m.updatedAt).toLocaleDateString('ar-EG-u-nu-latn'),
           String(m.qualityScore || ''),
         ])
         const csv = `\uFEFF${headers.join(',')}\n${rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\n')}`

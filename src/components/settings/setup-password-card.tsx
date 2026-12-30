@@ -241,7 +241,7 @@ export function SetupPasswordCard() {
               ⏳ بانتظار تأكيد البريد الجديد: <span dir="ltr">{pendingEmail}</span>
             </p>
             <p className="mt-1 font-normal">
-              لن يصبح بريدك الأساسي حتى تضغط رابط التحقق المرسل إليه (صالح ٢٤ ساعة).
+              لن يصبح بريدك الأساسي حتى تضغط رابط التحقق المرسل إليه (صالح 24 ساعة).
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               {resendRow}
@@ -284,7 +284,7 @@ export function SetupPasswordCard() {
                 كلمة المرور الجديدة
               </label>
               <p className="mb-1 text-[11px] text-muted-foreground">
-                {needsEmail ? 'اختياري — ' : ''}١٠ أحرف على الأقل
+                {needsEmail ? 'اختياري — ' : ''}10 أحرف على الأقل
               </p>
               <Input
                 id="setup-password"

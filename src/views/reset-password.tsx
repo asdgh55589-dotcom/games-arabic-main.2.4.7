@@ -73,7 +73,7 @@ function ResetPasswordForm() {
       <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
       <div>
         <label className="mb-1 block text-sm font-medium" htmlFor="rp-pass">
-          كلمة المرور (٨ أحرف على الأقل)
+          كلمة المرور (8 أحرف على الأقل)
         </label>
         <Input
           id="rp-pass"

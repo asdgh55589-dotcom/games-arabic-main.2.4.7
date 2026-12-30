@@ -484,8 +484,8 @@ export default function AdminCreatorRequestsPage() {
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {req.user.email} • انضم{' '}
-                          {new Date(req.user.joinedAt).toLocaleDateString('ar-EG')} • الطلب{' '}
-                          {new Date(req.createdAt).toLocaleDateString('ar-EG')}
+                          {new Date(req.user.joinedAt).toLocaleDateString('ar-EG-u-nu-latn')} • الطلب{' '}
+                          {new Date(req.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 mt-1">
                           <RoleBadge

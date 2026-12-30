@@ -1,12 +1,27 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import {
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Gamepad2,
+  HardDrive,
+  Info,
+  Star,
+  Tag,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/constants/platforms'
 import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
+import { timeAgo } from '@/lib/format'
 import type { ModSummary } from '@/lib/types'
+import { PlatformMark } from '@/components/platform-icons'
 
 /** Derive a 3-stop palette from a single brand color for hero gradients. */
 function derivePalette(hex: string): string[] {
@@ -19,12 +34,84 @@ interface HeroSliderProps {
   slides: ModSummary[]
 }
 
+/** Western digits everywhere (owner's call) — kept as a no-op helper. */
+function arabicDigits(value: string): string {
+  return String(value)
+}
+
+/** "MB 200" / "1.5 GB" -> "200 ميجا" / "1.5 جيجا". */
+function formatSize(raw: string | null | undefined): string | null {
+  const value = (raw || '').trim()
+  if (!value) return null
+  const match = value.match(/^(MB|GB|KB)\s*([\d.]+)$/i) || value.match(/^([\d.]+)\s*(MB|GB|KB)$/i)
+  if (!match) return null
+  const unit = (/^(MB|GB|KB)$/i.test(match[1]) ? match[1] : match[2]).toUpperCase()
+  const amount = Number(/^(MB|GB|KB)$/i.test(match[1]) ? match[2] : match[1])
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const word = unit === 'GB' ? 'جيجا' : unit === 'KB' ? 'كيلو' : 'ميجا'
+  return `${arabicDigits(amount.toLocaleString('en-US', { maximumFractionDigits: 1 }))} ${word}`
+}
+
+interface MetaItem {
+  key: string
+  text: string
+  /** Each field carries its own small coloured icon instead of a bullet. */
+  icon: LucideIcon
+  iconColor: string
+  /** A value split from its label so it renders as one isolated right-to-left run. */
+  value?: string
+  /** Latin-script values stay isolated so the RTL line cannot scramble them. */
+  ltr?: boolean
+}
+
+/** Quiet facts about the slide, shown under the call to action. */
+function buildMeta(slide: ModSummary): MetaItem[] {
+  const items: MetaItem[] = []
+
+  const version = (slide.version || '').trim()
+  if (version) items.push({ key: 'version', text: 'الإصدار', value: version, ltr: true, icon: Tag, iconColor: '#fbbf24' })
+
+  const size = formatSize(slide.fileSize)
+  if (size) items.push({ key: 'size', text: size, icon: HardDrive, iconColor: '#34d399' })
+
+  if (slide.translationType === 'official')
+    items.push({ key: 'type', text: 'تعريب رسمي', icon: BadgeCheck, iconColor: '#38bdf8' })
+  else if (slide.translationType === 'unofficial')
+    items.push({ key: 'type', text: 'تعريب غير رسمي', icon: Wrench, iconColor: '#fb923c' })
+
+  const downloads = Number(slide.downloads)
+  if (Number.isFinite(downloads) && downloads > 0) {
+    items.push({
+      key: 'downloads',
+      text: `${arabicDigits(downloads.toLocaleString('en-US'))} تحميل`,
+      icon: Download,
+      iconColor: '#60a5fa',
+    })
+  }
+
+  const rating = Number(slide.rating)
+  const ratingCount = Number(slide.ratingCount)
+  if (Number.isFinite(rating) && rating > 0 && Number.isFinite(ratingCount) && ratingCount > 0) {
+    items.push({ key: 'rating', text: arabicDigits(rating.toFixed(1)), icon: Star, iconColor: '#facc15' })
+  }
+
+  if (slide.updatedAt) {
+    items.push({
+      key: 'updated',
+      text: 'آخر تحديث:',
+      value: arabicDigits(timeAgo(slide.updatedAt, 'ar')),
+      icon: Clock,
+      iconColor: '#94a3b8',
+    })
+  }
+
+  return items
+}
+
 export function HeroSlider({ slides }: HeroSliderProps) {
   const [active, setActive] = useState(0)
   const activeRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const progressRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null)
-  const progressBarRef = useRef<HTMLDivElement>(null)
   const startRef = useRef<number>(Date.now())
 
   useEffect(() => {
@@ -34,8 +121,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
   const goTo = useCallback((idx: number) => {
     setActive(idx)
     startRef.current = Date.now()
-    // Reset progress bar via DOM ref
-    if (progressBarRef.current) progressBarRef.current.style.width = '0%'
   }, [])
 
   const next = useCallback(
@@ -59,22 +144,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
     }
   }, [slides.length])
 
-  // Smooth progress bar via rAF — updates DOM directly, no React state
-  useEffect(() => {
-    const tick = () => {
-      const elapsed = Date.now() - startRef.current
-      const pct = Math.min((elapsed / SLIDER_INTERVAL) * 100, 100)
-      if (progressBarRef.current) {
-        progressBarRef.current.style.width = `${pct}%`
-      }
-      progressRef.current = requestAnimationFrame(tick)
-    }
-    progressRef.current = requestAnimationFrame(tick)
-    return () => {
-      if (progressRef.current) cancelAnimationFrame(progressRef.current)
-    }
-  }, [active])
-
   if (slides.length === 0) return null
 
   const slide = slides[active]
@@ -83,24 +152,20 @@ export function HeroSlider({ slides }: HeroSliderProps) {
   const brandColor = PLATFORM_COLORS[canonicalKey]
   const palette = derivePalette(brandColor)
   const color = palette[active % palette.length]
-  const meta = {
-    label: `ARABIC ${platform}`,
-    color,
-  }
+  const meta = buildMeta(slide)
 
   return (
     <section
-      className="relative overflow-hidden select-none"
-      style={{ height: 'clamp(360px, 52vh, 580px)' }}
+      className="relative overflow-hidden select-none h-[clamp(430px,62vh,540px)] sm:h-[clamp(580px,78vh,820px)]"
       dir="rtl"
     >
       {/* ===== الصورة الخلفية ===== */}
       <AnimatePresence mode="wait">
         <motion.div
           key={active}
-          initial={{ opacity: 0, scale: 1.05 }}
+          initial={{ opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.97 }}
+          exit={{ opacity: 0, scale: 0.98 }}
           transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="absolute inset-0"
         >
@@ -110,7 +175,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
             fill
             priority={active === 0}
             sizes="100vw"
-            quality={75}
+            quality={80}
             placeholder="blur"
             blurDataURL={BLUR_PLACEHOLDER}
             className="object-cover"
@@ -122,24 +187,26 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               }
             }}
           />
+          {/* تظليل سفلي قصير: من الحرف السفلي لحد سطر البيانات فقط */}
           <div
-            className="absolute inset-0"
+            className="absolute inset-x-0 bottom-0 h-[150px] sm:h-[190px]"
             style={{
               background:
-                'linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 55%, transparent) 45%, color-mix(in srgb, var(--background) 5%, transparent) 100%)',
+                'linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 90%, transparent) 40%, color-mix(in srgb, var(--background) 52%, transparent) 70%, transparent 100%)',
             }}
           />
+          {/* تظليل جانبي خفيف ناحية عمود النص */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to left, color-mix(in srgb, var(--background) 65%, transparent) 0%, transparent 55%)',
+                'linear-gradient(to left, color-mix(in srgb, var(--background) 52%, transparent) 0%, transparent 62%)',
             }}
           />
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
-              background: `radial-gradient(ellipse at 75% 100%, ${meta.color}30 0%, transparent 60%)`,
+              background: `radial-gradient(ellipse at 80% 92%, ${color}26 0%, transparent 58%)`,
             }}
           />
         </motion.div>
@@ -147,140 +214,158 @@ export function HeroSlider({ slides }: HeroSliderProps) {
 
       {/* ===== المحتوى النصي ===== */}
       <div className="absolute inset-0 flex items-end pointer-events-none">
-        <div className="w-full px-6 pb-12 sm:px-12 sm:pb-16 lg:px-16">
+        <div className="w-full px-6 pb-16 sm:px-10 sm:pb-20 lg:px-16 lg:pb-20">
           <AnimatePresence mode="wait">
             <motion.div
               key={`txt-${active}`}
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -14 }}
+              exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="pointer-events-auto max-w-[650px]"
+              className="pointer-events-auto relative z-10 max-w-[840px]"
             >
-              <span
-                className="mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-widest"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                }}
-              >
-                {meta.label}
-              </span>
-
+              {/* 1. العنوان */}
               <h2
-                className="mb-2 font-black leading-tight text-white"
-                style={{
-                  fontSize: 'clamp(1.5rem, 3.8vw, 3.2rem)',
-                  textShadow: '0 2px 24px rgba(0,0,0,0.6)',
-                }}
+                className="font-black leading-[1.16] text-white text-[clamp(1.5rem,5.4vw,2.05rem)] sm:text-[clamp(2rem,4.1vw,3.7rem)]"
+                style={{ textShadow: '0 2px 26px rgba(0,0,0,0.72)' }}
               >
                 {slide.headline || slide.name}
               </h2>
 
-              <p className="mb-5 text-sm font-semibold text-muted-foreground">
-                {slide.category?.name || slide.game?.name}
-                {slide.fileSize && <span className="mx-2 opacity-30">•</span>}
-                {slide.fileSize && (
-                  <span className="text-muted-foreground/70">{slide.fileSize}</span>
-                )}
-              </p>
+              {/* 2. الوصف */}
+              {slide.summary && (
+                <p
+                  className="mt-2.5 max-w-[640px] text-[13px] leading-relaxed text-white/75 line-clamp-2 sm:mt-3.5 sm:text-[15px] sm:line-clamp-3"
+                  style={{ textShadow: '0 1px 14px rgba(0,0,0,0.85)' }}
+                >
+                  {slide.summary}
+                </p>
+              )}
 
-              <a
-                href={`/mod/${slide.slug}`}
-                className="inline-flex items-center gap-2 rounded-none border-[2px] border-white/20 px-5 py-2.5 text-sm font-black shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
-                style={{
-                  backgroundColor: meta.color,
-                  color: '#fff',
-                  boxShadow: `0 8px 24px ${meta.color}55`,
-                }}
+              {/* 3. بيانات هادئة فوق الزر، في كبسولة ناعمة تحميها من الصورة */}
+              <div
+                className="relative mt-3 inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-black/50 px-3.5 py-1.5 text-[10px] text-white/85 ring-1 ring-white/10 backdrop-blur-[3px] sm:mt-4 sm:gap-x-3.5 sm:gap-y-1.5 sm:px-4 sm:py-2 sm:text-[12px]"
+                style={{ boxShadow: '0 6px 22px rgba(0,0,0,0.35)' }}
               >
-                <Info size={15} />
-                عرض التفاصيل
-              </a>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
+                  <PlatformMark platform={platform} size={13} color={brandColor} className="shrink-0" />
+                  ARABIC {platform}
+                </span>
+                {/* اسم اللعبة من بيانات التعريب نفسه، مش من سجل اللعبة المرتبط */}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]" style={{ unicodeBidi: 'isolate' }}>
+                  <Gamepad2 size={12} strokeWidth={2.4} className="shrink-0" style={{ color: '#c4b5fd' }} />
+                  <span>{slide.name}</span>
+                </span>
+                {meta.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <span
+                      key={item.key}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 ring-1 ring-inset ring-white/[0.08]"
+                      style={{ unicodeBidi: 'isolate' }}
+                    >
+                      <Icon size={12} strokeWidth={2.4} className="shrink-0" style={{ color: item.iconColor }} />
+                      <span>{item.text}</span>
+                      {item.value && (
+                        <span dir={item.ltr ? 'ltr' : 'rtl'} style={{ unicodeBidi: 'isolate' }}>
+                          {item.value}
+                        </span>
+                      )}
+                    </span>
+                  )
+                })}
+              </div>
+
+              {/* 4. الزر */}
+              <div className="mt-4 sm:mt-5">
+                <a
+                  href={`/mod/${slide.slug}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-[13px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 sm:text-sm"
+                  style={{
+                    backgroundColor: color,
+                    color: '#fff',
+                    boxShadow: `0 6px 22px ${color}40`,
+                  }}
+                >
+                  <Info size={15} />
+                  عرض التفاصيل
+                </a>
+              </div>
+
             </motion.div>
           </AnimatePresence>
-        </div>
-      </div>
 
-      {/* ===== عدّاد الشرائح ===== */}
-      <div
-        className="absolute left-6 top-5 flex items-center gap-1.5 pointer-events-none"
-        dir="ltr"
-      >
-        <span
-          className="text-sm font-black tabular-nums text-white"
-          style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
-        >
-          {String(active + 1).padStart(2, '0')}
-        </span>
-        <span className="text-xs text-white/25">/</span>
-        <span className="text-xs font-bold tabular-nums text-white/35">
-          {String(slides.length).padStart(2, '0')}
-        </span>
-      </div>
-
-      {/* ===== سهم التنقل — يمين ===== */}
-      <button
-        onClick={next}
-        aria-label="الشريحة التالية"
-        className="absolute right-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
-        style={{
-          background: 'rgba(255,255,255,0.1)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.18)',
-        }}
-      >
-        <ChevronRight size={18} className="text-white" />
-      </button>
-
-      {/* ===== سهم التنقل — يسار ===== */}
-      <button
-        onClick={prev}
-        aria-label="الشريحة السابقة"
-        className="absolute left-4 top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90"
-        style={{
-          background: 'rgba(255,255,255,0.1)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.18)',
-        }}
-      >
-        <ChevronLeft size={18} className="text-white" />
-      </button>
-
-      {/* ===== شريط التقدم + النقاط ===== */}
-      <div
-        className="absolute bottom-0 left-0 right-0 flex flex-col gap-2 px-6 pb-3 sm:px-12 lg:px-16"
-        dir="ltr"
-      >
-        <div
-          className="h-[2px] w-full overflow-hidden rounded-full"
-          style={{ background: 'rgba(255,255,255,0.1)' }}
-        >
+          {/* ===== أدوات التنقل (الموبايل فقط) ===== */}
           <div
-            ref={progressBarRef}
-            className="h-full rounded-full"
-            style={{
-              width: '0%',
-              background: `linear-gradient(to right, ${meta.color}, #fff)`,
-            }}
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          {slides.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => goTo(i)}
-              aria-label={`الانتقال للشريحة ${i + 1}`}
-              className="rounded-full transition-all duration-300"
-              style={{
-                width: i === active ? '22px' : '6px',
-                height: '6px',
-                backgroundColor: i === active ? meta.color : 'rgba(255,255,255,0.22)',
-              }}
-            />
-          ))}
+            className="pointer-events-auto absolute bottom-4 left-6 flex items-center gap-2 sm:hidden"
+            dir="ltr"
+          >
+            <div className="flex items-center gap-2">
+              <button
+                onClick={prev}
+                aria-label="الشريحة السابقة"
+                className="grid h-8 w-8 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90 sm:h-9 sm:w-9"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  backdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                }}
+              >
+                <ChevronLeft size={16} className="text-white" />
+              </button>
+              <span
+                className="text-xs font-black tabular-nums text-white/80"
+                style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
+              >
+                {String(active + 1).padStart(2, '0')}
+                <span className="mx-0.5 text-white/30">/</span>
+                <span className="text-white/40">{String(slides.length).padStart(2, '0')}</span>
+              </span>
+              <button
+                onClick={next}
+                aria-label="الشريحة التالية"
+                className="grid h-8 w-8 place-items-center rounded-full transition-all duration-150 hover:scale-110 active:scale-90 sm:h-9 sm:w-9"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  backdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                }}
+              >
+                <ChevronRight size={16} className="text-white" />
+              </button>
+            </div>
+
+          </div>
+
+          <div
+            className="pointer-events-auto absolute bottom-5 right-6 flex items-center gap-2 sm:bottom-6 sm:right-10 lg:right-16"
+            dir="ltr"
+          >
+            <span
+              className="mr-1 hidden text-xs font-black tabular-nums text-white/70 sm:inline"
+              style={{ textShadow: '0 1px 8px rgba(0,0,0,0.9)' }}
+            >
+              {String(active + 1).padStart(2, '0')}
+              <span className="mx-0.5 text-white/30">/</span>
+              <span className="text-white/40">{String(slides.length).padStart(2, '0')}</span>
+            </span>
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => goTo(i)}
+                aria-label={`الانتقال للشريحة ${i + 1}`}
+                className="rounded-full transition-all duration-300"
+                style={{
+                  width: i === active ? '22px' : '6px',
+                  height: '6px',
+                  backgroundColor: i === active ? color : 'rgba(255,255,255,0.22)',
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
+
     </section>
   )
 }

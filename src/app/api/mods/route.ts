@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { addHateoasLinks, shouldIncludeLinks } from '@/lib/hateoas'
 import { modCardSelect } from '@/lib/prisma-selects'
 import { parseSparseFields } from '@/lib/sparse-fieldsets'
+import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
 
 const SORTS = ['downloads', 'endorsements', 'newest', 'updated', 'views', 'rating', 'tier'] as const
 type Sort = (typeof SORTS)[number]
@@ -98,6 +99,51 @@ export async function GET(req: NextRequest) {
 
   // Phase 4 (opt-in): ?fields= → Prisma select (absent/invalid = full card, unchanged).
   const sparse = parseSparseFields(searchParams.get('fields'), MOD_SPARSE_ALLOWLIST)
+
+  // ==== بيانات تجريبية للمراجعة التصميمية (في الذاكرة فقط — لا استعلام قاعدة بيانات) ====
+  if (TRIAL_MODE) {
+    let items = TRIAL_ALL.slice()
+    if (normalizedPlatform) {
+      items = items.filter((m) => m.game.platform === normalizedPlatform)
+    }
+    if (translationType === 'official' || translationType === 'unofficial') {
+      items = items.filter((m) => m.translationType === translationType)
+    }
+    if (featured === 'true') items = items.filter((m) => m.isFeatured)
+    if (trending === 'true') items = items.filter((m) => m.isTrending)
+    if (latest === 'true') items = items.filter((m) => m.isLatest)
+    if (search) {
+      const q = search.toLowerCase()
+      items = items.filter((m) =>
+        `${m.name} ${m.headline} ${m.summary} ${m.tags}`.toLowerCase().includes(q),
+      )
+    }
+    const time = (value: string | Date) => new Date(value).getTime()
+    const sorters: Record<Sort, (a: (typeof items)[number], b: (typeof items)[number]) => number> = {
+      downloads: (a, b) => b.downloads - a.downloads,
+      endorsements: (a, b) => b.endorsements - a.endorsements,
+      newest: (a, b) => time(b.releaseDate) - time(a.releaseDate),
+      updated: (a, b) => time(b.updatedAt) - time(a.updatedAt),
+      views: (a, b) => b.views - a.views,
+      rating: (a, b) => b.rating - a.rating,
+      tier: (a, b) => (b.author?.tier ?? 0) - (a.author?.tier ?? 0),
+    }
+    items = items.sort(sorters[sort as Sort] ?? sorters.downloads)
+
+    const total = items.length
+    const paged = items.slice((page - 1) * limit, (page - 1) * limit + limit)
+    const headers = new Headers()
+    setCacheControl(headers, { type: 'public', maxAge: 30, swr: 120 })
+    const trialRes = await withETag(
+      req,
+      {
+        data: serialize(paged),
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
+      },
+      { headers },
+    )
+    return setApiVersionHeader(trialRes, getApiVersion(req))
+  }
 
   const [total, mods] = await Promise.all([
     db.mod.count({ where }),

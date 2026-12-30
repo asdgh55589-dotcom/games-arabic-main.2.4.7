@@ -401,7 +401,7 @@ export function TeamMembersTable({ onChanged, userRole, teamRole }: TeamMembersT
           <CardContent className="flex flex-wrap items-center gap-3 p-3">
             <p className="min-w-0 flex-1 text-sm">
               ترشيح معلق لنقل الملكية إلى <span className="font-medium" dir="ltr">@{transfer.inviteeUsername}</span>
-              {' '}— ينتهي {new Date(transfer.expiresAt).toLocaleDateString('ar')}
+              {' '}— ينتهي {new Date(transfer.expiresAt).toLocaleDateString('ar-u-nu-latn')}
             </p>
             <Button variant="outline" size="sm" disabled={!perms.canTransfer || actionId === 'transfer'} aria-disabled={!perms.canTransfer} title={!perms.canTransfer ? 'ليس لديك صلاحية' : undefined} onClick={revokeTransfer}>
               إلغاء الترشيح
@@ -527,7 +527,7 @@ export function TeamMembersTable({ onChanged, userRole, teamRole }: TeamMembersT
                     </p>
                     <p className="text-xs text-muted-foreground" dir="ltr">
                       {m.username ? `@${m.username}` : 'عضو وهمي'} ·{' '}
-                      {new Date(m.joinedAt).toLocaleDateString('ar')}
+                      {new Date(m.joinedAt).toLocaleDateString('ar-u-nu-latn')}
                     </p>
                     {isGhostMember(m) && (m.ghostEmail || m.ghostBio) && (
                       <p className="truncate text-xs text-muted-foreground">

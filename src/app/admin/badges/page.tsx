@@ -238,7 +238,7 @@ export default function AdminBadgesPage() {
                     <p className="text-xs text-muted-foreground">
                       {row.downloads} تحميل • {row.downloadsLast24h} خلال 24 ساعة
                       {row.featuredUntil && (
-                        <> • مميز حتى {new Date(row.featuredUntil).toLocaleDateString('ar')}</>
+                        <> • مميز حتى {new Date(row.featuredUntil).toLocaleDateString('ar-u-nu-latn')}</>
                       )}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
@@ -333,7 +333,7 @@ export default function AdminBadgesPage() {
                   <span className="font-bold">{ACTION_LABELS[e.action] ?? e.action}</span>
                   <span className="text-muted-foreground">— {e.modName}</span>
                   <span className="mr-auto text-xs text-muted-foreground">
-                    {new Date(e.createdAt).toLocaleString('ar')}
+                    {new Date(e.createdAt).toLocaleString('ar-u-nu-latn')}
                   </span>
                 </div>
                 {(e.oldValue || e.newValue) && (

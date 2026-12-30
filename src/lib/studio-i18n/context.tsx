@@ -60,7 +60,7 @@ export function StudioLanguageProvider({
   }, [])
 
   const value = React.useMemo<StudioLanguageValue>(() => {
-    const tag = locale === 'ar' ? 'ar-EG' : 'en-US'
+    const tag = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
     return {
       locale,
       dir: locale === 'ar' ? 'rtl' : 'ltr',

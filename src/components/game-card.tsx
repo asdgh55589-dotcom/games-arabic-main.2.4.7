@@ -4,10 +4,11 @@ import { Clock, Download, Package, ThumbsUp } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { getModBadgeStatus, StatusBadge } from '@/components/status-badge'
-import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { formatNumber, timeAgo } from '@/lib/format'
 import type { GameSummary } from '@/lib/types'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 
 export type GameCardData = GameSummary
 
@@ -39,12 +40,15 @@ export function GameCard({ game }: { game: GameCardData }) {
           <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
         </div>
         {/* شارة المنصة — يسار */}
-        <Badge
-          variant="outline"
-          className="absolute start-2 top-2 border-border bg-background/80 backdrop-blur"
-        >
-          {game.platform}
-        </Badge>
+        <span className="absolute start-2 top-2 inline-flex items-center">
+          <PlatformMark
+            platform={game.platform}
+            size={18}
+            color={getPlatformColor(game.platform)}
+            className="shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+          />
+          <span className="sr-only">{game.platform}</span>
+        </span>
         {/* شارة جديد/محدّث — يمين (بدون شارة مميز) */}
         {badgeStatus && (
           <div className="absolute end-2 top-2">

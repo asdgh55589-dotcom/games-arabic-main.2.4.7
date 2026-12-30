@@ -39,49 +39,49 @@ export function SupportPage() {
         <ul className="space-y-1.5 text-sm">
           <li>
             <a href="#platforms" className="text-primary hover:underline">
-              ١. أقسام المنصات (PC, NS, PS1–PS4)
+              1. أقسام المنصات (PC, NS, PS1–PS4)
             </a>
           </li>
           <li>
             <a href="#search-filter" className="text-primary hover:underline">
-              ٢. شريط البحث وخيارات التصفية
+              2. شريط البحث وخيارات التصفية
             </a>
           </li>
           <li>
             <a href="#mod-card" className="text-primary hover:underline">
-              ٣. بنية بطاقة التعريب
+              3. بنية بطاقة التعريب
             </a>
           </li>
           <li>
             <a href="#mod-detail" className="text-primary hover:underline">
-              ٤. صفحة تفاصيل التعريب
+              4. صفحة تفاصيل التعريب
             </a>
           </li>
           <li>
             <a href="#tabs" className="text-primary hover:underline">
-              ٥. التبويبات الداخلية (الوصف، التحميل، الفيديوهات، إلخ)
+              5. التبويبات الداخلية (الوصف، التحميل، الفيديوهات، إلخ)
             </a>
           </li>
           <li>
             <a href="#series" className="text-primary hover:underline">
-              ٦. سلاسل التعريبات
+              6. سلاسل التعريبات
             </a>
           </li>
           <li>
             <a href="#comments" className="text-primary hover:underline">
-              ٧. نظام التعليقات
+              7. نظام التعليقات
             </a>
           </li>
           <li>
             <a href="#endorse" className="text-primary hover:underline">
-              ٨. نظام التأييد (الإعجاب)
+              8. نظام التأييد (الإعجاب)
             </a>
           </li>
         </ul>
       </Card>
 
-      {/* ١. أقسام المنصات */}
-      <Section id="platforms" icon={<Package className="h-5 w-5" />} title="١. أقسام المنصات">
+      {/* 1. أقسام المنصات */}
+      <Section id="platforms" icon={<Package className="h-5 w-5" />} title="1. أقسام المنصات">
         <p>
           ينقسم موقع GAMES ARABIC إلى ستة أقسام رئيسية، يمثل كل قسم منصة ألعاب محددة. تتيح هذه
           الأقسام للمستخدم تصفّح التعريبات الخاصة بكل منصة على حدة، مما يسهّل عملية البحث عن التعريب
@@ -116,18 +116,18 @@ export function SupportPage() {
         </p>
       </Section>
 
-      {/* ٢. البحث والتصفية */}
+      {/* 2. البحث والتصفية */}
       <Section
         id="search-filter"
         icon={<Search className="h-5 w-5" />}
-        title="٢. شريط البحث وخيارات التصفية"
+        title="2. شريط البحث وخيارات التصفية"
       >
         <p>
           يتيح الموقع للمستخدم أداتين رئيسيتين للعثور على التعريب المطلوب بسرعة وكفاءة: شريط البحث
           الذكي، وخيارات التصفية والترتيب.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٢٫١ شريط البحث الذكي</h3>
+        <h3 className="mt-4 text-lg font-bold">2٫1 شريط البحث الذكي</h3>
         <p>
           يقع شريط البحث في شريط التنقل العلوي، ويعمل بنظام البحث الفوري (Live Search). عند كتابة أي
           كلمة أو جزء من كلمة، يبدأ النظام فوراً في البحث داخل قاعدة بيانات التعريبات بالاستناد إلى
@@ -147,7 +147,7 @@ export function SupportPage() {
           التعريب المحدّد.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٢٫٢ خيارات الترتيب والتصفية</h3>
+        <h3 className="mt-4 text-lg font-bold">2٫2 خيارات الترتيب والتصفية</h3>
         <p>
           في صفحة كل قسم، تتوفر خيارات للترتيب تتيح للمستخدم تغيير ترتيب عرض التعريبات وفق المعايير
           التالية:
@@ -176,42 +176,42 @@ export function SupportPage() {
         </p>
       </Section>
 
-      {/* ٣. بنية بطاقة التعريب */}
-      <Section id="mod-card" icon={<Package className="h-5 w-5" />} title="٣. بنية بطاقة التعريب">
+      {/* 3. بنية بطاقة التعريب */}
+      <Section id="mod-card" icon={<Package className="h-5 w-5" />} title="3. بنية بطاقة التعريب">
         <p>
           تُعدّ بطاقة التعريب الوحدة الأساسية لعرض التعريبات في جميع صفحات الموقع. صُمّمت البطاقة لتعرض
           أكبر قدر ممكن من المعلومات المفيدة في مساحة محدودة، مع الحفاظ على وضوح التصميم وسهولة
           القراءة. تتكوّن كل بطاقة من العناصر التالية، مرتّبة من الأعلى إلى الأسفل:
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫١ صورة التعريب</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫1 صورة التعريب</h3>
         <p>
-          تظهر في الجزء العلوي من البطاقة بنسبة عرض إلى ارتفاع ١٦:٩، وتعرض صورة تمثيلية للتعريب أو
+          تظهر في الجزء العلوي من البطاقة بنسبة عرض إلى ارتفاع 16:9، وتعرض صورة تمثيلية للتعريب أو
           اللعبة المرتبطة به. تتغطى الصورة بتدرّج لوني خفيف عند التحويم عليها (Hover) لإبراز التفاعل.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫٢ شارات الحالة</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫2 شارات الحالة</h3>
         <p>في الزاوية العلوية اليمنى للصورة، تظهر شارات صغيرة تعكس حالة التعريب:</p>
         <ul className="mr-6 list-disc space-y-1">
           <li>
             <strong>شارة المنصة:</strong> تعرض اختصار المنصة (PC, NS, PS4, إلخ).
           </li>
           <li>
-            <strong>شارة "جديد":</strong> تظهر باللون الأخضر إذا نُشر التعريب خلال آخر ٣٠ ساعة.
+            <strong>شارة "جديد":</strong> تظهر باللون الأخضر إذا نُشر التعريب خلال آخر 30 ساعة.
           </li>
           <li>
-            <strong>شارة "محدّث":</strong> تظهر باللون الأزرق إذا تم تحديث التعريب خلال آخر ٣٠ ساعة،
-            مع عرض مدّة التحديث (مثل: "محدّث ٥د").
+            <strong>شارة "محدّث":</strong> تظهر باللون الأزرق إذا تم تحديث التعريب خلال آخر 30 ساعة،
+            مع عرض مدّة التحديث (مثل: "محدّث 5د").
           </li>
         </ul>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫٣ العنوان والمؤلف</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫3 العنوان والمؤلف</h3>
         <p>
           أسفل الصورة يظهر اسم التعريب بخط عريض، يليه اسم المؤلف (أو فريق التعريب) مع صورة مصغّرة له.
           يمكن الضغط على اسم المؤلف للانتقال إلى صفحة ملفه الشخصية.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫٤ البيانات الوصفية</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫4 البيانات الوصفية</h3>
         <p>تعرض البطاقة مجموعة من البيانات الوصفية المهمة في قسم منفصل:</p>
         <ul className="mr-6 list-disc space-y-1">
           <li>
@@ -228,13 +228,13 @@ export function SupportPage() {
           </li>
         </ul>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫٥ الوصف المختصر</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫5 الوصف المختصر</h3>
         <p>
           يعرض الوصف المختصر للتعريب في سطرين إلى أربعة أسطر، مع إمكانية الضغط على البطاقة للانتقال
           إلى صفحة التفاصيل الكاملة.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٣٫٦ شريط الإحصائيات</h3>
+        <h3 className="mt-4 text-lg font-bold">3٫6 شريط الإحصائيات</h3>
         <p>في أسفل البطاقة، يظهر شريط يعرض ثلاث إحصائيات رئيسية لكل تعريب:</p>
         <ul className="mr-6 list-disc space-y-1">
           <li>عدد التأييدات (إعجابات المستخدمين).</li>
@@ -243,18 +243,18 @@ export function SupportPage() {
         </ul>
       </Section>
 
-      {/* ٤. صفحة تفاصيل التعريب */}
+      {/* 4. صفحة تفاصيل التعريب */}
       <Section
         id="mod-detail"
         icon={<FileText className="h-5 w-5" />}
-        title="٤. صفحة تفاصيل التعريب"
+        title="4. صفحة تفاصيل التعريب"
       >
         <p>
           عند الضغط على أي بطاقة تعريب، ينتقل المستخدم إلى صفحة التفاصيل الكاملة. تتكوّن هذه الصفحة
           من ثلاثة أجزاء رئيسية: البانر العلوي، بطاقة البيانات الجانبية، ومنطقة التبويبات.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٤٫١ البانر العلوي</h3>
+        <h3 className="mt-4 text-lg font-bold">4٫1 البانر العلوي</h3>
         <p>
           يعرض البانر صورة كبيرة للتعريب أو اللعبة مع تدرّج لوني داكن نحو الأسفل. يحتوي البانر على
           مسار تنقّل (Breadcrumb) يوضح موقع المستخدم الحالي (الرئيسية ← المنصة ← اسم التعريب)، يليه
@@ -262,7 +262,7 @@ export function SupportPage() {
           المشاهدات، الإصدار، وتاريخ النشر، وأسماء السلسلة المرتبطة.
         </p>
 
-        <h3 className="mt-4 text-lg font-bold">٤٫٢ بطاقة البيانات الجانبية</h3>
+        <h3 className="mt-4 text-lg font-bold">4٫2 بطاقة البيانات الجانبية</h3>
         <p>
           تظهر بطاقة البيانات بجوار الصورة الرئيسية (على الشاشات الكبيرة) أو أسفلها (على الشاشات
           الصغيرة). تعرض هذه البطاقة تسعة حقول معلوماتية مرتّبة بشكل منظم ومفصول بخطوط فاصلة:
@@ -284,8 +284,8 @@ export function SupportPage() {
         </p>
       </Section>
 
-      {/* ٥. التبويبات */}
-      <Section id="tabs" icon={<BookOpen className="h-5 w-5" />} title="٥. التبويبات الداخلية">
+      {/* 5. التبويبات */}
+      <Section id="tabs" icon={<BookOpen className="h-5 w-5" />} title="5. التبويبات الداخلية">
         <p>
           أسفل البطاقة والصورة الرئيسية، توجد مجموعة من التبويبات (Tabs) التي تعرض محتوى التعريب
           بشكل منظّم. التبويبات مرتّبة بالشكل التالي من اليمين إلى اليسار:
@@ -351,8 +351,8 @@ export function SupportPage() {
         </p>
       </Section>
 
-      {/* ٦. سلاسل التعريبات */}
-      <Section id="series" icon={<Package className="h-5 w-5" />} title="٦. سلاسل التعريبات">
+      {/* 6. سلاسل التعريبات */}
+      <Section id="series" icon={<Package className="h-5 w-5" />} title="6. سلاسل التعريبات">
         <p>
           السلسلة هي مجموعة تعريبات تنتمي إلى نفس الامتياز (Franchise) أو العالم التخيلي. مثلاً،
           تعريبات ألعاب God of War I و II و III تنتمي جميعها إلى سلسلة "God of War". تساعد السلاسل
@@ -365,8 +365,8 @@ export function SupportPage() {
         </p>
       </Section>
 
-      {/* ٧. التعليقات */}
-      <Section id="comments" icon={<MessageSquare className="h-5 w-5" />} title="٧. نظام التعليقات">
+      {/* 7. التعليقات */}
+      <Section id="comments" icon={<MessageSquare className="h-5 w-5" />} title="7. نظام التعليقات">
         <p>
           يتيح الموقع نظام تعليقات متكامل في كل صفحة تعريب. يمكن لأي زائر إضافة تعليق دون الحاجة إلى
           تسجيل الدخول، حيث يُسجّل التعليق باسم "زائر" افتراضياً. يدعم النظام الميزات التالية:
@@ -394,8 +394,8 @@ export function SupportPage() {
         </ul>
       </Section>
 
-      {/* ٨. التأييد */}
-      <Section id="endorse" icon={<Users className="h-5 w-5" />} title="٨. نظام التأييد (الإعجاب)">
+      {/* 8. التأييد */}
+      <Section id="endorse" icon={<Users className="h-5 w-5" />} title="8. نظام التأييد (الإعجاب)">
         <p>
           نظام التأييد هو وسيلة للمستخدمين للتعبير عن تقديرهم لعمل فريق التعريب. يظهر زر التأييد في
           مكانين:

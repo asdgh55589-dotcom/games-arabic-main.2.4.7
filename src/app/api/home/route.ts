@@ -12,6 +12,7 @@ import {
 import { logger } from '@/lib/logger'
 import { withRequestLogger } from '@/lib/request-logger'
 import { modCardSelect } from '@/lib/prisma-selects'
+import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE, TRIAL_STATS } from '@/lib/trial-data'
 import type { ModSummary, SeriesSummary } from '@/lib/types'
 import { Prisma } from '@prisma/client'
 
@@ -85,6 +86,7 @@ interface PlatformModRow {
   author_specialRoles: string
   author_qualityScore: number
   author_joinedAt: Date
+  author_publishedCount: number
   game_name: string
   game_slug: string
   game_platform: string
@@ -111,6 +113,8 @@ const PLATFORM_MOD_COLUMNS = `
   u."role" AS "author_role", u."tier" AS "author_tier",
   u."specialRoles" AS "author_specialRoles", u."qualityScore" AS "author_qualityScore",
   u."joinedAt" AS "author_joinedAt",
+  (SELECT count(*)::int FROM "Mod" pm
+     WHERE pm."authorId" = u."id" AND pm."workflowStatus" = 'PUBLISHED') AS "author_publishedCount",
   g."name" AS "game_name", g."slug" AS "game_slug", g."platform" AS "game_platform",
   c."id" AS "category_id", c."name" AS "category_name", c."slug" AS "category_slug"
 `
@@ -157,6 +161,7 @@ function toModSummary(r: PlatformModRow): ModSummary {
     author: {
       id: r.author_id,
       username: r.author_username,
+      displayName: r.author_displayName ?? null,
       avatarUrl: r.author_avatarUrl,
       bannerUrl: r.author_bannerUrl,
       bio: r.author_bio,
@@ -165,6 +170,7 @@ function toModSummary(r: PlatformModRow): ModSummary {
       specialRoles: r.author_specialRoles,
       qualityScore: Number(r.author_qualityScore),
       joinedAt: r.author_joinedAt,
+      publishedCount: Number(r.author_publishedCount ?? 0),
     },
     game: { name: r.game_name, slug: r.game_slug, platform: r.game_platform },
     category:
@@ -331,20 +337,53 @@ export const GET = withRequestLogger(async (req: NextRequest, _ctx: unknown, log
       thumbnailUrl: s.bannerUrl || s.logoUrl || '',
     }))
 
+    // ==== بيانات تجريبية للمراجعة التصميمية (في الذاكرة فقط — لا تُكتب في قاعدة البيانات) ====
+    const trialLatest: ModSummary[] = []
+    if (TRIAL_MODE) {
+      for (let round = 0; round < 2; round++) {
+        for (const p of platformKeys) {
+          const m = TRIAL_BY_PLATFORM[p]?.[round]
+          if (m) trialLatest.push(m)
+        }
+      }
+    }
+    const finalModsByPlatform: Record<string, ModSummary[]> = TRIAL_MODE
+      ? Object.fromEntries(
+          platformKeys.map((key) => [key, TRIAL_BY_PLATFORM[key] ?? modsByPlatform[key] ?? []]),
+        )
+      : modsByPlatform
+    const finalLatestMods: ModSummary[] = TRIAL_MODE ? trialLatest : latestMods
+    const finalTrendingMods = (
+      TRIAL_MODE ? TRIAL_ALL.filter((m) => m.isTrending).slice(0, 10) : trendingMods
+    ) as unknown as ModSummary[]
+    const finalTopEndorsed = (
+      TRIAL_MODE
+        ? [...TRIAL_ALL].sort((a, b) => b.endorsements - a.endorsements).slice(0, 10)
+        : topEndorsed
+    ) as unknown as ModSummary[]
+
     const responseData = serialize({
-      stats: {
-        games: Number(stats.games),
-        mods: Number(stats.mods),
-        downloads: Number(stats.downloads),
-        endorsements: Number(stats.endorsements),
-        users: Number(stats.users),
-      },
+      stats: TRIAL_MODE
+        ? {
+            games: TRIAL_STATS.games,
+            mods: TRIAL_STATS.mods,
+            downloads: TRIAL_STATS.downloads,
+            endorsements: TRIAL_STATS.endorsements,
+            users: Number(stats.users),
+          }
+        : {
+            games: Number(stats.games),
+            mods: Number(stats.mods),
+            downloads: Number(stats.downloads),
+            endorsements: Number(stats.endorsements),
+            users: Number(stats.users),
+          },
       featuredGames,
-      trendingMods: trendingMods as unknown as ModSummary[],
-      latestMods,
-      topEndorsed: topEndorsed as unknown as ModSummary[],
+      trendingMods: finalTrendingMods,
+      latestMods: finalLatestMods,
+      topEndorsed: finalTopEndorsed,
       topSeries,
-      modsByPlatform,
+      modsByPlatform: finalModsByPlatform,
     }) as HomeData
 
     // Update shared cache (fail-open — a cache write failure must not fail the request)

@@ -3,14 +3,19 @@
 import {
   Activity,
   Bell,
+  BookOpen,
   Bookmark,
   ChevronDown,
   FileText,
+  Layers,
+  Library,
   LogIn,
   LogOut,
   Menu,
   MoreHorizontal,
+  Newspaper,
   Package,
+  Plus,
   Search,
   Settings,
   User,
@@ -106,7 +111,7 @@ function SearchBoxLoader({ onNavigate }: { onNavigate?: () => void }) {
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">ابحث عن تعريب…</span>
-        <kbd className="ms-auto hidden rounded-sm [unicode-bidi:isolate] border border-white/10 bg-white/5 px-1.5 font-mono text-xs leading-5 text-foreground/70 xl:inline">
+        <kbd className="ms-auto hidden whitespace-nowrap rounded-sm [unicode-bidi:isolate] border border-white/10 bg-white/5 px-1.5 font-mono text-xs leading-5 text-foreground/70 2xl:inline">
           Ctrl K
         </kbd>
       </button>
@@ -309,7 +314,7 @@ export function Navbar({ currentView }: NavbarProps) {
       // filled surface + 2px accent underline + aria-current at the call
       // site; shrink-0 + nowrap so a label (الأخبار) is never compressed
       // by the search field — search shrinks first.
-      'ga-focus-inset flex h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors active:bg-white/[0.14]',
+      'ga-focus-inset flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none tracking-normal transition-colors active:bg-white/[0.14]',
       active
         ? 'bg-white/[0.09] font-bold text-foreground shadow-[inset_0_-2px_0_var(--ga-accent-text)]'
         : 'text-foreground/80 hover:bg-white/[0.06] hover:text-foreground',
@@ -398,6 +403,7 @@ export function Navbar({ currentView }: NavbarProps) {
               }}
               className={primaryLinkClass(resolvedView === 'platform' || libraryOpen)}
             >
+              <Library aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
               مكتبة التعريبات
               <ChevronDown
                 aria-hidden="true"
@@ -444,6 +450,7 @@ export function Navbar({ currentView }: NavbarProps) {
             data-active={pathname === '/' || undefined}
             className={cn(primaryLinkClass(pathname === '/'), 'px-3.5')}
           >
+            <Newspaper aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
             الأخبار
           </Link>
           <Link
@@ -451,6 +458,7 @@ export function Navbar({ currentView }: NavbarProps) {
             aria-current={resolvedView === 'docs' ? 'page' : undefined}
             className={cn(primaryLinkClass(resolvedView === 'docs'), 'hidden xl:flex')}
           >
+            <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
             الشروحات والأدوات
           </Link>
           <Link
@@ -463,6 +471,7 @@ export function Navbar({ currentView }: NavbarProps) {
               'hidden xl:flex',
             )}
           >
+            <Users aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
             فرق التعريب
           </Link>
           <Link
@@ -475,6 +484,7 @@ export function Navbar({ currentView }: NavbarProps) {
               'hidden xl:flex',
             )}
           >
+            <Layers aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
             سلاسل التعريبات
           </Link>
           <Link
@@ -482,6 +492,7 @@ export function Navbar({ currentView }: NavbarProps) {
             aria-current={pathname === '/request' ? 'page' : undefined}
             className={cn(primaryLinkClass(pathname === '/request'), 'hidden xl:flex')}
           >
+            <Plus aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" />
             طلب تعريب
           </Link>
           {/* Primer ActionBar overflow: secondary sections collapse into
@@ -914,7 +925,7 @@ export function Navbar({ currentView }: NavbarProps) {
                       <Link
                         href="/login"
                         aria-label="تسجيل الدخول"
-                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-ga-accent-strong text-primary-foreground shadow-none transition-colors hover:bg-ga-accent"
+                        className="ga-focus-inset ga-icon-hit flex h-9 w-9 items-center justify-center rounded-md bg-transparent text-foreground shadow-none transition-colors hover:bg-white/[0.08]"
                       >
                         <LogIn className="h-4 w-4" aria-hidden="true" />
                       </Link>

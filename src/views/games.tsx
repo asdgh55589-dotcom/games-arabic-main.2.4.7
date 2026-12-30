@@ -17,6 +17,8 @@ import { useDebounced } from '@/hooks/use-debounced'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
 import type { GameSummary } from '@/lib/types'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 
 const PLATFORMS = [
   'الكل',
@@ -110,6 +112,12 @@ export function GamesPage() {
               aria-pressed={platform === p}
               className="h-9 min-h-[44px]"
             >
+              <PlatformMark
+                platform={p}
+                size={13}
+                color={platform === p ? undefined : getPlatformColor(p)}
+                className="me-1 shrink-0"
+              />
               {PLATFORM_LABELS[p]}
             </Button>
           ))}

@@ -41,6 +41,8 @@ import { useToast } from '@/hooks/use-toast'
 import { timeAgo } from '@/lib/format'
 import { platformDisplayName } from '@/lib/platform-names'
 import { getRequestStatusLabel } from '@/lib/requests/state-machine'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 
 // ===== منصاتنا المدعومة — fallback مطابق للأقسام =====
 // القيم الإنجليزية ثابتة (DB) — العرض فقط ثنائي اللغة عبر platformDisplayName.
@@ -449,7 +451,15 @@ export default function RequestPage() {
                             <div className="min-w-0">
                               <p className="text-sm font-medium truncate">{req.gameName}</p>
                               <p className="text-xs text-muted-foreground">
-                                {req.platform} • بواسطة {req.user.username}
+                                <span className="inline-flex items-center gap-1">
+                                  <PlatformMark
+                                    platform={req.platform}
+                                    size={12}
+                                    color={getPlatformColor(req.platform)}
+                                    className="shrink-0"
+                                  />
+                                  {req.platform} • بواسطة {req.user.username}
+                                </span>
                               </p>
                             </div>
                             <Button

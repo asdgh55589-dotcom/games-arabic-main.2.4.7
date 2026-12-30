@@ -70,7 +70,7 @@ import { useFetch } from '@/hooks/use-fetch'
 import { useToast } from '@/hooks/use-toast'
 import { ApiError, apiFetch } from '@/lib/api-client'
 import { FALLBACK_GAME_IMAGE } from '@/lib/constants'
-import { PLATFORM_COLORS, PLATFORM_KEY_MAP } from '@/lib/constants/platforms'
+import { PLATFORM_COLORS, PLATFORM_KEY_MAP, getPlatformColor } from '@/lib/constants/platforms'
 import {
   formatArabicDate,
   formatDate,
@@ -89,6 +89,7 @@ import {
 import { getModTitles } from '@/lib/platform-titles'
 import type { EndorseResponse, ModDetail, ModSummary } from '@/lib/types'
 import { ModDetailMobile } from './mod-detail-mobile'
+import { PlatformMark } from '@/components/platform-icons'
 
 interface PaginatedModsResponse {
   data: ModSummary[]
@@ -478,8 +479,9 @@ export function ModDetailPage() {
                   <span className="h-3.5 w-px bg-white/25" aria-hidden />
                   <Link
                     href={`/platform/${mod.game.platform}`}
-                    className="inline-flex whitespace-nowrap items-center px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
+                    className="inline-flex whitespace-nowrap items-center gap-1.5 px-2 py-1 rounded-md bg-hero-chip backdrop-blur-sm border border-white/10 transition-colors hover:bg-hero-chip-hover hover:border-white/20"
                   >
+                    <PlatformMark platform={mod.game.platform} size={12} className="shrink-0" />
                     {mod.game.platform}
                   </Link>
                   <span className="h-3.5 w-px bg-white/25" aria-hidden />
@@ -529,11 +531,14 @@ export function ModDetailPage() {
                         </div>
                       )}
                       {mod.game?.platform && (
-                        <span
-                          className="absolute top-1.5 sm:top-2 start-1.5 sm:start-2 inline-flex items-center gap-1 rounded-md border-2 border-black/50 px-1 sm:px-1.5 py-0.5 text-xs font-semibold uppercase leading-none text-white"
-                          style={{ background: platformColor || 'var(--primary)' }}
-                        >
-                          {mod.game.platform}
+                        <span className="absolute top-1.5 sm:top-2 start-1.5 sm:start-2 inline-flex items-center">
+                          <PlatformMark
+                            platform={mod.game.platform}
+                            size={22}
+                            color={getPlatformColor(mod.game.platform)}
+                            className="shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
+                          />
+                          <span className="sr-only">{mod.game.platform}</span>
                         </span>
                       )}
                       {/* Automatic badges: performance left, time right */}

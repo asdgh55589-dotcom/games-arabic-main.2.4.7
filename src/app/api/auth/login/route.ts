@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
       const msg =
         ban.type === 'perm'
           ? 'تم حظر حسابك نهائياً.'
-          : `تم حظر حسابك مؤقتاً. ينتهي الحظر بتاريخ ${neonUser.bannedUntil!.toLocaleDateString('ar-EG')}`
+          : `تم حظر حسابك مؤقتاً. ينتهي الحظر بتاريخ ${neonUser.bannedUntil!.toLocaleDateString('ar-EG-u-nu-latn')}`
       return forbidden(msg)
     }
 

@@ -8,6 +8,7 @@ import { getModBadges, ModPerformanceBadge, ModTimeBadge } from '@/components/mo
 import { ModStatRow } from '@/components/mod-stat-row'
 import { PLATFORM_COLORS, PLATFORM_KEY_MAP } from '@/lib/constants/platforms'
 import type { ModSummary } from '@/lib/types'
+import { PlatformMark } from '@/components/platform-icons'
 
 type SidebarVariant = 'latest' | 'trending' | 'topEndorsed'
 
@@ -64,7 +65,13 @@ function SidebarItem({
         <span className="line-clamp-2 text-sm font-bold leading-tight text-foreground">
           {mod.name}
         </span>
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <PlatformMark
+            platform={mod.game?.platform}
+            size={11}
+            color={platformColor}
+            className="shrink-0"
+          />
           {mod.game?.platform || ''}
         </span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-muted-foreground">

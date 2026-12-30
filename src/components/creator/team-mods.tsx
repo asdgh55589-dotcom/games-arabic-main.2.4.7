@@ -179,7 +179,7 @@ export function TeamMods({ userRole, teamRole }: TeamModsProps = {}) {
                   {m.name}
                 </Link>
                 <p className="text-xs text-muted-foreground">
-                  {m.downloads} تحميل · {new Date(m.createdAt).toLocaleDateString('ar')}
+                  {m.downloads} تحميل · {new Date(m.createdAt).toLocaleDateString('ar-u-nu-latn')}
                 </p>
               </div>
               <Badge variant="secondary">{STATUS_LABELS[m.workflowStatus] ?? m.workflowStatus}</Badge>

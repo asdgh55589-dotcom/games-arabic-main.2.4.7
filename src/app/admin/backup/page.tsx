@@ -146,7 +146,7 @@ export default function BackupPage() {
                 <div className="text-xs text-muted-foreground">آخر نسخة</div>
                 <div className="text-sm font-bold">
                   {backups[0]
-                    ? new Date(backups[0].createdAt).toLocaleDateString('ar-SA')
+                    ? new Date(backups[0].createdAt).toLocaleDateString('ar-SA-u-nu-latn')
                     : 'لا توجد'}
                 </div>
               </div>
@@ -184,7 +184,7 @@ export default function BackupPage() {
                       <td className="px-4 py-3 font-mono text-xs">{backup.filename}</td>
                       <td className="px-4 py-3">{formatBytes(backup.size)}</td>
                       <td className="px-4 py-3 text-xs">
-                        {new Date(backup.createdAt).toLocaleString('ar-SA')}
+                        {new Date(backup.createdAt).toLocaleString('ar-SA-u-nu-latn')}
                       </td>
                       <td className="px-4 py-3">
                         <Button

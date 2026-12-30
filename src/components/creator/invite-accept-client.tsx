@@ -119,8 +119,8 @@ export function InviteAcceptClient({ token, mode = 'invite' }: { token: string; 
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
           {mode === 'transfer'
-            ? `ستصبح مالك الفريق بكل الصلاحيات · تنتهي ${new Date(meta.expiresAt).toLocaleDateString('ar')}`
-            : `الدور المقترح: ${meta.role} · تنتهي ${new Date(meta.expiresAt).toLocaleDateString('ar')}`}
+            ? `ستصبح مالك الفريق بكل الصلاحيات · تنتهي ${new Date(meta.expiresAt).toLocaleDateString('ar-u-nu-latn')}`
+            : `الدور المقترح: ${meta.role} · تنتهي ${new Date(meta.expiresAt).toLocaleDateString('ar-u-nu-latn')}`}
         </p>
         {!meta.eligible && <p className="text-sm text-destructive">{meta.reason}</p>}
         <div className="flex gap-2">

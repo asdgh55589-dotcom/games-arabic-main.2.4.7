@@ -123,7 +123,7 @@ export default async function MyTeamsPage({ params }: PageProps) {
                           {m.team._count.memberships} عضو · {m.team._count.mods} تعريب
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          انضممت في {new Date(m.joinedAt).toLocaleDateString('ar-EG')}
+                          انضممت في {new Date(m.joinedAt).toLocaleDateString('ar-EG-u-nu-latn')}
                         </div>
                       </div>
                     </Link>

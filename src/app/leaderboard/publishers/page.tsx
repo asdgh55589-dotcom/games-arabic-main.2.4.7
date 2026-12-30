@@ -104,7 +104,7 @@ export default async function PublishersLeaderboard() {
                     <div className="text-xs text-muted-foreground">منشور</div>
                   </div>
                   <div className="text-center hidden sm:block">
-                    <div className="font-bold">{item.totalDownloads.toLocaleString('ar-EG')}</div>
+                    <div className="font-bold">{item.totalDownloads.toLocaleString('ar-EG-u-nu-latn')}</div>
                     <div className="text-xs text-muted-foreground">تحميل</div>
                   </div>
                   <div className="text-center">

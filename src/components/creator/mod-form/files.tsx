@@ -281,7 +281,7 @@ export function ModFormSchedule({
       checks.push({
         label: t.scheduledDate,
         ok: true,
-        message: when.toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }),
+        message: when.toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }),
       })
     }
     if (value.mode === 'site_only') {
@@ -511,7 +511,7 @@ export function ModFormSchedule({
             {value.mode !== 'social_only' && value.datetime && (
               <p>
                 {t.modeSiteOnly}:{' '}
-                {new Date(value.datetime).toLocaleString('ar-EG', {
+                {new Date(value.datetime).toLocaleString('ar-EG-u-nu-latn', {
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 })}

@@ -55,7 +55,7 @@ export function EngagementChart({ data, loading, error }: EngagementChartProps) 
         const endorsements = data.endorsements.find((c) => c.date === d.date)?.count || 0
         const active = data.activeUsers.find((c) => c.date === d.date)?.count || 0
         return {
-          date: new Date(d.date).toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' }),
+          date: new Date(d.date).toLocaleDateString('ar-SA-u-nu-latn', { month: 'short', day: 'numeric' }),
           التعليقات: comments,
           التأييدات: endorsements,
           'المستخدمون النشطون': active,

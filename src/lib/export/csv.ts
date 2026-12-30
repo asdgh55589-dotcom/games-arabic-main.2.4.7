@@ -82,7 +82,7 @@ function escapeCsvField(value: string): string {
 
 function formatValue(value: any): string {
   if (value == null) return ''
-  if (value instanceof Date) return value.toLocaleDateString('ar-SA')
+  if (value instanceof Date) return value.toLocaleDateString('ar-SA-u-nu-latn')
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا'
   return String(value)
 }

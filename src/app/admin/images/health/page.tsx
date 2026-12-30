@@ -321,7 +321,7 @@ export default function ImageHealthPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold">{stats.totalChecked.toLocaleString('ar-EG')}</div>
+            <div className="text-4xl font-bold">{stats.totalChecked.toLocaleString('ar-EG-u-nu-latn')}</div>
             <p className="text-blue-100 text-sm mt-2">هذا الشهر</p>
           </CardContent>
         </Card>
@@ -334,7 +334,7 @@ export default function ImageHealthPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold">{healthyCount.toLocaleString('ar-EG')}</div>
+            <div className="text-4xl font-bold">{healthyCount.toLocaleString('ar-EG-u-nu-latn')}</div>
             <p className="text-green-100 text-sm mt-2">هذا الشهر</p>
           </CardContent>
         </Card>
@@ -347,7 +347,7 @@ export default function ImageHealthPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold">{stats.totalBroken.toLocaleString('ar-EG')}</div>
+            <div className="text-4xl font-bold">{stats.totalBroken.toLocaleString('ar-EG-u-nu-latn')}</div>
             <p className="text-red-100 text-sm mt-2">هذا الشهر</p>
           </CardContent>
         </Card>
@@ -719,7 +719,7 @@ export default function ImageHealthPage() {
               <p className="text-sm text-muted-foreground">التحويلات</p>
               <p className="text-lg font-bold mt-1">
                 {cloudinaryUsage.transformations
-                  ? cloudinaryUsage.transformations.toLocaleString('ar-EG')
+                  ? cloudinaryUsage.transformations.toLocaleString('ar-EG-u-nu-latn')
                   : '—'}
               </p>
             </div>

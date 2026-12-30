@@ -200,7 +200,7 @@ export function FileDetailsDrawer({
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted-foreground">تاريخ الرفع</dt>
-              <dd>{new Date(file.createdAt).toLocaleString('ar')}</dd>
+              <dd>{new Date(file.createdAt).toLocaleString('ar-u-nu-latn')}</dd>
             </div>
           </dl>
 

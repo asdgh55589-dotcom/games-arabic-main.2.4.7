@@ -85,7 +85,7 @@ export default function NotificationsAnalyticsPage() {
             إحصائيات زمنية حسب النوع والقناة
             {lastUpdated && (
               <span className="mr-2 text-xs">
-                — آخر تحديث: {lastUpdated.toLocaleTimeString('ar-EG')}
+                — آخر تحديث: {lastUpdated.toLocaleTimeString('ar-EG-u-nu-latn')}
               </span>
             )}
           </p>
@@ -109,7 +109,7 @@ export default function NotificationsAnalyticsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.totals.created.toLocaleString('ar-EG')}</div>
+            <div className="text-2xl font-bold">{data.totals.created.toLocaleString('ar-EG-u-nu-latn')}</div>
             <div
               className={`flex items-center gap-1 text-sm mt-1 ${data.comparison.growthRate >= 0 ? 'text-green-600' : 'text-red-600'}`}
             >
@@ -129,7 +129,7 @@ export default function NotificationsAnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              {data.totals.delivered.toLocaleString('ar-EG')}
+              {data.totals.delivered.toLocaleString('ar-EG-u-nu-latn')}
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               نسبة التوصيل: {data.totals.deliveryRate.toFixed(1)}%
@@ -153,7 +153,7 @@ export default function NotificationsAnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-600">
-              {data.totals.failed.toLocaleString('ar-EG')}
+              {data.totals.failed.toLocaleString('ar-EG-u-nu-latn')}
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               من إجمالي {data.totals.created}

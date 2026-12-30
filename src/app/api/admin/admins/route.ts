@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
       actorId: currentUser.id,
       actorUsername: currentUser.username,
       action: 'STAFF_CREATED',
-      reason: `إنشاء عضو جديد بدور ${role} — مفتاح ينتهي ${securityKeyExpiresAt ? securityKeyExpiresAt.toLocaleDateString('ar-EG') : 'بدون انتهاء'}`,
+      reason: `إنشاء عضو جديد بدور ${role} — مفتاح ينتهي ${securityKeyExpiresAt ? securityKeyExpiresAt.toLocaleDateString('ar-EG-u-nu-latn') : 'بدون انتهاء'}`,
       request: req,
     })
 
