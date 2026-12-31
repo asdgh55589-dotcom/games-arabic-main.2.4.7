@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
 import { Suspense } from 'react'
-import { cairo, plexArabic } from './fonts'
+import { cairo, geistMono, geistSans, plexArabic } from './fonts'
 import './globals.css'
 import { PasswordSetupBanner } from '@/components/auth/password-setup-banner'
 import { ClarityScript } from '@/components/clarity-script'
@@ -14,16 +13,6 @@ import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import { AuthProvider } from '@/contexts/auth-context'
 import { SettingsProvider } from '@/contexts/settings-context'
 import { organizationJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://games-arabic.com'),
@@ -81,7 +70,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${cairo.variable} ${plexArabic.variable}`}>
+    <html
+      lang="ar"
+      dir="rtl"
+      suppressHydrationWarning
+      className={`${cairo.variable} ${plexArabic.variable}`}
+    >
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${cairo.variable} antialiased bg-background text-foreground`}
       >

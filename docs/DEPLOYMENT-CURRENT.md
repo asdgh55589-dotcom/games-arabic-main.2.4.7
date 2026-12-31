@@ -10,7 +10,27 @@ the Docker path unless the owner explicitly decides to use Docker.
 
 ## Build & run (local/standalone)
 
+- `bun install` runs `scripts/postinstall-prisma-generate.mjs` (postinstall): it runs
+  `prisma generate` with one retry. If the Prisma engine download fails for a network
+  reason, the install still succeeds with a loud warning and the client is NOT generated;
+  run the explicit generation command before starting the app: `bun run db:generate`.
+  Non-network generation failures (e.g. schema errors) still fail the install.
+  `bun run build`, CI, and the Vercel build each generate explicitly and fail hard.
+  Supported installation/build paths are local Linux, CI, and Vercel. Windows
+  compatibility is not currently supported or verified and is not a Batch A acceptance
+  requirement: the postinstall script spawns `node_modules/.bin/prisma` directly, and on
+  Windows that path is a `.cmd` shim, which Node cannot execute via `spawnSync` without a
+  shell. That Windows `.cmd` execution concern remains a documented limitation for future
+  consideration; it is not fixed or tested.
 - `bun run build` = `prisma generate && next build` - runs NO migrations; migrations are NOT part of this script (verified: package.json).
+- Build-time database behavior (Batch A): `next build` sets `NEXT_PHASE=phase-production-build`
+  itself; `src/lib/build-phase.ts` uses only that signal (no user env switch, so production
+  runtime can never be gated). During build: connection-pool warm-up and the reconnect handler
+  are skipped, Prisma error-log noise from fail-open build queries is suppressed, and
+  games/series detail pages are not prerendered from DB queries (generated on first request,
+  ISR-cached). The sitemap still queries at build for SEO correctness and fails open to
+  static entries only if the DB is unreachable, regenerating in full on the next hourly ISR
+  revalidation. Normal runtime DB behavior is unchanged.
 - `output: 'standalone'` (next.config.ts). To fully bake a runnable folder:
   `bun run build:standalone` (copies `.next/static` + `public` into `.next/standalone/`).
 - Start: `bun .next/standalone/server.js` (package.json `start` sets `NODE_ENV=production`).
@@ -33,6 +53,14 @@ Owner decision (2026-11): production runs on Vercel. The Docker/Caddy path is ke
 documentation only; fix its known issue ONLY if the owner decides to use Docker.
 
 - Base `oven/bun:1-alpine`; deps layer installs with `bun install --frozen-lockfile`.
+  Known limitation (pre-existing, non-production): the deps stage copies only
+  `package.json` + `bun.lock`, so it lacks `scripts/postinstall-prisma-generate.mjs`,
+  the Prisma schema, and a guaranteed `node` binary; the postinstall Prisma generation
+  therefore cannot succeed in that stage as written (the bare `prisma generate`
+  postinstall before Batch A had the same schema-absence problem). This is distinct from
+  the supported production installation/build paths (local Linux, CI, Vercel), which
+  generate explicitly and fail hard. Docker remediation is out of scope unless the owner
+  decides to use Docker.
 - Builder runs `bun run build` (= `prisma generate && next build` - verified from
   package.json). **Migrations are NOT run inside the image**; the Dockerfile comment and
   package.json agree the production migration step is `db:migrate:prod`

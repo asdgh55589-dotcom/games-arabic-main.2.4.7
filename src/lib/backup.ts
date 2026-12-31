@@ -262,7 +262,10 @@ export async function createDatabaseBackup(): Promise<BackupInfo> {
         { timeout: 300_000, maxBuffer: 1024 * 1024 },
       )
 
-      if (!existsSync(tmpSql) || statSync(tmpSql).size === 0) {
+      if (
+        !existsSync(/*turbopackIgnore: true*/ tmpSql) ||
+        statSync(/*turbopackIgnore: true*/ tmpSql).size === 0
+      ) {
         pgDumpReason = 'pg_dump produced an empty file'
       } else {
         await pipeline(createReadStream(tmpSql), createGzip(), createWriteStream(partial))
@@ -320,7 +323,8 @@ export async function createDatabaseBackup(): Promise<BackupInfo> {
   } finally {
     for (const leftover of [tmpSql, partial]) {
       try {
-        if (existsSync(leftover)) unlinkSync(leftover)
+        if (existsSync(/*turbopackIgnore: true*/ leftover))
+          unlinkSync(/*turbopackIgnore: true*/ leftover)
       } catch {
         // Best-effort cleanup only.
       }
@@ -3354,7 +3358,8 @@ async function createJsonBackup(filepath: string): Promise<void> {
     renameSync(partial, filepath)
   } finally {
     try {
-      if (existsSync(partial)) unlinkSync(partial)
+      if (existsSync(/*turbopackIgnore: true*/ partial))
+        unlinkSync(/*turbopackIgnore: true*/ partial)
     } catch {
       // Best-effort cleanup only.
     }

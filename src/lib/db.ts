@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { isProductionBuildPhase } from '@/lib/build-phase'
 import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
 
@@ -105,10 +106,7 @@ export function isDeterministicError(err: unknown): boolean {
  * query fan-out regressed and needs attention, not just a retry.
  * Deterministic errors (P2002/P2003/P2025/P2008) are rethrown immediately.
  */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  opts: RetryOptions = {},
-): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
   const maxAttempts = opts.maxAttempts ?? 3
   const delaysMs = opts.delaysMs ?? [1000, 2000, 4000]
   const sleepFn = opts.sleepFn ?? sleep
@@ -124,7 +122,10 @@ export async function withRetry<T>(
           { event: 'db_pool_exhausted', attempt, maxAttempts, err },
           'DB pool exhausted (P2024) — pool sizing or query fan-out regressed',
         )
-        reportError(err, { route: 'db-pool', action: `pool-exhausted attempt ${attempt}/${maxAttempts}` })
+        reportError(err, {
+          route: 'db-pool',
+          action: `pool-exhausted attempt ${attempt}/${maxAttempts}`,
+        })
       }
       if (attempt >= maxAttempts) break
       const delay = delaysMs[attempt - 1] ?? delaysMs[delaysMs.length - 1] ?? 1000
@@ -168,7 +169,10 @@ const databaseUrl = resolveDatabaseUrl()
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: ['error', 'warn'],
+    // During `next build`, fail-open build queries (sitemap, static params)
+    // would otherwise flood the build log with repeated connection errors
+    // when the database is unreachable. Runtime logging is unchanged.
+    log: isProductionBuildPhase() ? [] : ['error', 'warn'],
     datasources: {
       db: {
         url: databaseUrl,
@@ -184,7 +188,9 @@ globalForPrisma.prisma = db
 // Warm up the connection pool at boot (managed-Postgres cold-start resilience).
 // Fail-open: a cold DB must never crash the app — requests will retry via
 // withRetry at call time. Skipped in tests (Prisma is mocked there).
-if (process.env.NODE_ENV !== 'test' && databaseUrl) {
+// Skipped during `next build`: warming the pool is runtime work, and an
+// unreachable database at build time only produced repeated error noise.
+if (process.env.NODE_ENV !== 'test' && databaseUrl && !isProductionBuildPhase()) {
   void withDatabaseRetry(() => db.$connect(), {
     maxAttempts: 3,
     delaysMs: [1000, 2000, 4000],
@@ -206,6 +212,7 @@ export function isConnectionHealthy(): boolean {
 if (
   process.env.NODE_ENV !== 'test' &&
   databaseUrl &&
+  !isProductionBuildPhase() &&
   typeof (db as unknown as { $on?: unknown }).$on === 'function'
 ) {
   ;(db as unknown as { $on: (event: string, cb: (err: unknown) => void) => void }).$on(
@@ -223,7 +230,10 @@ if (
             logger.info({ event: 'db_reconnected' }, 'DB reconnected successfully')
           },
           (reconnectErr: unknown) =>
-            logger.error({ event: 'db_reconnect_failed', err: reconnectErr }, 'DB reconnection failed'),
+            logger.error(
+              { event: 'db_reconnect_failed', err: reconnectErr },
+              'DB reconnection failed',
+            ),
         )
       }, 5000)
     },
