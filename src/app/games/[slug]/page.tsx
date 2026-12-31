@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { isProductionBuildPhase } from '@/lib/build-phase'
 import { cache } from 'react'
 import { gameJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 import { GameDetailPage } from '@/views/game-detail'
@@ -24,6 +25,11 @@ const getGameData = cache(async (slug: string) => {
 })
 
 export async function generateStaticParams() {
+  // Batch A: do not query the database at build time to prerender detail
+  // pages. Pages are generated on first request and cached (ISR/fetch
+  // revalidate), exactly like the mod detail route already does. This also
+  // removes build failures/noise when the database is unreachable at build.
+  if (isProductionBuildPhase()) return []
   try {
     const { db } = await import('@/lib/db')
     const topGames = await db.game.findMany({

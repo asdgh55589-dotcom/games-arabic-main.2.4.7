@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client'
+import { isProductionBuildPhase } from '@/lib/build-phase'
 import { reportError } from '@/lib/error-reporting'
 import { logger } from '@/lib/logger'
 
@@ -168,7 +169,10 @@ const databaseUrl = resolveDatabaseUrl()
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: ['error', 'warn'],
+    // During `next build`, fail-open build queries (sitemap, static params)
+    // would otherwise flood the build log with repeated connection errors
+    // when the database is unreachable. Runtime logging is unchanged.
+    log: isProductionBuildPhase() ? [] : ['error', 'warn'],
     datasources: {
       db: {
         url: databaseUrl,
@@ -184,7 +188,9 @@ globalForPrisma.prisma = db
 // Warm up the connection pool at boot (managed-Postgres cold-start resilience).
 // Fail-open: a cold DB must never crash the app — requests will retry via
 // withRetry at call time. Skipped in tests (Prisma is mocked there).
-if (process.env.NODE_ENV !== 'test' && databaseUrl) {
+// Skipped during `next build`: warming the pool is runtime work, and an
+// unreachable database at build time only produced repeated error noise.
+if (process.env.NODE_ENV !== 'test' && databaseUrl && !isProductionBuildPhase()) {
   void withDatabaseRetry(() => db.$connect(), {
     maxAttempts: 3,
     delaysMs: [1000, 2000, 4000],
@@ -206,6 +212,7 @@ export function isConnectionHealthy(): boolean {
 if (
   process.env.NODE_ENV !== 'test' &&
   databaseUrl &&
+  !isProductionBuildPhase() &&
   typeof (db as unknown as { $on?: unknown }).$on === 'function'
 ) {
   ;(db as unknown as { $on: (event: string, cb: (err: unknown) => void) => void }).$on(

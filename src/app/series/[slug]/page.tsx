@@ -1,7 +1,13 @@
 import type { Metadata } from 'next'
+import { isProductionBuildPhase } from '@/lib/build-phase'
 import { SeriesDetailPage } from '@/views/series-detail'
 
 export async function generateStaticParams() {
+  // Batch A: do not query the database at build time to prerender detail
+  // pages. Pages are generated on first request and cached (ISR/fetch
+  // revalidate), exactly like the mod detail route already does. This also
+  // removes build failures/noise when the database is unreachable at build.
+  if (isProductionBuildPhase()) return []
   try {
     const { db } = await import('@/lib/db')
     const topSeries = await db.series.findMany({

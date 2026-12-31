@@ -7,6 +7,14 @@ import { db } from '@/lib/db'
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Batch A: the sitemap intentionally still queries the database during
+  // `next build` so a deploy with a reachable database prerenders the full
+  // sitemap (SEO correctness). Every query fails open to []: with the
+  // database unavailable at build time the prerendered sitemap contains only
+  // the static entries below and is regenerated with full content on the
+  // next ISR revalidation (revalidate = 3600) once the database is back.
+  // Build-log noise from those fail-open queries is suppressed in
+  // src/lib/db.ts (build-phase Prisma log level), not by skipping queries.
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||
