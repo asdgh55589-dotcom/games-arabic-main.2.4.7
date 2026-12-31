@@ -259,6 +259,27 @@ export function TeamDetailPage() {
                   </div>
                 </div>
 
+                {/* تقييم الفريق: متوسط تقييمات كل تعريباته المنشورة */}
+                <div className="mt-6 flex items-center gap-2 text-sm">
+                  <Star className="h-4 w-4 text-amber-400" fill="currentColor" strokeWidth={0} />
+                  {(team.stats.ratingCount ?? 0) > 0 ? (
+                    <>
+                      <span className="font-bold tabular-nums text-slate-100">
+                        {(team.stats.rating ?? 0).toFixed(1)}
+                      </span>
+                      <span className="text-slate-500">·</span>
+                      <span className="font-semibold tabular-nums text-slate-300">
+                        {team.stats.ratingPercent ?? 0}%
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-slate-400">لا توجد تقييمات بعد</span>
+                  )}
+                </div>
+
                 {/* شريط الإحصائيات */}
                 <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
                   <StatCell icon={Layers} label="إجمالي التعريبات" value={team.stats.modCount} />

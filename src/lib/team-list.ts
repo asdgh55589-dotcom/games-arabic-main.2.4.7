@@ -20,6 +20,8 @@ export interface TeamListItem {
   modCount: number
   /** متوسط تقييم تعريبات الفريق (0-5) — صفر يعني لا تقييمات بعد */
   rating: number
+  /** النسبة المئوية محسوبة من المتوسط قبل التقريب */
+  percent: number
   /** مجموع عدد المقيّمين على تعريبات الفريق */
   reviews: number
   /** مجموع تحميلات تعريبات الفريق */
@@ -76,6 +78,7 @@ export function buildTrialTeams(): TeamListItem[] {
       isOfficial: mods.some((m) => m.translationType === 'official'),
       modCount: mods.length,
       rating: reviews > 0 ? weighted / reviews : 0,
+      percent: reviews > 0 ? Math.round((weighted / reviews / 5) * 100) : 0,
       reviews,
       downloads: mods.reduce((sum, m) => sum + m.downloads, 0),
       likes: mods.reduce((sum, m) => sum + m.endorsements, 0),
