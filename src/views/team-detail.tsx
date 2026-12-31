@@ -77,7 +77,7 @@ export function TeamDetailPage() {
   const isOwner = Boolean(currentUser && team && team.ownerId === currentUser.id)
 
   // موضع التقييم — للمعاينة فقط: ?rating=card | banner | cell
-  const [ratingPlacement, setRatingPlacement] = useState<'card' | 'banner' | 'cell'>('card')
+  const [ratingPlacement, setRatingPlacement] = useState<'card' | 'banner' | 'cell'>('cell')
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get('rating')
     if (value === 'card' || value === 'banner' || value === 'cell') {
@@ -194,12 +194,12 @@ export function TeamDetailPage() {
 
               {/* كارت الملف فوق الغلاف */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative z-10 mx-auto -mt-[70px] w-full sm:-mt-[46px] lg:w-[60vw]">
-                  <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-3">
+                <div className="relative z-10 mx-auto -mt-[85px] w-full sm:-mt-[64px] lg:w-[80vw]">
+                  <div className="rounded-none border border-white/10 bg-[#12181f]/95 p-4 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-sm">
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-4">
                       {team.logoUrl && (
                         <div className="relative shrink-0">
-                          <div className="h-16 w-16 overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-16 sm:w-16">
+                          <div className="h-[66px] w-[66px] overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-[66px] sm:w-[66px]">
                             <img
                               src={team.logoUrl}
                               alt={team.name}
@@ -211,7 +211,7 @@ export function TeamDetailPage() {
                       )}
                       <div className="min-w-0 flex-1 text-start">
                         <div className="flex flex-nowrap items-center gap-2">
-                          <h1 className="text-sm font-black tracking-tight text-foreground sm:text-base">
+                          <h1 className="text-[13px] font-black tracking-tight text-foreground sm:text-[15px]">
                             {team.name}
                           </h1>
                           {team.isFeatured && (
@@ -247,6 +247,14 @@ export function TeamDetailPage() {
                               </span>
                             </a>
                           ))}
+                          {ratingPlacement === 'cell' && (team.stats.ratingCount ?? 0) > 0 && (
+                            <span className="ms-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
+                              <Star className="h-3 w-3" fill="currentColor" strokeWidth={0} />
+                              {(team.stats.rating ?? 0).toFixed(1)}
+                              <span className="text-slate-500">·</span>
+                              {team.stats.ratingPercent ?? 0}%
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2 self-center">
@@ -281,20 +289,20 @@ export function TeamDetailPage() {
                         )}
                       </div>
                     </div>
+                    {team.description && (
+                      <p
+                        className="mt-3 line-clamp-1 text-xs leading-relaxed text-slate-400"
+                        style={{ textAlign: 'start' }}
+                      >
+                        {team.description}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                {/* الوصف وتاريخ الإنشاء */}
-                <div className="mx-auto mt-4 w-full text-start lg:w-[60vw]">
-                  {team.description && (
-                    <p
-                      className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90"
-                      style={{ textAlign: 'start' }}
-                    >
-                      {team.description}
-                    </p>
-                  )}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                {/* تاريخ الإنشاء */}
+                <div className="mx-auto mt-3 w-full text-start lg:w-[80vw]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
                       أنشئ في{' '}
@@ -337,23 +345,6 @@ export function TeamDetailPage() {
                 )}
 
                 <div className={`${ratingPlacement === 'card' ? 'mt-4' : 'mt-9'} grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7`}>
-                  {ratingPlacement === 'cell' && (
-                    <div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 backdrop-blur-md">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/25">
-                        <Star className="h-4 w-4" fill="currentColor" strokeWidth={0} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                        <span className="truncate text-[11px] font-medium text-amber-200/80">تقييم الفريق</span>
-                        <span className="text-lg font-bold tabular-nums text-slate-50">
-                          {(team.stats.rating ?? 0).toFixed(1)}
-                          <span className="mx-1 text-slate-500">·</span>
-                          <span className="text-sm font-semibold text-slate-200">
-                            {team.stats.ratingPercent ?? 0}%
-                          </span>
-                        </span>
-                      </span>
-                    </div>
-                  )}
                   <StatCell icon={Layers} label="إجمالي التعريبات" value={team.stats.modCount} />
                   <StatCell icon={Users} label="أعضاء الفريق" value={team.stats.memberCount} />
                   <StatCell
