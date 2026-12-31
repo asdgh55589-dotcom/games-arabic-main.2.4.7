@@ -42,6 +42,8 @@ jobs:
           ENV DATABASE_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
           ENV DIRECT_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
           ENV JWT_SECRET="build-only-placeholder"
+          ENV NEXT_PUBLIC_SUPABASE_URL="https://placeholder.supabase.co"
+          ENV NEXT_PUBLIC_SUPABASE_ANON_KEY="placeholder-anon-key"
           RUN bunx prisma generate \
            && bun run build \
            && mkdir -p .next/standalone/.next \
