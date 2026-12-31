@@ -196,7 +196,7 @@ export function TeamDetailPage() {
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
                 <div className="relative z-10 mx-auto -mt-[148px] w-full sm:-mt-[192px] lg:-mt-[210px] lg:w-[60vw]">
                   <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
+                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-4">
                       {team.logoUrl && (
                         <div className="relative shrink-0">
                           <div className="h-[264px] w-[211px] overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
@@ -211,7 +211,7 @@ export function TeamDetailPage() {
                       )}
                       <div className="min-w-0 flex-1 text-start">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+                          <h1 className="whitespace-nowrap text-2xl font-black tracking-tight text-foreground sm:text-[26px] lg:text-3xl">
                             {team.name}
                           </h1>
                           {team.isFeatured && (
@@ -231,14 +231,14 @@ export function TeamDetailPage() {
                             </span>
                           )}
                         </div>
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
+                              className="flex h-7 w-7 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
                               style={{ backgroundColor: CONTACT_COLORS[link.type] || '#4b5563' }}
                               title={link.label}
                             >
