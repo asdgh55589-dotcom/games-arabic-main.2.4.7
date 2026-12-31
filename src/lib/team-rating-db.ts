@@ -27,7 +27,11 @@ export async function getTeamRatings(
     where: { id: { in: perMod.map((row) => row.modId) } },
     select: { id: true, teamId: true },
   })
-  const teamByMod = new Map(mods.map((mod) => [mod.id, mod.teamId]))
+  // teamId قد يكون null لتعريب غير مرتبط بفريق — يُستبعد بدل أن يُحسب
+  const teamByMod = new Map<string, string>()
+  for (const mod of mods) {
+    if (mod.teamId) teamByMod.set(mod.id, mod.teamId)
+  }
 
   return summarizeTeamRatings(
     perMod.map((row) => ({

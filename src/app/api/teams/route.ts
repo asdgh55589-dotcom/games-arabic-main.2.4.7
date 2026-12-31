@@ -17,7 +17,9 @@ const COVER_LIMIT = 3
 export async function GET(req: NextRequest) {
   try {
     const headers = new Headers()
-    setCacheControl(headers, { type: 'public', maxAge: 300, swr: 600 })
+    // تقييم الفريق يُحسب لحظة الطلب، ولا نخزّنه: max-age=0 يخلي المتصفح يعيد
+    // التحقق كل مرة (ETag يرد 304 لو مفيش تغيير) فيظهر التقييم الجديد فورًا.
+    setCacheControl(headers, { type: 'public', maxAge: 0, swr: 0 })
 
     if (TRIAL_MODE) {
       return withReadObserveHeaders(req, await withETag(req, { data: buildTrialTeams() }, { headers }))
