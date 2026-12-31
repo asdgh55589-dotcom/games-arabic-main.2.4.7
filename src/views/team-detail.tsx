@@ -169,8 +169,8 @@ export function TeamDetailPage() {
 
               {/* اللوجو + معلومات الفريق */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative -mt-28 sm:-mt-36 lg:-mt-40">
-                  <div className="flex flex-col sm:flex-row items-end gap-6">
+                <div className="relative mt-4 sm:mt-5 lg:mt-6">
+                  <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
                     {team.logoUrl && (
                       <div className="relative shrink-0">
                         <div className="h-56 w-44 overflow-hidden rounded-xl border border-white/15 bg-card shadow-2xl ring-1 ring-black/40 sm:h-72 sm:w-52 lg:h-80 lg:w-60">
@@ -226,7 +226,7 @@ export function TeamDetailPage() {
                         )}
                       </div>
 
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
@@ -282,7 +282,7 @@ export function TeamDetailPage() {
                 </div>
 
                 {/* شريط الإحصائيات */}
-                <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
+                <div className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
                   <StatCell icon={Layers} label="إجمالي التعريبات" value={team.stats.modCount} />
                   <StatCell icon={Users} label="أعضاء الفريق" value={team.stats.memberCount} />
                   <StatCell
@@ -414,13 +414,13 @@ function StatCell({
   isText?: boolean
 }) {
   return (
-    <div className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 backdrop-blur-sm transition-colors hover:border-white/25 hover:bg-white/[0.08]">
+    <div className="group flex items-center gap-3 rounded-2xl border border-white/[0.12] bg-white/[0.06] px-4 py-3 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-white/[0.1]">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300 ring-1 ring-white/10 transition-colors group-hover:bg-primary/15 group-hover:text-primary">
         <Icon className="h-4 w-4" />
       </span>
-      <span className="flex min-w-0 flex-col leading-tight">
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="truncate text-[11px] font-medium text-slate-400">{label}</span>
-        <span className="text-base font-bold tabular-nums text-slate-100">
+        <span className="text-lg font-bold tabular-nums text-slate-50">
           {isText ? (
             <span className="text-sm font-semibold">{value}</span>
           ) : (
