@@ -192,74 +192,53 @@ export function TeamDetailPage() {
                 )}
               </div>
 
-              {/* اللوجو + معلومات الفريق */}
+              {/* كارت الملف فوق الغلاف */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative">
-                  <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
-                    {team.logoUrl && (
-                      <div className="relative z-10 shrink-0 -mt-[192px] sm:-mt-[256px] lg:-mt-[281px]">
-                        <div className="h-[264px] w-[211px] overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
-                          <img
-                            src={team.logoUrl}
-                            alt={team.name}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                          />
+                <div className="relative z-10 mx-auto -mt-[148px] w-full sm:-mt-[192px] lg:-mt-[210px] lg:w-[60vw]">
+                  <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm">
+                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
+                      {team.logoUrl && (
+                        <div className="relative shrink-0">
+                          <div className="h-[264px] w-[211px] overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
+                            <img
+                              src={team.logoUrl}
+                              alt={team.name}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-start gap-3 pt-5 pb-2 text-start">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-                          {team.name}
-                        </h1>
-                        {team.isFeatured && (
-                          <span
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
-                            title="مميز"
-                          >
-                            <Star className="h-3 w-3 fill-amber-500" />
-                          </span>
-                        )}
-                        {team.isOfficial && (
-                          <span
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
-                            title="رسمي"
-                          >
-                            <Shield className="h-3 w-3" />
-                          </span>
-                        )}
-                      </div>
-
-                      {team.description && (
-                        <p
-                        className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90"
-                        style={{ textAlign: 'start' }}
-                      >
-                          {team.description}
-                        </p>
                       )}
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5" />
-                          أنشئ في{' '}
-                          {new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn', {
-                            year: 'numeric',
-                            month: 'long',
-                          })}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="min-w-0 flex-1 text-start">
                         <div className="flex flex-wrap items-center gap-2.5">
+                          <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+                            {team.name}
+                          </h1>
+                          {team.isFeatured && (
+                            <span
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
+                              title="مميز"
+                            >
+                              <Star className="h-3 w-3 fill-amber-500" />
+                            </span>
+                          )}
+                          {team.isOfficial && (
+                            <span
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
+                              title="رسمي"
+                            >
+                              <Shield className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-9 w-9 items-center justify-center rounded-full shadow-md ring-1 ring-white/20 transition-all hover:scale-110 hover:shadow-lg hover:ring-white/45"
+                              className="flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
                               style={{ backgroundColor: CONTACT_COLORS[link.type] || '#4b5563' }}
                               title={link.label}
                             >
@@ -269,40 +248,61 @@ export function TeamDetailPage() {
                             </a>
                           ))}
                         </div>
-
-                        <div className="mt-1 flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 self-center">
+                        <button
+                          onClick={handleShare}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+                        >
+                          <Share2 className="h-3.5 w-3.5" /> مشاركة
+                        </button>
+                        {!isOwner && (
                           <button
-                            onClick={handleShare}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-slate-200 backdrop-blur transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
+                            onClick={handleFollowToggle}
+                            disabled={followLoading}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                              isFollowing
+                                ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
+                                : 'border-primary/30 bg-primary text-white shadow-lg shadow-primary/20 hover:bg-primary/90'
+                            }`}
                           >
-                            <Share2 className="h-3.5 w-3.5" /> مشاركة
+                            {isFollowing ? (
+                              <UserCheck className="h-3.5 w-3.5" />
+                            ) : (
+                              <UserPlus className="h-3.5 w-3.5" />
+                            )}
+                            {isFollowing ? 'متابَع' : 'متابعة'}
+                            {followersCount > 0 && (
+                              <span className="text-slate-400">
+                                ({formatNumber(followersCount)})
+                              </span>
+                            )}
                           </button>
-                          {!isOwner && (
-                            <button
-                              onClick={handleFollowToggle}
-                              disabled={followLoading}
-                              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                                isFollowing
-                                  ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
-                                  : 'border-primary/30 bg-primary text-white shadow-lg shadow-primary/20 hover:bg-primary/90'
-                              }`}
-                            >
-                              {isFollowing ? (
-                                <UserCheck className="h-3.5 w-3.5" />
-                              ) : (
-                                <UserPlus className="h-3.5 w-3.5" />
-                              )}
-                              {isFollowing ? 'متابَع' : 'متابعة'}
-                              {followersCount > 0 && (
-                                <span className="text-slate-400">
-                                  ({formatNumber(followersCount)})
-                                </span>
-                              )}
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* الوصف وتاريخ الإنشاء */}
+                <div className="mx-auto mt-4 w-full text-start lg:w-[60vw]">
+                  {team.description && (
+                    <p
+                      className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90"
+                      style={{ textAlign: 'start' }}
+                    >
+                      {team.description}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      أنشئ في{' '}
+                      {new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn', {
+                        year: 'numeric',
+                        month: 'long',
+                      })}
+                    </span>
                   </div>
                 </div>
 
