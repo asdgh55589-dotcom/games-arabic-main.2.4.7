@@ -24,10 +24,53 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Write build Dockerfile
+        run: |
+          cat > Dockerfile.ci <<'DOCKER'
+          FROM oven/bun:1-alpine AS base
+
+          FROM base AS deps
+          WORKDIR /app
+          COPY package.json bun.lock ./
+          RUN bun install --frozen-lockfile --ignore-scripts
+
+          FROM base AS builder
+          WORKDIR /app
+          COPY --from=deps /app/node_modules ./node_modules
+          COPY . .
+          ENV NEXT_TELEMETRY_DISABLED=1
+          ENV DATABASE_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
+          ENV DIRECT_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
+          ENV JWT_SECRET="build-only-placeholder"
+          RUN bunx prisma generate \
+           && bun run build \
+           && mkdir -p .next/standalone/.next \
+           && cp -r .next/static .next/standalone/.next/ \
+           && cp -r public .next/standalone/
+
+          FROM base AS runner
+          WORKDIR /app
+          ENV NODE_ENV=production
+          ENV PORT=3000
+          ENV HOSTNAME=0.0.0.0
+          RUN apk add --no-cache postgresql17-client
+          RUN addgroup --system --gid 1001 nodejs \
+           && adduser --system --uid 1001 nextjs \
+           && mkdir -p /app/backups \
+           && chown nextjs:nodejs /app/backups \
+           && chmod 700 /app/backups
+          COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+          COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+          USER nextjs
+          EXPOSE 3000
+          CMD ["bun", "server.js"]
+          DOCKER
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: Dockerfile.ci
           push: true
           tags: |
             ghcr.io/asdgh55589-dotcom/games-arabic-main.2.4.7:design-profile-v17
