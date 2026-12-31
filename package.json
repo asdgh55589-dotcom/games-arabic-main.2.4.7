@@ -24,7 +24,7 @@
     "db:reset": "prisma migrate reset",
     "seed:templates": "npx tsx prisma/seed-notification-templates.ts",
     "seed:email-templates": "npx tsx prisma/seed-email-templates.ts",
-    "postinstall": "prisma generate",
+    "postinstall": "node scripts/postinstall-prisma-generate.mjs",
     "db:migrate:prod": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:resolve:rolled-back": "prisma migrate resolve --rolled-back",

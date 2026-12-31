@@ -10,7 +10,21 @@ the Docker path unless the owner explicitly decides to use Docker.
 
 ## Build & run (local/standalone)
 
+- `bun install` runs `scripts/postinstall-prisma-generate.mjs` (postinstall): it runs
+  `prisma generate` with one retry. If the Prisma engine download fails for a network
+  reason, the install still succeeds with a loud warning and the client is NOT generated;
+  run the explicit generation command before starting the app: `bun run db:generate`.
+  Non-network generation failures (e.g. schema errors) still fail the install.
+  `bun run build`, CI, and the Vercel build each generate explicitly and fail hard.
 - `bun run build` = `prisma generate && next build` - runs NO migrations; migrations are NOT part of this script (verified: package.json).
+- Build-time database behavior (Batch A): `next build` sets `NEXT_PHASE=phase-production-build`
+  itself; `src/lib/build-phase.ts` uses only that signal (no user env switch, so production
+  runtime can never be gated). During build: connection-pool warm-up and the reconnect handler
+  are skipped, Prisma error-log noise from fail-open build queries is suppressed, and
+  games/series detail pages are not prerendered from DB queries (generated on first request,
+  ISR-cached). The sitemap still queries at build for SEO correctness and fails open to
+  static entries only if the DB is unreachable, regenerating in full on the next hourly ISR
+  revalidation. Normal runtime DB behavior is unchanged.
 - `output: 'standalone'` (next.config.ts). To fully bake a runnable folder:
   `bun run build:standalone` (copies `.next/static` + `public` into `.next/standalone/`).
 - Start: `bun .next/standalone/server.js` (package.json `start` sets `NODE_ENV=production`).
