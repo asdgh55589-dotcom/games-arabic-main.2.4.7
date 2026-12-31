@@ -352,20 +352,6 @@ export function TeamDetailPage() {
               background: bannerStyle,
             }}
           >
-            <span
-              style={{
-                position: 'absolute',
-                top: 12,
-                insetInlineEnd: 16,
-                color: 'rgba(255,255,255,.28)',
-                fontSize: 12,
-                fontWeight: 800,
-                letterSpacing: '.18em',
-              }}
-              dir="ltr"
-            >
-              ARABIC GAMING
-            </span>
           </div>
 
           {/* كارت الملف */}
