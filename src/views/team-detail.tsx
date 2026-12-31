@@ -210,7 +210,7 @@ export function TeamDetailPage() {
                         </div>
                       </div>
                     )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-start gap-3 pt-5 pb-2">
+                    <div className="flex min-w-0 flex-1 flex-col justify-start gap-3 pt-5 pb-2 text-start">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
                           {team.name}
