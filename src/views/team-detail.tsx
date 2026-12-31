@@ -211,7 +211,7 @@ export function TeamDetailPage() {
                       )}
                       <div className="min-w-0 flex-1 text-start">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <h1 className="whitespace-nowrap text-2xl font-black tracking-tight text-foreground sm:text-[26px] lg:text-3xl">
+                          <h1 className="text-xl font-black tracking-tight text-foreground sm:text-[22px] lg:text-2xl">
                             {team.name}
                           </h1>
                           {team.isFeatured && (
@@ -231,14 +231,14 @@ export function TeamDetailPage() {
                             </span>
                           )}
                         </div>
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <div className="mt-2.5 flex flex-nowrap items-center gap-1.5">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-7 w-7 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
                               style={{ backgroundColor: CONTACT_COLORS[link.type] || '#4b5563' }}
                               title={link.label}
                             >
