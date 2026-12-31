@@ -502,6 +502,9 @@ export interface TeamDetail {
   bannerUrl: string
   websiteUrl: string
   telegramUrl: string
+  /** أعمدة قديمة في جدول Team — تُعرض كأزرار تواصل إن كانت مملوءة */
+  discordUrl?: string
+  updatedAt?: string
   isFeatured: boolean
   isOfficial: boolean
   ownerId?: string | null
@@ -511,5 +514,25 @@ export interface TeamDetail {
   mods: TeamMod[]
   contactLinks: TeamContactLink[]
   customTabs: TeamCustomTab[]
+  /** إنجازات الفريق من TeamAchievement + Achievement */
+  achievements?: TeamAchievementItem[]
+  /** نقاط الفريق ومستواه من TeamPoints */
+  points?: { points: number; level: number } | null
   stats: TeamStats
+}
+
+export interface TeamAchievementItem {
+  id: string
+  earnedAt: string
+  progress?: number
+  achievement?: {
+    id?: string
+    name?: string
+    nameAr?: string
+    description?: string
+    descriptionAr?: string
+    icon?: string
+    category?: string
+    points?: number
+  } | null
 }

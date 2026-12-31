@@ -16,6 +16,7 @@ import {
   Share2,
   Shield,
   Star,
+  Trophy,
   User,
   UserCheck,
   UserPlus,
@@ -31,6 +32,7 @@ import { useTeamDetail } from '@/hooks/use-team-detail'
 import { useToast } from '@/hooks/use-toast'
 import { formatNumber } from '@/lib/format'
 import {
+  buildTeamSocialLinks,
   CONTACT_COLORS,
   CONTACT_ICONS,
   ROLE_LABELS,
@@ -206,7 +208,7 @@ export function TeamDetailPage() {
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
-                          {team.contactLinks.map((link, i) => (
+                          {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
@@ -310,6 +312,25 @@ export function TeamDetailPage() {
                     })}
                     isText
                   />
+                  <StatCell
+                    icon={Trophy}
+                    label="نقاط الفريق"
+                    value={team.points?.points ?? 0}
+                  />
+                  {team.points?.level ? (
+                    <StatCell icon={Star} label="مستوى الفريق" value={team.points.level} />
+                  ) : null}
+                  {team.updatedAt && (
+                    <StatCell
+                      icon={Calendar}
+                      label="آخر تحديث"
+                      value={new Date(team.updatedAt).toLocaleDateString('ar-EG-u-nu-latn', {
+                        year: 'numeric',
+                        month: 'short',
+                      })}
+                      isText
+                    />
+                  )}
                 </div>
 
                 {/* التبويبات */}
@@ -478,6 +499,43 @@ function OverviewTab({ team }: { team: TeamDetail }) {
                 </span>
                 {link.label}
               </a>
+            ))}
+          </div>
+        </section>
+      )}
+      {(team.achievements || []).length > 0 && (
+        <section>
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-foreground">
+            <Trophy className="h-5 w-5 text-amber-400" />
+            إنجازات الفريق
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(team.achievements || []).map((a) => (
+              <div
+                key={a.id}
+                className="rounded-md border border-slate-700/50 bg-slate-800/30 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-200">
+                    <Trophy className="h-4 w-4 shrink-0 text-amber-400" />
+                    <span className="truncate">
+                      {a.achievement?.nameAr || a.achievement?.name || 'إنجاز'}
+                    </span>
+                  </div>
+                  {(a.achievement?.points ?? 0) > 0 && (
+                    <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-400">
+                      +{a.achievement?.points} نقطة
+                    </span>
+                  )}
+                </div>
+                {a.achievement?.descriptionAr && (
+                  <p className="mt-1 text-xs text-slate-400">{a.achievement.descriptionAr}</p>
+                )}
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>{new Date(a.earnedAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {(a.progress ?? 100) < 100 && <span>{a.progress}%</span>}
+                </div>
+              </div>
             ))}
           </div>
         </section>
