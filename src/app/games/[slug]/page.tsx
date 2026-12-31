@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { isProductionBuildPhase } from '@/lib/build-phase'
 import { cache } from 'react'
+import { isProductionBuildPhase } from '@/lib/build-phase'
 import { gameJsonLd, serializeJsonLd } from '@/lib/seo/structured-data'
 import { GameDetailPage } from '@/views/game-detail'
 
