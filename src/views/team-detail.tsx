@@ -39,7 +39,7 @@ const PROFILE_CSS = `
 @media (max-width:380px){.pg-members{grid-template-columns:1fr}.pg-badges{grid-template-columns:1fr}}
 .pg-avatar-caption{inset-inline-start:32px;white-space:nowrap}.pg-head-btns{transform:translateY(-12px)}@media(max-width:699px){.pg-head-btns{margin-inline-start:auto}.pg-avatar-caption{width:116px;white-space:normal;text-align:right;inset-inline-start:0}}@media(min-width:700px){.pg-head-btns{transform:translateY(-12px)}}
 .pg-shine{background-image:linear-gradient(115deg,#05070a 0%,#141a21 24%,#2e3742 38%,#55616e 46%,#6b7682 50%,#55616e 54%,#2e3742 64%,#141a21 80%,#05070a 100%);border-radius:0}
-.pg-shell{background-color:#05070a;border:1px solid rgba(148,163,184,.2);border-top:0;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.pg-shell{position:relative}
 .pg-tab{background:none;border:0;border-bottom:2px solid transparent;color:#8fa0b3;font:inherit;font-size:15px;padding:0 2px 11px;cursor:pointer}
 .pg-tab.is-active{color:#fff;font-weight:700;border-bottom-color:#38bdf8}
 .pg-main-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:22px}
