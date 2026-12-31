@@ -1,5 +1,9 @@
 import { db } from '@/lib/db'
-import { RATED_MOD_FILTER, type TeamRatingSummary } from '@/lib/team-rating'
+import {
+  RATED_MOD_FILTER,
+  summarizeTeamRatings,
+  type TeamRatingSummary,
+} from '@/lib/team-rating'
 
 /**
  * تقييم فريق واحد أو أكثر في استعلامين: مجموع نجوم كل تعريب وعدد تقييماته،
@@ -25,23 +29,12 @@ export async function getTeamRatings(
   })
   const teamByMod = new Map(mods.map((mod) => [mod.id, mod.teamId]))
 
-  const totals = new Map<string, { sum: number; count: number }>()
-  for (const row of perMod) {
-    const teamId = teamByMod.get(row.modId)
-    if (!teamId) continue
-    const current = totals.get(teamId) ?? { sum: 0, count: 0 }
-    current.sum += row._sum.rating ?? 0
-    current.count += row._count.rating
-    totals.set(teamId, current)
-  }
-
-  for (const [teamId, value] of totals) {
-    const rating = value.count > 0 ? value.sum / value.count : 0
-    result.set(teamId, {
-      rating,
-      reviews: value.count,
-      percent: Math.round((rating / 5) * 100),
-    })
-  }
-  return result
+  return summarizeTeamRatings(
+    perMod.map((row) => ({
+      modId: row.modId,
+      sum: row._sum.rating ?? 0,
+      count: row._count.rating,
+    })),
+    teamByMod,
+  )
 }

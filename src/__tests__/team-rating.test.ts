@@ -7,7 +7,14 @@ jest.mock('@/lib/db', () => ({
 }))
 
 import { db } from '@/lib/db'
-import { compareByRating, ratingPercent, roundedStars, summarizeRatings } from '@/lib/team-rating'
+import {
+  compareByRating,
+  type ModRatingTotals,
+  ratingPercent,
+  roundedStars,
+  summarizeRatings,
+  summarizeTeamRatings,
+} from '@/lib/team-rating'
 import { getTeamRatings } from '@/lib/team-rating-db'
 
 const groupBy = db.modRating.groupBy as jest.Mock
@@ -56,6 +63,84 @@ describe('compareByRating', () => {
       '4/3',
       '0/0',
     ])
+  })
+})
+
+const totals = (rows: Array<[string, number[]]>): ModRatingTotals[] =>
+  rows.map(([modId, values]) => ({
+    modId,
+    sum: values.reduce((sum, value) => sum + value, 0),
+    count: values.length,
+  }))
+
+const teamMap = (pairs: Array<[string, string]>) => new Map(pairs)
+
+describe('summarizeTeamRatings — الحالات الأربع', () => {
+  it('تعديل تقييم ينعكس في القراءة التالية', () => {
+    const before = summarizeTeamRatings(
+      totals([
+        ['mod-a', [5, 4]],
+        ['mod-b', [3]],
+      ]),
+      teamMap([
+        ['mod-a', 'team-1'],
+        ['mod-b', 'team-1'],
+      ]),
+    )
+    // المستخدم عدّل تقييمه من 5 إلى 2
+    const after = summarizeTeamRatings(
+      totals([
+        ['mod-a', [2, 4]],
+        ['mod-b', [3]],
+      ]),
+      teamMap([
+        ['mod-a', 'team-1'],
+        ['mod-b', 'team-1'],
+      ]),
+    )
+    expect(before.get('team-1')).toEqual({ rating: 4, reviews: 3, percent: 80 })
+    expect(after.get('team-1')).toEqual({ rating: 3, reviews: 3, percent: 60 })
+  })
+
+  it('حذف تقييم ينعكس في القراءة التالية', () => {
+    const after = summarizeTeamRatings(
+      totals([
+        ['mod-a', [5, 4]],
+        ['mod-b', []],
+      ]),
+      teamMap([
+        ['mod-a', 'team-1'],
+        ['mod-b', 'team-1'],
+      ]),
+    )
+    expect(after.get('team-1')).toEqual({ rating: 4.5, reviews: 2, percent: 90 })
+  })
+
+  it('نقل تعريب إلى فريق آخر ينقل تقييماته معه', () => {
+    const moved = summarizeTeamRatings(
+      totals([
+        ['mod-a', [5, 4]],
+        ['mod-b', [3]],
+      ]),
+      teamMap([
+        ['mod-a', 'team-1'],
+        ['mod-b', 'team-2'],
+      ]),
+    )
+    expect(moved.get('team-1')).toEqual({ rating: 4.5, reviews: 2, percent: 90 })
+    expect(moved.get('team-2')).toEqual({ rating: 3, reviews: 1, percent: 60 })
+  })
+
+  it('التعريب مربوط بفريق واحد في المخطط، فلا يُحتسب لفريقين', () => {
+    const shared = summarizeTeamRatings(
+      totals([['mod-a', [5, 4]]]),
+      teamMap([
+        ['mod-a', 'team-1'],
+        ['mod-b', 'team-2'],
+      ]),
+    )
+    expect(shared.get('team-1')).toEqual({ rating: 4.5, reviews: 2, percent: 90 })
+    expect(shared.has('team-2')).toBe(false)
   })
 })
 

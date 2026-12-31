@@ -51,3 +51,43 @@ export function compareByRating(a: TeamRatingSummary, b: TeamRatingSummary): num
   if (b.rating !== a.rating) return b.rating - a.rating
   return b.reviews - a.reviews
 }
+
+/** مجموع نجوم تعريب واحد وعدد تقييماته، كما يرجعه استعلام التجميع */
+export interface ModRatingTotals {
+  modId: string
+  sum: number
+  count: number
+}
+
+/**
+ * يجمع تقييمات التعريبات في تقييم لكل فريق.
+ *
+ * يُستدعى بعد استعلامين: مجموع نجوم كل تعريب، وخريطة تعريب ← فريق. الجمع يتم
+ * على مستوى التقييم الفردي (مجموع النجوم ÷ عدد التقييمات)، فأي تعديل أو حذف
+ * لتقييم، أو نقل تعريب إلى فريق آخر، ينعكس في القراءة التالية تلقائيًا.
+ */
+export function summarizeTeamRatings(
+  perMod: ModRatingTotals[],
+  teamByMod: Map<string, string>,
+): Map<string, TeamRatingSummary> {
+  const totals = new Map<string, { sum: number; count: number }>()
+  for (const row of perMod) {
+    const teamId = teamByMod.get(row.modId)
+    if (!teamId) continue
+    const current = totals.get(teamId) ?? { sum: 0, count: 0 }
+    current.sum += row.sum
+    current.count += row.count
+    totals.set(teamId, current)
+  }
+
+  const result = new Map<string, TeamRatingSummary>()
+  for (const [teamId, value] of totals) {
+    const rating = value.count > 0 ? value.sum / value.count : 0
+    result.set(teamId, {
+      rating,
+      reviews: value.count,
+      percent: Math.round((rating / 5) * 100),
+    })
+  }
+  return result
+}
