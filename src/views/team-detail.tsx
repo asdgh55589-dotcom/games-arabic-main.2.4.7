@@ -211,12 +211,12 @@ export function TeamDetailPage() {
                       )}
                       <div className="min-w-0 flex-1 text-start">
                         <div className="flex flex-nowrap items-center gap-2">
-                          <h1 className="text-lg font-black tracking-tight text-foreground sm:text-[20px] lg:text-xl">
+                          <h1 className="text-sm font-black tracking-tight text-foreground sm:text-base">
                             {team.name}
                           </h1>
                           {team.isFeatured && (
                             <span
-                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
+                              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
                               title="مميز"
                             >
                               <Star className="h-3 w-3 fill-amber-500" />
@@ -224,21 +224,21 @@ export function TeamDetailPage() {
                           )}
                           {team.isOfficial && (
                             <span
-                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
+                              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
                               title="رسمي"
                             >
                               <Shield className="h-3 w-3" />
                             </span>
                           )}
                         </div>
-                        <div className="mt-2.5 flex flex-nowrap items-center gap-1.5">
+                        <div className="mt-1.5 flex flex-nowrap items-center gap-1.5">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
+                              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full ring-1 ring-white/20 transition-all hover:scale-110 hover:ring-white/45"
                               style={{ backgroundColor: CONTACT_COLORS[link.type] || '#4b5563' }}
                               title={link.label}
                             >
