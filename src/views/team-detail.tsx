@@ -149,13 +149,13 @@ export function TeamDetailPage() {
           ) : (
             <>
               {/* البانر */}
-              <div className="relative h-64 w-full overflow-hidden sm:h-72 lg:h-80">
+              <div className="relative h-72 w-full overflow-hidden sm:h-80 lg:h-[22rem]">
                 {team.bannerUrl ? (
                   <Image src={team.bannerUrl} alt="" fill sizes="100vw" className="object-cover" />
                 ) : (
                   <div className="h-full w-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                 <div className="absolute right-0 top-0 left-0 z-10 p-4">
                   <div className="flex items-center gap-2 text-sm text-white/70">
                     <Link href="/teams" className="hover:text-white transition-colors">
@@ -169,11 +169,11 @@ export function TeamDetailPage() {
 
               {/* اللوجو + معلومات الفريق */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative -mt-40 sm:-mt-44 lg:-mt-48">
+                <div className="relative -mt-28 sm:-mt-36 lg:-mt-40">
                   <div className="flex flex-col sm:flex-row items-end gap-6">
                     {team.logoUrl && (
                       <div className="relative shrink-0">
-                        <div className="h-56 w-44 sm:h-72 sm:w-52 lg:h-80 lg:w-60 overflow-hidden border-[3px] border-slate-700 bg-card shadow-2xl">
+                        <div className="h-56 w-44 overflow-hidden rounded-xl border border-white/15 bg-card shadow-2xl ring-1 ring-black/40 sm:h-72 sm:w-52 lg:h-80 lg:w-60">
                           <img
                             src={team.logoUrl}
                             alt={team.name}
@@ -183,7 +183,7 @@ export function TeamDetailPage() {
                         </div>
                       </div>
                     )}
-                    <div className="flex-1 pb-2 min-w-0 min-h-[120px] sm:min-h-[160px] lg:min-h-[200px] flex flex-col justify-end">
+                    <div className="flex min-w-0 flex-1 flex-col justify-end pb-1">
                       <div className="flex items-center gap-3 flex-wrap">
                         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
                           {team.name}
@@ -206,15 +206,35 @@ export function TeamDetailPage() {
                         )}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                        <Star className="h-4 w-4 text-amber-400" fill="currentColor" strokeWidth={0} />
+                        {(team.stats.ratingCount ?? 0) > 0 ? (
+                          <>
+                            <span className="font-bold tabular-nums text-slate-100">
+                              {(team.stats.rating ?? 0).toFixed(1)}
+                            </span>
+                            <span className="text-slate-500">·</span>
+                            <span className="font-semibold tabular-nums text-slate-300">
+                              {team.stats.ratingPercent ?? 0}%
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">لا توجد تقييمات بعد</span>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
                               href={link.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-9 w-9 items-center justify-center rounded-full shadow-md ring-1 ring-white/10 transition-all hover:scale-110 hover:shadow-lg hover:ring-white/25"
+                              className="flex h-9 w-9 items-center justify-center rounded-full shadow-md ring-1 ring-white/20 transition-all hover:scale-110 hover:shadow-lg hover:ring-white/45"
                               style={{ backgroundColor: CONTACT_COLORS[link.type] || '#4b5563' }}
                               title={link.label}
                             >
@@ -228,7 +248,7 @@ export function TeamDetailPage() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={handleShare}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/60 px-3.5 text-xs font-medium text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-slate-200 backdrop-blur transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
                           >
                             <Share2 className="h-3.5 w-3.5" /> مشاركة
                           </button>
@@ -236,10 +256,10 @@ export function TeamDetailPage() {
                             <button
                               onClick={handleFollowToggle}
                               disabled={followLoading}
-                              className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                                 isFollowing
-                                  ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
-                                  : 'border-slate-700 bg-primary text-white hover:bg-primary/90'
+                                  ? 'border-primary/40 bg-primary/15 text-primary hover:bg-primary/25'
+                                  : 'border-primary/30 bg-primary text-white shadow-lg shadow-primary/20 hover:bg-primary/90'
                               }`}
                             >
                               {isFollowing ? (
@@ -259,27 +279,6 @@ export function TeamDetailPage() {
                       </div>
                     </div>
                   </div>
-                </div>
-
-                {/* تقييم الفريق: متوسط تقييمات كل تعريباته المنشورة */}
-                <div className="mt-6 flex items-center gap-2 text-sm">
-                  <Star className="h-4 w-4 text-amber-400" fill="currentColor" strokeWidth={0} />
-                  {(team.stats.ratingCount ?? 0) > 0 ? (
-                    <>
-                      <span className="font-bold tabular-nums text-slate-100">
-                        {(team.stats.rating ?? 0).toFixed(1)}
-                      </span>
-                      <span className="text-slate-500">·</span>
-                      <span className="font-semibold tabular-nums text-slate-300">
-                        {team.stats.ratingPercent ?? 0}%
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-slate-400">لا توجد تقييمات بعد</span>
-                  )}
                 </div>
 
                 {/* شريط الإحصائيات */}
@@ -415,21 +414,19 @@ function StatCell({
   isText?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-700/80 bg-slate-800/60 px-8 py-1.5 transition-colors hover:border-slate-500">
-      <span className="flex items-center gap-2 text-[10px] font-medium text-slate-400">
-        <Icon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-        <span className="flex flex-col leading-tight">
-          {label.split(' ').map((word, i) => (
-            <span key={i}>{word}</span>
-          ))}
-        </span>
+    <div className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 backdrop-blur-sm transition-colors hover:border-white/25 hover:bg-white/[0.08]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300 ring-1 ring-white/10 transition-colors group-hover:bg-primary/15 group-hover:text-primary">
+        <Icon className="h-4 w-4" />
       </span>
-      <span className="text-sm font-bold tabular-nums text-slate-100">
-        {isText ? (
-          <span className="text-xs font-medium">{value}</span>
-        ) : (
-          formatNumber(value as number)
-        )}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-[11px] font-medium text-slate-400">{label}</span>
+        <span className="text-base font-bold tabular-nums text-slate-100">
+          {isText ? (
+            <span className="text-sm font-semibold">{value}</span>
+          ) : (
+            formatNumber(value as number)
+          )}
+        </span>
       </span>
     </div>
   )
@@ -513,7 +510,7 @@ function OverviewTab({ team }: { team: TeamDetail }) {
             {(team.achievements || []).map((a) => (
               <div
                 key={a.id}
-                className="rounded-md border border-slate-700/50 bg-slate-800/30 p-3"
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-200">
@@ -586,13 +583,13 @@ function MembersTab({ team }: { team: TeamDetail }) {
             return (
               <div
                 key={m.id}
-                className="flex items-center gap-3 rounded-md border border-slate-700/50 bg-slate-800/30 p-3 transition-colors hover:border-slate-600"
+                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm transition-colors hover:border-white/25 hover:bg-white/[0.08]"
               >
                 {avatar ? (
                   <img
                     src={avatar}
                     alt=""
-                    className="h-10 w-10 rounded-full object-cover ring-1 ring-slate-700"
+                    className="h-11 w-11 rounded-full object-cover ring-1 ring-white/15"
                     loading="lazy"
                     width={40}
                     height={40}
@@ -631,7 +628,7 @@ function MembersTab({ team }: { team: TeamDetail }) {
                       </span>
                     )}
                   </div>
-                  <div className={`flex items-center gap-1 text-xs ${role.color}`}>
+                  <div className={`mt-1 inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[11px] ${role.color}`}>
                     <RoleIcon className="h-3 w-3" />
                     {role.label}
                   </div>
