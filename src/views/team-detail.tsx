@@ -64,15 +64,6 @@ const PROFILE_TABS = [
   { key: 'achievements', label: 'الإنجازات', hiddenKey: '' },
 ]
 
-const TAB_NOTES: Record<string, string> = {
-  overview: 'نظرة عامة: نبذة عن الفريق، وأحدث النشاطات، والإنجازات في سايدبار جانبي.',
-  arabizations:
-    'التعريبات: جميع ألعاب الفريق وتعريباته كروت بصورة مالية الكارت والعنوان على الصورة، والكارت كله يودّي للتعريب نفسه.',
-  members: 'الأعضاء: أعضاء الفريق بأدوارهم ومساهماتهم في التعريب والتحميلات.',
-  stats: 'الإحصائيات: أرقام الفريق وأداؤه، وترتيبه وسط فرق التعريب.',
-  achievements: 'الإنجازات: جوائز الفريق وشاراته بأيقونات ملوّنة وتواريخها.',
-}
-
 const MOD_GRADIENTS = [
   'linear-gradient(135deg,#4d7c0f,#14532d)',
   'linear-gradient(135deg,#6d28d9,#1e1b4b)',
@@ -1228,16 +1219,6 @@ export function TeamDetailPage() {
             </div>
           </div>
         </div>
-        <p
-          style={{
-            margin: '12px 0 0',
-            color: '#8fa0b3',
-            fontSize: 13,
-            lineHeight: 1.7,
-          }}
-        >
-          {TAB_NOTES[activeTab] || (activeCustomTab ? `القواعد: ${activeCustomTab.title}.` : '')}
-        </p>
       </div>
     </div>
   )
