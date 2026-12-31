@@ -31,6 +31,11 @@ const PROFILE_CSS = `
 .pg-ach svg{width:16px;height:16px}
 @media (max-width:560px){.pg-main-grid{grid-template-columns:1fr}.pg-favgrid{grid-template-columns:1fr 1fr}}
 @media (max-width:380px){.pg-favgrid{grid-template-columns:1fr}.pg-arabgrid{grid-template-columns:1fr}}
+.pg-card{transition:background .2s}
+.pg-card--wtb{background:linear-gradient(180deg,#f7f9fb 0%,#dfe5ec 26%,#7c8894 46%,#2a323c 70%,#0b0f14 100%)!important;border-color:rgba(148,163,184,.24)!important}
+.pg-card--wtb>div:nth-child(1) span,.pg-card--wtb>div:nth-child(1) strong,.pg-card--wtb>div:nth-child(1) button:first-of-type{color:#0b1220!important}
+.pg-card--wtb>div:nth-child(1) button:first-of-type{border-color:rgba(11,18,32,.38)!important}
+.pg-card--wtb>div:nth-child(2) span,.pg-card--wtb>div:nth-child(2) strong{color:#0b1220!important}
 `
 
 const PROFILE_TABS = [
@@ -431,10 +436,11 @@ export function TeamDetailPage() {
 
           {/* كارت الملف */}
           <div
+            className="pg-card pg-card--wtb"
             style={{
               margin: '-107px 22px 0',
               position: 'relative',
-              background: '#12171f',
+              background: 'linear-gradient(180deg,#f7f9fb 0%,#dfe5ec 26%,#7c8894 46%,#2a323c 70%,#0b0f14 100%)',
               border: '1px solid rgba(148,163,184,.16)',
               borderRadius: 12,
               padding: '10px 22px 0',
