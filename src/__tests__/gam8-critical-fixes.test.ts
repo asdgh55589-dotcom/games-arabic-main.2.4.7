@@ -74,6 +74,10 @@ jest.mock('@/lib/audit', () => ({
   logAction: jest.fn().mockResolvedValue(undefined),
 }))
 
+jest.mock('@/lib/team-rating-db', () => ({
+  getTeamRatings: jest.fn().mockResolvedValue(new Map()),
+}))
+
 import { requireAuth, requireCreatorStudio } from '@/lib/auth'
 import { getOwnedTeam } from '@/lib/creator-team'
 import { db } from '@/lib/db'
