@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { getTeamRatings } from '@/lib/team-rating-db'
-import { buildTrialTeams } from '@/lib/team-list'
+import { buildTrialTeams, TRIAL_COVERS } from '@/lib/team-list'
 import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/teams/[slug] — تفاصيل فريق
@@ -20,16 +20,37 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
       const teamMods = TRIAL_ALL.filter(
         (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
-      ).map((mod) => ({
+      ).map((mod, index) => ({
         id: mod.id,
         name: mod.name,
         headline: mod.headline,
         slug: mod.slug,
-        thumbnailUrl: mod.thumbnailUrl,
+        // صور المعاينة من أصول المشروع نفسها: ملفات /trial/real غير موجودة في المستودع
+        thumbnailUrl: TRIAL_COVERS[index % TRIAL_COVERS.length],
         downloads: mod.downloads,
         endorsements: mod.endorsements,
         views: mod.views,
         game: { platform: mod.game.platform, name: mod.game.name },
+      }))
+
+      // أعضاء تجريبيون من مؤلفي التعريبات نفسهم حتى تظهر خانة الأعضاء بحجمها الحقيقي
+      const authors = [
+        ...new Map(
+          TRIAL_ALL.filter((mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name).map(
+            (mod) => [mod.author.id, mod.author],
+          ),
+        ).values(),
+      ].slice(0, 6)
+      const memberships = authors.map((author, index) => ({
+        id: `trial-member-${index}`,
+        role: index === 0 ? 'leader' : 'member',
+        joinedAt: author.joinedAt ?? new Date().toISOString(),
+        user: {
+          id: author.id,
+          username: author.username,
+          displayName: author.displayName,
+          avatarUrl: author.avatarUrl,
+        },
       }))
 
       const platforms: Record<string, number> = {}
@@ -48,7 +69,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
               ownerId: null,
               hiddenTabs: '',
               createdAt: new Date().toISOString(),
-              memberships: [],
+              memberships,
               mods: teamMods,
               contactLinks: [],
               customTabs: [],
@@ -57,7 +78,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
                 totalEndorsements: teamMods.reduce((sum, mod) => sum + mod.endorsements, 0),
                 totalViews: teamMods.reduce((sum, mod) => sum + mod.views, 0),
                 profileViews: 0,
-                memberCount: 0,
+                memberCount: memberships.length,
                 modCount: teamMods.length,
                 followersCount: 0,
                 platforms,

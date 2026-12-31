@@ -39,7 +39,7 @@ const COVER_LIMIT = 3
  * التجربة (public/trial/real) غير موجودة في المستودع. تُستخدم في المعاينة فقط،
  * وفي الإنتاج تأتي الأغلفة من أغلفة تعريبات الفريق الحقيقية.
  */
-const TRIAL_COVERS = [
+export const TRIAL_COVERS = [
   '/cards/assassins-creed-syndicate-2015.webp',
   '/cards/bioshock-infinite-2013.webp',
   '/cards/life-is-strange-2015.webp',
