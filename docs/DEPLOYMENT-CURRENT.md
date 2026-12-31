@@ -16,6 +16,12 @@ the Docker path unless the owner explicitly decides to use Docker.
   run the explicit generation command before starting the app: `bun run db:generate`.
   Non-network generation failures (e.g. schema errors) still fail the install.
   `bun run build`, CI, and the Vercel build each generate explicitly and fail hard.
+  Supported installation/build paths are local Linux, CI, and Vercel. Windows
+  compatibility is not currently supported or verified and is not a Batch A acceptance
+  requirement: the postinstall script spawns `node_modules/.bin/prisma` directly, and on
+  Windows that path is a `.cmd` shim, which Node cannot execute via `spawnSync` without a
+  shell. That Windows `.cmd` execution concern remains a documented limitation for future
+  consideration; it is not fixed or tested.
 - `bun run build` = `prisma generate && next build` - runs NO migrations; migrations are NOT part of this script (verified: package.json).
 - Build-time database behavior (Batch A): `next build` sets `NEXT_PHASE=phase-production-build`
   itself; `src/lib/build-phase.ts` uses only that signal (no user env switch, so production
@@ -47,6 +53,14 @@ Owner decision (2026-11): production runs on Vercel. The Docker/Caddy path is ke
 documentation only; fix its known issue ONLY if the owner decides to use Docker.
 
 - Base `oven/bun:1-alpine`; deps layer installs with `bun install --frozen-lockfile`.
+  Known limitation (pre-existing, non-production): the deps stage copies only
+  `package.json` + `bun.lock`, so it lacks `scripts/postinstall-prisma-generate.mjs`,
+  the Prisma schema, and a guaranteed `node` binary; the postinstall Prisma generation
+  therefore cannot succeed in that stage as written (the bare `prisma generate`
+  postinstall before Batch A had the same schema-absence problem). This is distinct from
+  the supported production installation/build paths (local Linux, CI, Vercel), which
+  generate explicitly and fail hard. Docker remediation is out of scope unless the owner
+  decides to use Docker.
 - Builder runs `bun run build` (= `prisma generate && next build` - verified from
   package.json). **Migrations are NOT run inside the image**; the Dockerfile comment and
   package.json agree the production migration step is `db:migrate:prod`

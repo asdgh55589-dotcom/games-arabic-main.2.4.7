@@ -22,9 +22,9 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import networkError from './postinstall-network-error.cjs'
 
-const NETWORK_ERROR =
-  /ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|fetch failed|Failed to fetch|network|binaries\.prisma|checkpoint\.prisma|download/i
+const { isNetworkError } = networkError
 
 const localBin = join(process.cwd(), 'node_modules', '.bin', 'prisma')
 const command = existsSync(localBin) ? localBin : 'prisma'
@@ -50,7 +50,7 @@ if (last.status === 0) {
   process.exit(0)
 }
 
-if (!last.error && NETWORK_ERROR.test(last.output)) {
+if (!last.error && isNetworkError(last.output)) {
   console.warn(
     [
       '',
