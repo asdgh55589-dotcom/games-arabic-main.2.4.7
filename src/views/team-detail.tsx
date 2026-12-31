@@ -158,7 +158,7 @@ export function TeamDetailPage() {
           ) : (
             <>
               {/* البانر */}
-              <div className="relative h-72 w-full overflow-hidden sm:h-80 lg:h-[22rem]">
+              <div className="relative h-[317px] w-full overflow-hidden sm:h-[352px] lg:h-[387px]">
                 {team.bannerUrl ? (
                   <Image src={team.bannerUrl} alt="" fill sizes="100vw" className="object-cover" />
                 ) : (
@@ -199,8 +199,8 @@ export function TeamDetailPage() {
                 <div className="relative">
                   <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
                     {team.logoUrl && (
-                      <div className="relative z-10 shrink-0 -mt-40 sm:-mt-56 lg:-mt-64">
-                        <div className="h-60 w-48 overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:h-80 sm:w-56 lg:h-[22rem] lg:w-[16.5rem]">
+                      <div className="relative z-10 shrink-0 -mt-[192px] sm:-mt-[256px] lg:-mt-[281px]">
+                        <div className="h-[264px] w-[211px] overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
                           <img
                             src={team.logoUrl}
                             alt={team.name}
