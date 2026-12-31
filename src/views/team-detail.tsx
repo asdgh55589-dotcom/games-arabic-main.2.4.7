@@ -194,12 +194,12 @@ export function TeamDetailPage() {
 
               {/* كارت الملف فوق الغلاف */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative z-10 mx-auto -mt-[148px] w-full sm:-mt-[192px] lg:-mt-[210px] lg:w-[60vw]">
-                  <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-3">
+                <div className="relative z-10 mx-auto -mt-[70px] w-full sm:-mt-[46px] lg:w-[60vw]">
+                  <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-sm">
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-3">
                       {team.logoUrl && (
                         <div className="relative shrink-0">
-                          <div className="h-[264px] w-[211px] overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
+                          <div className="h-16 w-16 overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-16 sm:w-16">
                             <img
                               src={team.logoUrl}
                               alt={team.name}
