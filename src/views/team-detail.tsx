@@ -164,8 +164,6 @@ export function TeamDetailPage() {
                 ) : (
                   <div className="h-full w-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0d12] via-[#0a0d12]/45 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#0a0d12] via-[#0a0d12]/70 to-transparent" />
                 <div className="absolute right-0 top-0 left-0 z-10 p-4">
                   <div className="flex items-center gap-2 text-sm text-white/70">
                     <Link href="/teams" className="hover:text-white transition-colors">
