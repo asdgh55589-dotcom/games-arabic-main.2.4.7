@@ -35,11 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
       // أعضاء تجريبيون من مؤلفي التعريبات نفسهم حتى تظهر خانة الأعضاء بحجمها الحقيقي
       const authors = [
-        ...new Map(
-          TRIAL_ALL.filter((mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name).map(
-            (mod) => [mod.author.id, mod.author],
-          ),
-        ).values(),
+        ...new Map(TRIAL_ALL.map((mod) => [mod.author.id, mod.author])).values(),
       ].slice(0, 6)
       const memberships = authors.map((author, index) => ({
         id: `trial-member-${index}`,
@@ -64,6 +60,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           {
             team: {
               ...trialTeam,
+              description:
+                trialTeam.description ||
+                'فريق يعمل على تعريب الألعاب الكبيرة إلى العربية ترجمة كاملة، مع مراجعة لغوية قبل النشر وتحديثات مستمرة بعد كل تحديث للعبة.',
               websiteUrl: '',
               telegramUrl: '',
               ownerId: null,
