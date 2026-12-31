@@ -196,10 +196,10 @@ export function TeamDetailPage() {
 
               {/* اللوجو + معلومات الفريق */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative -mt-44 sm:-mt-56 lg:-mt-64">
-                  <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
+                <div className="relative">
+                  <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
                     {team.logoUrl && (
-                      <div className="relative shrink-0">
+                      <div className="relative z-10 shrink-0 -mt-40 sm:-mt-56 lg:-mt-64">
                         <div className="h-60 w-48 overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:h-80 sm:w-56 lg:h-[22rem] lg:w-[16.5rem]">
                           <img
                             src={team.logoUrl}
@@ -210,7 +210,7 @@ export function TeamDetailPage() {
                         </div>
                       </div>
                     )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-end gap-3 pb-2">
+                    <div className="flex min-w-0 flex-1 flex-col justify-start gap-3 pt-5 pb-2">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
                           {team.name}
