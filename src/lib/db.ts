@@ -106,10 +106,7 @@ export function isDeterministicError(err: unknown): boolean {
  * query fan-out regressed and needs attention, not just a retry.
  * Deterministic errors (P2002/P2003/P2025/P2008) are rethrown immediately.
  */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  opts: RetryOptions = {},
-): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
   const maxAttempts = opts.maxAttempts ?? 3
   const delaysMs = opts.delaysMs ?? [1000, 2000, 4000]
   const sleepFn = opts.sleepFn ?? sleep
@@ -125,7 +122,10 @@ export async function withRetry<T>(
           { event: 'db_pool_exhausted', attempt, maxAttempts, err },
           'DB pool exhausted (P2024) — pool sizing or query fan-out regressed',
         )
-        reportError(err, { route: 'db-pool', action: `pool-exhausted attempt ${attempt}/${maxAttempts}` })
+        reportError(err, {
+          route: 'db-pool',
+          action: `pool-exhausted attempt ${attempt}/${maxAttempts}`,
+        })
       }
       if (attempt >= maxAttempts) break
       const delay = delaysMs[attempt - 1] ?? delaysMs[delaysMs.length - 1] ?? 1000
@@ -230,7 +230,10 @@ if (
             logger.info({ event: 'db_reconnected' }, 'DB reconnected successfully')
           },
           (reconnectErr: unknown) =>
-            logger.error({ event: 'db_reconnect_failed', err: reconnectErr }, 'DB reconnection failed'),
+            logger.error(
+              { event: 'db_reconnect_failed', err: reconnectErr },
+              'DB reconnection failed',
+            ),
         )
       }, 5000)
     },

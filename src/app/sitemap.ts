@@ -32,13 +32,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       })
       .catch(() => [] as { slug: string; updatedAt: Date }[]),
     db.game
-      .findMany({ select: { slug: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 5000 })
+      .findMany({
+        select: { slug: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 5000,
+      })
       .catch(() => [] as { slug: string; updatedAt: Date }[]),
     db.section
-      .findMany({ select: { key: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 100 })
+      .findMany({
+        select: { key: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+      })
       .catch(() => [] as { key: string; updatedAt: Date }[]),
     db.series
-      .findMany({ select: { slug: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 5000 })
+      .findMany({
+        select: { slug: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 5000,
+      })
       .catch(() => [] as { slug: string; updatedAt: Date }[]),
     db.team
       .findMany({
