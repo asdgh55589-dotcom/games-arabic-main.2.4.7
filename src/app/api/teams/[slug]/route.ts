@@ -5,11 +5,73 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { getTeamRatings } from '@/lib/team-rating-db'
+import { buildTrialTeams } from '@/lib/team-list'
+import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/teams/[slug] — تفاصيل فريق
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params
+
+    // نسخة المعاينة: صفحة الفريق تُبنى من بيانات التعريبات التجريبية نفسها
+    if (TRIAL_MODE) {
+      const trialTeam = buildTrialTeams().find((item) => item.slug === slug || item.name === slug)
+      if (!trialTeam) return notFound()
+
+      const teamMods = TRIAL_ALL.filter(
+        (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
+      ).map((mod) => ({
+        id: mod.id,
+        name: mod.name,
+        headline: mod.headline,
+        slug: mod.slug,
+        thumbnailUrl: mod.thumbnailUrl,
+        downloads: mod.downloads,
+        endorsements: mod.endorsements,
+        views: mod.views,
+        game: { platform: mod.game.platform, name: mod.game.name },
+      }))
+
+      const platforms: Record<string, number> = {}
+      for (const mod of teamMods) {
+        platforms[mod.game.platform] = (platforms[mod.game.platform] || 0) + 1
+      }
+
+      return withReadObserveHeaders(
+        req,
+        ok(
+          {
+            team: {
+              ...trialTeam,
+              websiteUrl: '',
+              telegramUrl: '',
+              ownerId: null,
+              hiddenTabs: '',
+              createdAt: new Date().toISOString(),
+              memberships: [],
+              mods: teamMods,
+              contactLinks: [],
+              customTabs: [],
+              stats: {
+                totalDownloads: teamMods.reduce((sum, mod) => sum + mod.downloads, 0),
+                totalEndorsements: teamMods.reduce((sum, mod) => sum + mod.endorsements, 0),
+                totalViews: teamMods.reduce((sum, mod) => sum + mod.views, 0),
+                profileViews: 0,
+                memberCount: 0,
+                modCount: teamMods.length,
+                followersCount: 0,
+                platforms,
+                roleBreakdown: {},
+                rating: trialTeam.rating,
+                ratingPercent: trialTeam.percent,
+                ratingCount: trialTeam.reviews,
+              },
+            },
+          },
+          { headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } },
+        ),
+      )
+    }
     // fallback بالاسم — روابط قديمة من الرشد/الرئيسية كانت تنشر الاسم مش الslug
     const team = await db.team.findFirst({
       where: { OR: [{ slug }, { name: slug }], archivedAt: null },
