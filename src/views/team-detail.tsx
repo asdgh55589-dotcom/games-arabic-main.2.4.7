@@ -76,6 +76,15 @@ export function TeamDetailPage() {
 
   const isOwner = Boolean(currentUser && team && team.ownerId === currentUser.id)
 
+  // موضع التقييم — للمعاينة فقط: ?rating=card | banner | cell
+  const [ratingPlacement, setRatingPlacement] = useState<'card' | 'banner' | 'cell'>('card')
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get('rating')
+    if (value === 'card' || value === 'banner' || value === 'cell') {
+      setRatingPlacement(value)
+    }
+  }, [])
+
   const handleFollowToggle = async () => {
     if (!currentUser) {
       toast({
@@ -165,11 +174,28 @@ export function TeamDetailPage() {
                     <span className="text-white font-medium">{team.name}</span>
                   </div>
                 </div>
+                {ratingPlacement === 'banner' && (
+                  <div className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+                    <Star className="h-3.5 w-3.5 text-amber-400" fill="currentColor" strokeWidth={0} />
+                    {(team.stats.ratingCount ?? 0) > 0 ? (
+                      <>
+                        <span className="tabular-nums">{(team.stats.rating ?? 0).toFixed(1)}</span>
+                        <span className="text-white/40">·</span>
+                        <span className="tabular-nums">{team.stats.ratingPercent ?? 0}%</span>
+                        <span className="font-normal text-white/70">
+                          ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
+                        </span>
+                      </>
+                    ) : (
+                      <span className="font-normal text-white/70">لا توجد تقييمات بعد</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* اللوجو + معلومات الفريق */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative mt-4 sm:mt-5 lg:mt-6">
+                <div className="relative -mt-40 sm:-mt-52 lg:-mt-56">
                   <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
                     {team.logoUrl && (
                       <div className="relative shrink-0">
@@ -183,7 +209,7 @@ export function TeamDetailPage() {
                         </div>
                       </div>
                     )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-end pb-1">
+                    <div className="flex min-w-0 flex-1 flex-col justify-end pb-2">
                       <div className="flex items-center gap-3 flex-wrap">
                         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
                           {team.name}
@@ -206,27 +232,7 @@ export function TeamDetailPage() {
                         )}
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        <Star className="h-4 w-4 text-amber-400" fill="currentColor" strokeWidth={0} />
-                        {(team.stats.ratingCount ?? 0) > 0 ? (
-                          <>
-                            <span className="font-bold tabular-nums text-slate-100">
-                              {(team.stats.rating ?? 0).toFixed(1)}
-                            </span>
-                            <span className="text-slate-500">·</span>
-                            <span className="font-semibold tabular-nums text-slate-300">
-                              {team.stats.ratingPercent ?? 0}%
-                            </span>
-                            <span className="text-xs text-slate-400">
-                              ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-slate-400">لا توجد تقييمات بعد</span>
-                        )}
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <div className="mt-5 flex flex-wrap items-center gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
@@ -245,7 +251,7 @@ export function TeamDetailPage() {
                           ))}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="mt-3 flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-3">
                           <button
                             onClick={handleShare}
                             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-slate-200 backdrop-blur transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
@@ -282,7 +288,53 @@ export function TeamDetailPage() {
                 </div>
 
                 {/* شريط الإحصائيات */}
-                <div className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
+                {ratingPlacement === 'card' && (
+                  <div className="mt-9 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-3 backdrop-blur-md">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/25">
+                        <Star className="h-5 w-5" fill="currentColor" strokeWidth={0} />
+                      </span>
+                      <span className="flex flex-col leading-tight">
+                        <span className="text-[11px] font-medium text-slate-400">تقييم الفريق</span>
+                        {(team.stats.ratingCount ?? 0) > 0 ? (
+                          <span className="text-xl font-bold tabular-nums text-slate-50">
+                            {(team.stats.rating ?? 0).toFixed(1)}
+                            <span className="mx-1 text-slate-500">·</span>
+                            <span className="text-base font-semibold text-slate-200">
+                              {team.stats.ratingPercent ?? 0}%
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-sm font-semibold text-slate-400">لا توجد تقييمات بعد</span>
+                        )}
+                      </span>
+                    </div>
+                    {(team.stats.ratingCount ?? 0) > 0 && (
+                      <span className="text-xs text-slate-400">
+                        ({formatNumber(team.stats.ratingCount ?? 0)} تقييم)
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className={`${ratingPlacement === 'card' ? 'mt-4' : 'mt-9'} grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7`}>
+                  {ratingPlacement === 'cell' && (
+                    <div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 backdrop-blur-md">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/25">
+                        <Star className="h-4 w-4" fill="currentColor" strokeWidth={0} />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                        <span className="truncate text-[11px] font-medium text-amber-200/80">تقييم الفريق</span>
+                        <span className="text-lg font-bold tabular-nums text-slate-50">
+                          {(team.stats.rating ?? 0).toFixed(1)}
+                          <span className="mx-1 text-slate-500">·</span>
+                          <span className="text-sm font-semibold text-slate-200">
+                            {team.stats.ratingPercent ?? 0}%
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  )}
                   <StatCell icon={Layers} label="إجمالي التعريبات" value={team.stats.modCount} />
                   <StatCell icon={Users} label="أعضاء الفريق" value={team.stats.memberCount} />
                   <StatCell
