@@ -41,7 +41,7 @@ jobs:
           ENV NEXT_TELEMETRY_DISABLED=1
           ENV DATABASE_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
           ENV DIRECT_URL="postgresql://preview:preview@127.0.0.1:5432/preview?sslmode=require"
-          ENV JWT_SECRET="build-only-placeholder"
+          ENV JWT_SECRET="build-only-placeholder-0000000000000000000000000000000000000000"
           ENV NEXT_PUBLIC_SUPABASE_URL="https://npstnpgwswbeqwwquvuq.supabase.co"
           ENV NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wc3RucGd3c3diZXF3d3F1dnVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzNTE2MjAsImV4cCI6MjA5OTkyNzYyMH0.a1Jd3PpaIredi_9r-HJPYlYisNQGWeJiEUl6J_o0a30"
           RUN bunx prisma generate \
