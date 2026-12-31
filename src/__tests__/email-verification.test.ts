@@ -290,7 +290,7 @@ describe('POST /api/auth/verify-email/resend', () => {
     mockDbVerify.count.mockResolvedValue(3)
     const { status, body } = await unpack(await resendPOST(req('/api/auth/verify-email/resend', {})))
     expect(status).toBe(429)
-    expect(JSON.stringify(body)).toContain('٣ في الساعة')
+    expect(body.error).toEqual(expect.objectContaining({ code: 'RESEND_LIMITED' }))
     expect(mockDbVerify.create).not.toHaveBeenCalled()
     expect(mockSendVerification).not.toHaveBeenCalled()
   })
