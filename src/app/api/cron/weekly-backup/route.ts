@@ -287,7 +287,8 @@ export async function GET(req: NextRequest) {
     } finally {
       for (const leftover of [partialPath, manifestPartialPath]) {
         try {
-          if (existsSync(leftover)) unlinkSync(leftover)
+          if (existsSync(/*turbopackIgnore: true*/ leftover))
+            unlinkSync(/*turbopackIgnore: true*/ leftover)
         } catch {
           // Best-effort cleanup only.
         }
