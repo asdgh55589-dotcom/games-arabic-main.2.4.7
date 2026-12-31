@@ -196,7 +196,7 @@ export function TeamDetailPage() {
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
                 <div className="relative z-10 mx-auto -mt-[148px] w-full sm:-mt-[192px] lg:-mt-[210px] lg:w-[60vw]">
                   <div className="rounded-2xl border border-white/10 bg-[#12181f]/95 p-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95)] backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-4">
+                    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-3">
                       {team.logoUrl && (
                         <div className="relative shrink-0">
                           <div className="h-[264px] w-[211px] overflow-hidden rounded-xl border border-white/15 bg-card shadow-lg sm:h-[352px] sm:w-[246px] lg:h-[387px] lg:w-[290px]">
@@ -210,13 +210,13 @@ export function TeamDetailPage() {
                         </div>
                       )}
                       <div className="min-w-0 flex-1 text-start">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h1 className="text-xl font-black tracking-tight text-foreground sm:text-[22px] lg:text-2xl">
+                        <div className="flex flex-nowrap items-center gap-2">
+                          <h1 className="text-lg font-black tracking-tight text-foreground sm:text-[20px] lg:text-xl">
                             {team.name}
                           </h1>
                           {team.isFeatured && (
                             <span
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
+                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-500"
                               title="مميز"
                             >
                               <Star className="h-3 w-3 fill-amber-500" />
@@ -224,7 +224,7 @@ export function TeamDetailPage() {
                           )}
                           {team.isOfficial && (
                             <span
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
+                              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/15 text-primary"
                               title="رسمي"
                             >
                               <Shield className="h-3 w-3" />
