@@ -55,6 +55,10 @@ jest.mock('@/lib/rate-limit', () => ({
   rateLimitHeaders: jest.fn(() => ({})),
 }))
 
+jest.mock('@/lib/team-rating-db', () => ({
+  getTeamRatings: jest.fn().mockResolvedValue(new Map()),
+}))
+
 import { PATCH } from '@/app/api/admin/teams/[id]/route'
 import { GET as TEAM_DETAIL } from '@/app/api/teams/[slug]/route'
 import { GET as TEAMS_LIST } from '@/app/api/teams/route'
