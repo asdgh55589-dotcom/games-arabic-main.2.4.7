@@ -69,6 +69,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
               ownerId: null,
               hiddenTabs: '',
               createdAt: new Date().toISOString(),
+              updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
               memberships,
               mods: teamMods,
               contactLinks: [
@@ -79,7 +80,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
                 { id: 'trial-link-5', type: 'instagram', label: 'إنستجرام', url: 'https://instagram.com/gamesarabic', order: 4 },
                 { id: 'trial-link-6', type: 'mail', label: 'البريد', url: 'mailto:team@games-arabic.com', order: 5 },
               ],
-              customTabs: [],
+              customTabs: [
+                {
+                  id: 'trial-custom-tab-1',
+                  title: 'قواعد الفريق',
+                  content:
+                    '## قواعد الانضمام\n\n- خبرة سنة على الأقل في تعريب الألعاب\n- مراجعة لغوية كاملة قبل النشر\n- الالتزام بمواعيد التسليم المتفق عليها',
+                  order: 0,
+                  visible: true,
+                },
+              ],
               achievements: [
                 {
                   id: 'trial-achievement-1',

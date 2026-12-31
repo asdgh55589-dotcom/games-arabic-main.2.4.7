@@ -91,7 +91,7 @@ export function buildTrialTeams(): TeamListItem[] {
       description: '',
       logoUrl: TRIAL_TEAM_LOGOS[index % TRIAL_TEAM_LOGOS.length],
       bannerUrl: TRIAL_TEAM_BANNERS[index % TRIAL_TEAM_BANNERS.length],
-      isFeatured: false,
+      isFeatured: index === 0,
       isOfficial: mods.some((m) => m.translationType === 'official'),
       modCount: mods.length,
       rating: reviews > 0 ? weighted / reviews : 0,
