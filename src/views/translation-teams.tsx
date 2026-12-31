@@ -19,6 +19,7 @@ interface TeamData {
   isOfficial: boolean
   modCount: number
   rating: number
+  percent: number
   reviews: number
   downloads: number
   likes: number
