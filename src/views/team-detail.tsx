@@ -234,7 +234,10 @@ export function TeamDetailPage() {
                       </div>
 
                       {team.description && (
-                        <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90">
+                        <p
+                        className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90"
+                        style={{ textAlign: 'start' }}
+                      >
                           {team.description}
                         </p>
                       )}
