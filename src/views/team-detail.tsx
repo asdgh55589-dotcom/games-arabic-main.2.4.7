@@ -164,7 +164,8 @@ export function TeamDetailPage() {
                 ) : (
                   <div className="h-full w-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-800" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0d12] via-[#0a0d12]/45 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#0a0d12] via-[#0a0d12]/70 to-transparent" />
                 <div className="absolute right-0 top-0 left-0 z-10 p-4">
                   <div className="flex items-center gap-2 text-sm text-white/70">
                     <Link href="/teams" className="hover:text-white transition-colors">
@@ -195,11 +196,11 @@ export function TeamDetailPage() {
 
               {/* اللوجو + معلومات الفريق */}
               <div className="mx-auto max-w-[1400px] px-4 lg:px-6" dir="rtl">
-                <div className="relative -mt-40 sm:-mt-52 lg:-mt-56">
+                <div className="relative -mt-44 sm:-mt-56 lg:-mt-64">
                   <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
                     {team.logoUrl && (
                       <div className="relative shrink-0">
-                        <div className="h-56 w-44 overflow-hidden rounded-xl border border-white/15 bg-card shadow-2xl ring-1 ring-black/40 sm:h-72 sm:w-52 lg:h-80 lg:w-60">
+                        <div className="h-60 w-48 overflow-hidden rounded-2xl border border-white/20 bg-card shadow-[0_24px_70px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:h-80 sm:w-56 lg:h-[22rem] lg:w-[16.5rem]">
                           <img
                             src={team.logoUrl}
                             alt={team.name}
@@ -209,8 +210,8 @@ export function TeamDetailPage() {
                         </div>
                       </div>
                     )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-end pb-2">
-                      <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex min-w-0 flex-1 flex-col justify-end gap-3 pb-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
                           {team.name}
                         </h1>
@@ -232,8 +233,25 @@ export function TeamDetailPage() {
                         )}
                       </div>
 
-                      <div className="mt-5 flex flex-wrap items-center gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                      {team.description && (
+                        <p className="line-clamp-2 max-w-2xl text-sm leading-relaxed text-slate-300/90">
+                          {team.description}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5" />
+                          أنشئ في{' '}
+                          {new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn', {
+                            year: 'numeric',
+                            month: 'long',
+                          })}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           {buildTeamSocialLinks(team).map((link, i) => (
                             <a
                               key={i}
@@ -251,7 +269,7 @@ export function TeamDetailPage() {
                           ))}
                         </div>
 
-                        <div className="mt-3 flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                        <div className="mt-1 flex w-full flex-wrap items-center gap-2 border-t border-white/10 pt-3">
                           <button
                             onClick={handleShare}
                             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-slate-200 backdrop-blur transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white"
@@ -354,15 +372,7 @@ export function TeamDetailPage() {
                   />
                   <StatCell icon={Eye} label="إجمالي المشاهدات" value={team.stats.totalViews} />
                   <StatCell icon={Eye} label="مشاهدات الملف" value={team.stats.profileViews ?? 0} />
-                  <StatCell
-                    icon={Calendar}
-                    label="تاريخ الإنشاء"
-                    value={new Date(team.createdAt).toLocaleDateString('ar-EG-u-nu-latn', {
-                      year: 'numeric',
-                      month: 'short',
-                    })}
-                    isText
-                  />
+
                   <StatCell
                     icon={Trophy}
                     label="نقاط الفريق"
