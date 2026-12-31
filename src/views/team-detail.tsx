@@ -31,14 +31,12 @@ const PROFILE_CSS = `
 .pg-ach svg{width:16px;height:16px}
 @media (max-width:560px){.pg-main-grid{grid-template-columns:1fr}.pg-favgrid{grid-template-columns:1fr 1fr}}
 @media (max-width:380px){.pg-favgrid{grid-template-columns:1fr}.pg-arabgrid{grid-template-columns:1fr}}
-.pg-card{transition:background .2s}
-.pg-card--btw{background:linear-gradient(180deg,#0b0f14 0%,#232a33 30%,#8e99a6 55%,#e8ecf1 78%,#f7f9fb 100%)!important;border-color:rgba(148,163,184,.24)!important}
-.pg-card--btw>div:nth-child(2) span,.pg-card--btw>div:nth-child(2) strong{color:#0b1220!important}
-.pg-card--btw>div.pg-shine span,.pg-card--btw>div.pg-shine strong{color:#0b1220!important}
-.pg-card--btw>div.pg-shine{border-top-color:rgba(11,18,32,.14)!important}
-.pg-card--btw>div:nth-child(4){border-top-color:rgba(11,18,32,.14)!important}
-.pg-card--btw .pg-tab{color:#3b4550!important}
-.pg-card--btw .pg-tab.is-active{color:#0b1220!important;border-bottom-color:#0b1220!important}
+.pg-card--bands{overflow:hidden}
+.pg-card--bands>div.pg-shine{background:#ffffff!important;margin:4px -22px 0!important;padding:12px 22px!important;border-top:0!important}
+.pg-card--bands>div.pg-shine span,.pg-card--bands>div.pg-shine strong{color:#0b1220!important}
+.pg-card--bands>div:nth-child(4){background:#000!important;margin:12px -22px 0!important;padding:10px 22px 12px!important;border-top:0!important}
+.pg-card--bands .pg-tab{color:#9aa7b4!important}
+.pg-card--bands .pg-tab.is-active{color:#fff!important;border-bottom-color:#38bdf8!important}
 `
 
 const PROFILE_TABS = [
@@ -439,11 +437,11 @@ export function TeamDetailPage() {
 
           {/* كارت الملف */}
           <div
-            className="pg-card pg-card--btw"
+            className="pg-card pg-card--bands"
             style={{
               margin: '-107px 22px 0',
               position: 'relative',
-              background: 'linear-gradient(180deg,#0b0f14 0%,#232a33 30%,#8e99a6 55%,#e8ecf1 78%,#f7f9fb 100%)',
+              background: 'linear-gradient(100deg,#7c7e56 0%,#565838 28%,#34361f 62%,#191a10 100%)',
               border: '1px solid rgba(148,163,184,.16)',
               borderRadius: 12,
               padding: '10px 22px 0',
