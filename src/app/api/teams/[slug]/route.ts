@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
               },
             },
           },
-          { headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' } },
+          { headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' } },
         ),
       )
     }
@@ -156,8 +156,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           },
         },
         {
+          // تقييم الفريق يُحسب لحظة الطلب — لا نخزّنه حتى يظهر أي تعديل فورًا
           headers: {
-            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+            'Cache-Control': 'public, max-age=0, must-revalidate',
           },
         },
       ),
