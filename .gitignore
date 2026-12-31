@@ -14,7 +14,9 @@ coverage/
 
 # env files (keep .env.example tracked)
 .env
-.env*.local
+.env.local
+.env.production
+.env.*.local
 !.env.example
 
 # local backups (never commit backup artifacts)
