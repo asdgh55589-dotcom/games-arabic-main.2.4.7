@@ -5,6 +5,8 @@ import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { buildTrialTeams, type TeamListItem } from '@/lib/team-list'
+import { compareByRating } from '@/lib/team-rating'
+import { getTeamRatings } from '@/lib/team-rating-db'
 import { TRIAL_MODE } from '@/lib/trial-data'
 
 /** كم تعريبًا نقرأه لتجميع أغلفة الفرق (الأكثر تحميلًا أولًا). */
@@ -15,7 +17,9 @@ const COVER_LIMIT = 3
 export async function GET(req: NextRequest) {
   try {
     const headers = new Headers()
-    setCacheControl(headers, { type: 'public', maxAge: 300, swr: 600 })
+    // تقييم الفريق يُحسب لحظة الطلب، ولا نخزّنه: max-age=0 يخلي المتصفح يعيد
+    // التحقق كل مرة (ETag يرد 304 لو مفيش تغيير) فيظهر التقييم الجديد فورًا.
+    setCacheControl(headers, { type: 'public', maxAge: 0, swr: 0 })
 
     if (TRIAL_MODE) {
       return withReadObserveHeaders(req, await withETag(req, { data: buildTrialTeams() }, { headers }))
@@ -39,13 +43,14 @@ export async function GET(req: NextRequest) {
 
     const ids = teams.map((team) => team.id)
 
-    // تقييم الفريق وعدد المراجعات والتحميلات: تجميع على تعريباته.
+    // تقييم الفريق من التقييمات الفردية على تعريباته (متوسط عادي، لا متوسط متوسطات)،
+    // والتحميلات والإعجابات مجموع تعريباته.
+    const ratings = await getTeamRatings(ids)
     const stats = ids.length
       ? await db.mod.groupBy({
           by: ['teamId'],
           where: { teamId: { in: ids } },
-          _avg: { rating: true },
-          _sum: { ratingCount: true, downloads: true, endorsements: true },
+          _sum: { downloads: true, endorsements: true },
         })
       : []
 
@@ -73,15 +78,27 @@ export async function GET(req: NextRequest) {
 
     const data: TeamListItem[] = teams.map((team) => {
       const stat = statByTeam.get(team.id)
+      const rating = ratings.get(team.id)
       return {
         ...team,
-        rating: stat?._avg.rating ?? 0,
-        reviews: stat?._sum.ratingCount ?? 0,
+        rating: rating?.rating ?? 0,
+        percent: rating?.percent ?? 0,
+        reviews: rating?.reviews ?? 0,
         downloads: stat?._sum.downloads ?? 0,
         likes: stat?._sum.endorsements ?? 0,
         covers: coversByTeam.get(team.id) ?? [],
       }
     })
+
+    // ?sort=rating — الأعلى تقييمًا أولًا، والتعادل لصاحب التقييمات الأكثر، وبلا تقييمات آخرًا
+    if (req.nextUrl.searchParams.get('sort') === 'rating') {
+      data.sort((a, b) =>
+        compareByRating(
+          { rating: a.rating, reviews: a.reviews, percent: a.percent },
+          { rating: b.rating, reviews: b.reviews, percent: b.percent },
+        ),
+      )
+    }
 
     return withReadObserveHeaders(req, await withETag(req, { data }, { headers }))
   } catch (err) {

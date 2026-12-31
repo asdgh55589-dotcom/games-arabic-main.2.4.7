@@ -485,6 +485,12 @@ export interface TeamStats {
   followersCount: number
   platforms: Record<string, number>
   roleBreakdown: Record<string, number>
+  /** متوسط تقييمات تعريبات الفريق قبل التقريب (0-5) */
+  rating?: number
+  /** النسبة المئوية من المتوسط قبل التقريب */
+  ratingPercent?: number
+  /** عدد التقييمات الفردية */
+  ratingCount?: number
 }
 
 export interface TeamDetail {

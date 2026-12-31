@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import Image from 'next/image'
+import { localAvatar, localCardArt } from '@/lib/local-card-art'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, useEffect, useMemo, useState } from 'react'
@@ -138,7 +139,8 @@ function galleryOf(mod: ModSummary): string[] {
   let list: string[] = []
   if (Array.isArray(raw)) list = raw.filter((x): x is string => typeof x === 'string')
   else if (typeof raw === 'string') list = raw.split(',').map((x) => x.trim()).filter(Boolean)
-  const cover = mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE
+  const cover =
+    localCardArt(mod.thumbnailUrl) || mod.thumbnailUrl || mod.imageUrl || FALLBACK_GAME_IMAGE
   return [cover, ...list.filter((x) => x !== cover)].slice(0, 4)
 }
 
@@ -552,7 +554,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                         unoptimized
                         width={22}
                         height={22}
-                        src={mod.author.avatarUrl}
+                        src={localAvatar(mod.author.avatarUrl) || mod.author.avatarUrl}
                         alt=""
                         className="h-[18px] w-[18px] shrink-0 rounded-full object-cover ring-1 ring-white/10"
                         loading="lazy"
@@ -587,7 +589,7 @@ function ModCardInner({ mod, priority = false, variant = 'full', query }: ModCar
                         unoptimized
                         width={36}
                         height={36}
-                        src={mod.author.avatarUrl}
+                        src={localAvatar(mod.author.avatarUrl) || mod.author.avatarUrl}
                         alt=""
                         className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/10"
                         onError={(e) => {
