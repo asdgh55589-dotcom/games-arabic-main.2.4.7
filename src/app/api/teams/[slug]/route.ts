@@ -4,6 +4,7 @@ import { recordTeamView } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
+import { getTeamRatings } from '@/lib/team-rating-db'
 
 // GET /api/teams/[slug] — تفاصيل فريق
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -56,6 +57,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const totalEndorsements = team.mods.reduce((sum, m) => sum + m.endorsements, 0)
     const totalViews = team.mods.reduce((sum, m) => sum + m.views, 0)
 
+    // تقييم الفريق من التقييمات الفردية على تعريباته المنشورة
+    const ratingSummary = (await getTeamRatings([team.id])).get(team.id)
+
     const platforms: Record<string, number> = {}
     for (const mod of team.mods) {
       const p = mod.game?.platform
@@ -83,6 +87,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
               followersCount: team._count.follows,
               platforms,
               roleBreakdown,
+              rating: ratingSummary?.rating ?? 0,
+              ratingPercent: ratingSummary?.percent ?? 0,
+              ratingCount: ratingSummary?.reviews ?? 0,
             },
           },
         },
