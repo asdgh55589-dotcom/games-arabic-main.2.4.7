@@ -39,6 +39,15 @@ function trialSlug(value: string): string {
   return base || 'trial'
 }
 
+/**
+ * صور المعاينة: ملفات /trial/real غير موجودة في المستودع، فنستبدل أغلفة
+ * التعريبات بأصول المشروع نفسها (public/cards) بنفس ترتيب الكروت.
+ */
+function withCover(mod: ModSummary, index: number): ModSummary {
+  const cover = TRIAL_COVERS[index % TRIAL_COVERS.length]
+  return { ...mod, thumbnailUrl: cover, imageUrl: cover }
+}
+
 /** أقسام المنصات كما يعرضها الموقع في القائمة والفلترة. */
 export function trialSections() {
   return PLATFORMS.map((platform, index) => ({
@@ -135,12 +144,20 @@ export function trialHomeData() {
     featuredGames: trialGames()
       .filter((game) => game.featured)
       .slice(0, 8),
-    trendingMods: TRIAL_ALL.filter((mod) => mod.isTrending).slice(0, 10),
-    latestMods,
-    topEndorsed: [...TRIAL_ALL].sort((a, b) => b.endorsements - a.endorsements).slice(0, 10),
+    trendingMods: TRIAL_ALL.filter((mod) => mod.isTrending)
+      .slice(0, 10)
+      .map(withCover),
+    latestMods: latestMods.map(withCover),
+    topEndorsed: [...TRIAL_ALL]
+      .sort((a, b) => b.endorsements - a.endorsements)
+      .slice(0, 10)
+      .map(withCover),
     topSeries,
     modsByPlatform: Object.fromEntries(
-      TRIAL_PLATFORM_KEYS.map((key) => [key, TRIAL_BY_PLATFORM[key] ?? []]),
+      TRIAL_PLATFORM_KEYS.map((key) => [
+        key,
+        (TRIAL_BY_PLATFORM[key] ?? []).map(withCover),
+      ]),
     ),
   }
 }
