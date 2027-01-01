@@ -23,6 +23,7 @@ import type { TeamMember, TeamMod } from '@/lib/types'
 /* تصميم صفحة الفريق v33 — كما أرسله صاحب الموقع */
 
 const PROFILE_CSS = `
+.ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.9),rgba(5,7,10,.9)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
 .pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.9),rgba(5,7,10,.9)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
 @media (max-width:560px){.pg-team-name{font-size:15px !important}}
 .pg-members{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -170,6 +171,14 @@ export function TeamDetailPage() {
   const [followersCount, setFollowersCount] = useState(0)
   const [ranked, setRanked] = useState<RankRow[]>([])
   const [activeTab, setActiveTab] = useState('overview')
+
+  // خلفية الصفحة لازم تملأ الشاشة كلها حتى لو المحتوى أقصر من الفيو (تابات فاضية على الموبايل)
+  useEffect(() => {
+    document.body.classList.add('ga-team-bg')
+    return () => {
+      document.body.classList.remove('ga-team-bg')
+    }
+  }, [])
 
   useEffect(() => {
     setFollowersCount(team?.stats.followersCount ?? 0)
