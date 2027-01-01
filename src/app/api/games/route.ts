@@ -2,8 +2,8 @@ import type { NextRequest } from 'next/server'
 import { setCacheControl, withETag } from '@/lib/api-cache'
 import { pickSort, serialize } from '@/lib/api-utils'
 import { db } from '@/lib/db'
-import { TRIAL_MODE } from '@/lib/trial-data'
 import { trialGames } from '@/lib/trial-api'
+import { TRIAL_MODE } from '@/lib/trial-data'
 
 const SORTS = ['popular', 'mods', 'name', 'newest'] as const
 type Sort = (typeof SORTS)[number]

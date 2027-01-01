@@ -136,74 +136,77 @@ function TeamCard({ team, rank, delay = 0 }: { team: TeamData; rank: number; del
       <div
         className="ga-glossbar rounded-2xl border border-white/10 px-3 py-2 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/30 sm:rounded-full sm:px-4 sm:py-1.5"
         style={{
-          background:
-            'linear-gradient(90deg, #04050a 0%, #1a1e26 50%, #04050a 100%)',
+          background: 'linear-gradient(90deg, #04050a 0%, #1a1e26 50%, #04050a 100%)',
         }}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="w-5 shrink-0 text-[11px] text-white/40 tabular-nums">
-          {String(rank).padStart(2, '0')}
-        </span>
-        {team.logoUrl ? (
-          <img
-            src={team.logoUrl}
-            alt=""
-            loading="lazy"
-            className="h-7 w-7 shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 font-bold text-[9px] text-white/70">
-            {initials}
+            {String(rank).padStart(2, '0')}
           </span>
-        )}
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Link
-            href={`/teams/${team.slug}`}
-            className="truncate font-bold text-sm text-white transition-colors hover:text-white/70"
-          >
-            {team.name}
-          </Link>
-          {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-white" />}
-        </div>
-        <div
-          className="ms-auto flex shrink-0 items-center gap-2.5"
-          style={{ fontFamily: 'var(--font-plex-arabic)' }}
-        >
-          <StatCell
-            icon={Languages}
-            value={formatNumber(team.modCount)}
-            label="تعريبات"
-            href={`/teams/${team.slug}?tab=mods`}
-          />
-          <StatDivider />
-          {team.reviews > 0 ? (
-            <span className="flex items-center gap-1.5" dir="ltr">
-              <Stars value={team.rating} />
-              <span className="font-semibold text-[12px] text-white tabular-nums">
-                {score.toFixed(1)}
-              </span>
-              <span className="text-[11px] text-white/30">·</span>
-              <span className="font-semibold text-[12px] text-white/80 tabular-nums">
-                {percent}%
-              </span>
-              <span className="text-[10px] text-white/45" dir="ltr">
-                ({formatNumber(team.reviews)} تقييم)
-              </span>
-            </span>
+          {team.logoUrl ? (
+            <img
+              src={team.logoUrl}
+              alt=""
+              loading="lazy"
+              className="h-7 w-7 shrink-0 rounded-full object-cover"
+            />
           ) : (
-            <span className="text-[11px] text-white/45">لا توجد تقييمات بعد</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/10 font-bold text-[9px] text-white/70">
+              {initials}
+            </span>
           )}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Link
+              href={`/teams/${team.slug}`}
+              className="truncate font-bold text-sm text-white transition-colors hover:text-white/70"
+            >
+              {team.name}
+            </Link>
+            {team.isOfficial && <Shield className="h-3 w-3 shrink-0 text-white" />}
+          </div>
+          <div
+            className="ms-auto flex shrink-0 items-center gap-2.5"
+            style={{ fontFamily: 'var(--font-plex-arabic)' }}
+          >
+            <StatCell
+              icon={Languages}
+              value={formatNumber(team.modCount)}
+              label="تعريبات"
+              href={`/teams/${team.slug}?tab=mods`}
+            />
+            <StatDivider />
+            {team.reviews > 0 ? (
+              <span className="flex items-center gap-1.5" dir="ltr">
+                <Stars value={team.rating} />
+                <span className="font-semibold text-[12px] text-white tabular-nums">
+                  {score.toFixed(1)}
+                </span>
+                <span className="text-[11px] text-white/30">·</span>
+                <span className="font-semibold text-[12px] text-white/80 tabular-nums">
+                  {percent}%
+                </span>
+                <span className="text-[10px] text-white/45" dir="ltr">
+                  ({formatNumber(team.reviews)} تقييم)
+                </span>
+              </span>
+            ) : (
+              <span className="text-[11px] text-white/45">لا توجد تقييمات بعد</span>
+            )}
+          </div>
         </div>
       </div>
-    </div>
 
-    {covers.length > 0 && (
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {covers.slice(0, 3).map((cover) => (
-          <CoverImage key={cover} src={cover} onFail={() => setFailed((list) => [...list, cover])} />
-        ))}
-      </div>
-    )}
+      {covers.length > 0 && (
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {covers.slice(0, 3).map((cover) => (
+            <CoverImage
+              key={cover}
+              src={cover}
+              onFail={() => setFailed((list) => [...list, cover])}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -154,10 +154,7 @@ export function trialHomeData() {
       .map(withCover),
     topSeries,
     modsByPlatform: Object.fromEntries(
-      TRIAL_PLATFORM_KEYS.map((key) => [
-        key,
-        (TRIAL_BY_PLATFORM[key] ?? []).map(withCover),
-      ]),
+      TRIAL_PLATFORM_KEYS.map((key) => [key, (TRIAL_BY_PLATFORM[key] ?? []).map(withCover)]),
     ),
   }
 }

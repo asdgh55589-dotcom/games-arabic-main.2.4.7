@@ -3,8 +3,8 @@ import { setCacheControl, withETag } from '@/lib/api-cache'
 import { internalError } from '@/lib/api-response'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
-import { TRIAL_MODE } from '@/lib/trial-data'
 import { trialSections } from '@/lib/trial-api'
+import { TRIAL_MODE } from '@/lib/trial-data'
 
 export async function GET(req: NextRequest) {
   try {

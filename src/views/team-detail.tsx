@@ -13,11 +13,7 @@ import {
   CONTACT_ICONS,
   ROLE_LABELS,
 } from '@/lib/team-constants'
-import {
-  getMemberAvatar,
-  getMemberBio,
-  getMemberDisplayName,
-} from '@/lib/team-members'
+import { getMemberAvatar, getMemberBio, getMemberDisplayName } from '@/lib/team-members'
 import type { TeamMember, TeamMod } from '@/lib/types'
 
 /* تصميم صفحة الفريق v33 — كما أرسله صاحب الموقع */
@@ -256,7 +252,13 @@ function TeamPageSkeleton() {
                 }}
               >
                 <span
-                  style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 7 }}
+                  style={{
+                    flex: 1,
+                    minWidth: 200,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                  }}
                 >
                   {bar(78, 9, 4)}
                   {bar('92%', 9, 4)}
@@ -266,10 +268,7 @@ function TeamPageSkeleton() {
                 </span>
                 <span style={{ display: 'inline-flex', gap: 18, flex: 'none', flexWrap: 'wrap' }}>
                   {[64, 44, 58, 52].map((w, i) => (
-                    <span
-                      key={i}
-                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-                    >
+                    <span key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {bar(w, 8, 4)}
                       {bar(34, 16, 5)}
                     </span>
@@ -289,23 +288,28 @@ function TeamPageSkeleton() {
                   paddingBottom: 12,
                 }}
               >
-                {['نظرة عامة', 'التعريبات', 'الأعضاء', 'الإحصائيات', 'الإنجازات', 'قواعد الفريق'].map(
-                  (label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className="pg-tab"
-                      style={{ pointerEvents: 'none' }}
+                {[
+                  'نظرة عامة',
+                  'التعريبات',
+                  'الأعضاء',
+                  'الإحصائيات',
+                  'الإنجازات',
+                  'قواعد الفريق',
+                ].map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="pg-tab"
+                    style={{ pointerEvents: 'none' }}
+                  >
+                    <span
+                      className="ga-sk"
+                      style={{ display: 'inline-block', color: 'transparent', borderRadius: 4 }}
                     >
-                      <span
-                        className="ga-sk"
-                        style={{ display: 'inline-block', color: 'transparent', borderRadius: 4 }}
-                      >
-                        {label}
-                      </span>
-                    </button>
-                  ),
-                )}
+                      {label}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -537,8 +541,7 @@ export function TeamDetailPage() {
               overflow: 'hidden',
               background: bannerStyle,
             }}
-          >
-          </div>
+          ></div>
 
           {/* كارت الملف */}
           <div
@@ -940,9 +943,7 @@ export function TeamDetailPage() {
 
             {activeTab === 'arabizations' && (
               <div>
-                <div
-                  style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}
-                >
+                <div style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}>
                   جميع ألعاب الفريق وتعريباته
                 </div>
                 <div className="pg-arabgrid">
@@ -973,9 +974,7 @@ export function TeamDetailPage() {
 
             {activeTab === 'members' && (
               <div>
-                <div
-                  style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}
-                >
+                <div style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}>
                   أعضاء الفريق وأدوارهم
                 </div>
                 <div className="pg-members">
@@ -1067,9 +1066,7 @@ export function TeamDetailPage() {
 
             {activeTab === 'stats' && (
               <div>
-                <div
-                  style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}
-                >
+                <div style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}>
                   أرقام وأداء الفريق
                 </div>
                 <div className="pg-statgrid">
@@ -1091,9 +1088,7 @@ export function TeamDetailPage() {
                     </div>
                   ))}
                 </div>
-                <div
-                  style={{ color: '#e8eef5', fontSize: 13, fontWeight: 800, marginBottom: 10 }}
-                >
+                <div style={{ color: '#e8eef5', fontSize: 13, fontWeight: 800, marginBottom: 10 }}>
                   أداء الفريق
                 </div>
                 <div
@@ -1129,9 +1124,7 @@ export function TeamDetailPage() {
                     </span>
                   ))}
                 </div>
-                <div
-                  style={{ color: '#e8eef5', fontSize: 13, fontWeight: 800, marginBottom: 10 }}
-                >
+                <div style={{ color: '#e8eef5', fontSize: 13, fontWeight: 800, marginBottom: 10 }}>
                   ترتيب فرق التعريب
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
@@ -1207,9 +1200,7 @@ export function TeamDetailPage() {
 
             {activeTab === 'achievements' && (
               <div>
-                <div
-                  style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}
-                >
+                <div style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}>
                   الجوائز والشارات
                 </div>
                 <div className="pg-badges">
@@ -1289,9 +1280,7 @@ export function TeamDetailPage() {
 
             {activeCustomTab && (
               <div>
-                <div
-                  style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}
-                >
+                <div style={{ fontWeight: 800, color: '#e8eef5', fontSize: 16, marginBottom: 10 }}>
                   {activeCustomTab.title}
                 </div>
                 <div className="pg-rules">
@@ -1308,7 +1297,6 @@ export function TeamDetailPage() {
                 </div>
               </div>
             )}
-
           </div>
         </div>
       </div>
