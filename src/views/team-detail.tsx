@@ -23,6 +23,7 @@ import type { TeamMember, TeamMod } from '@/lib/types'
 /* تصميم صفحة الفريق v33 — كما أرسله صاحب الموقع */
 
 const PROFILE_CSS = `
+.ga-team-bg footer{background-color:#14181f !important}
 .ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
 .pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
 @media (max-width:560px){.pg-team-name{font-size:15px !important}}
