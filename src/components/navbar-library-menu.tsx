@@ -4,13 +4,13 @@ import { ArrowRight, ChevronLeft, Layers, Loader2, Package, Star } from 'lucide-
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PlatformMark } from '@/components/platform-icons'
+import { getPlatformColor } from '@/lib/constants/platforms'
 import { formatNumber } from '@/lib/format'
 import { getSectionIcon } from '@/lib/section-icons'
 import type { SectionItem } from '@/lib/sections'
 import type { ModSummary } from '@/lib/types'
-import { getPlatformColor } from '@/lib/constants/platforms'
 import { cn } from '@/lib/utils'
-import { PlatformMark } from '@/components/platform-icons'
 
 /**
  * Hierarchical library navigation (Design V2, Batch 1.2).
