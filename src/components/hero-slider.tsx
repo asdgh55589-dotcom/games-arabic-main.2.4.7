@@ -249,7 +249,7 @@ export function HeroSlider({ slides }: HeroSliderProps) {
               >
                 <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
                   <PlatformMark platform={platform} size={13} color={brandColor} className="shrink-0" />
-                  ARABIC {platform}
+                  {platform} ARABIC
                 </span>
                 {/* اسم اللعبة من بيانات التعريب نفسه، مش من سجل اللعبة المرتبط */}
                 <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 ring-1 ring-inset ring-white/[0.08]" style={{ unicodeBidi: 'isolate' }}>
