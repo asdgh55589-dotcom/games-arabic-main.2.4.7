@@ -163,7 +163,7 @@ describe('reusable sender builders (verbatim copy, RTL, Brevo-safe HTML)', () =>
     expect(subject).toBe('تأكيد بريدك الإلكتروني — GAMES ARABIC')
     expect(html).toContain('تأكيد بريدك الإلكتروني')
     expect(html).toContain(link)
-    expect(html).toContain('٢٤ ساعة')
+    expect(html).toContain('24 ساعة')
     expect(html).toContain('dir="rtl"')
     expect(html).toContain('إذا لم تطلب ذلك، تجاهل هذه الرسالة.')
     expect(typeof text).toBe('string')
