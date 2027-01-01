@@ -3,8 +3,8 @@
 import {
   Activity,
   Bell,
-  BookOpen,
   Bookmark,
+  BookOpen,
   ChevronDown,
   FileText,
   Layers,
@@ -370,11 +370,11 @@ export function Navbar({ currentView }: NavbarProps) {
                     (f) => resolvedPlatform && f.keys.includes(resolvedPlatform),
                   )?.label
                   const target =
-                    panel.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]') ??
+                    panel.querySelector<HTMLElement>(
+                      '[data-library-col="1"][aria-pressed="true"]',
+                    ) ??
                     (currentFamily
-                      ? panel.querySelector<HTMLElement>(
-                          `[data-library-family="${currentFamily}"]`,
-                        )
+                      ? panel.querySelector<HTMLElement>(`[data-library-family="${currentFamily}"]`)
                       : null) ??
                     panel.querySelector<HTMLElement>('[data-library-col="1"]')
                   target?.focus()
