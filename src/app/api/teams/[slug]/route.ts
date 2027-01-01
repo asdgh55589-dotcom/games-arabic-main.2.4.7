@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
 import { getTeamRatings } from '@/lib/team-rating-db'
 import { buildTrialTeams, TRIAL_COVERS } from '@/lib/team-list'
-import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
+import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/teams/[slug] — تفاصيل فريق
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -18,9 +18,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       const trialTeam = buildTrialTeams().find((item) => item.slug === slug || item.name === slug)
       if (!trialTeam) return notFound()
 
-      const teamMods = TRIAL_ALL.filter(
-        (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
-      ).map((mod, index) => ({
+      // عشر تعريبات في كل قسم (منصة) حتى تظهر كل الأقسام كاملة في تبويب التعريبات
+      const teamMods = Object.values(TRIAL_BY_PLATFORM)
+        .flatMap((pool) => {
+          const own = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
+          )
+          const others = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') !== trialTeam.name,
+          )
+          return [...own, ...others].slice(0, 10)
+        })
+        .map((mod, index) => ({
         id: mod.id,
         name: mod.name,
         headline: mod.headline,
