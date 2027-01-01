@@ -20,8 +20,8 @@ describe('section 5: build/migration separation (items 1-4, 9)', () => {
     expect(pkg.scripts.build).not.toMatch(/prisma migrate/i)
   })
 
-  it('postinstall contains "prisma generate" only (no migrate)', () => {
-    expect(pkg.scripts.postinstall).toBe('prisma generate')
+  it('postinstall runs the prisma-generate wrapper only (no migrate)', () => {
+    expect(pkg.scripts.postinstall).toBe('node scripts/postinstall-prisma-generate.mjs')
     expect(pkg.scripts.postinstall).not.toMatch(/migrate/i)
   })
 
