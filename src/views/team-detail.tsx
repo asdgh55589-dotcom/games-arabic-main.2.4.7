@@ -23,8 +23,9 @@ import type { TeamMember, TeamMod } from '@/lib/types'
 /* تصميم صفحة الفريق v33 — كما أرسله صاحب الموقع */
 
 const PROFILE_CSS = `
-.ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.9),rgba(5,7,10,.9)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
-.pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.9),rgba(5,7,10,.9)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
+.ga-team-bg footer{background-color:transparent !important;border-top-color:rgba(148,163,184,.18) !important}
+.ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
+.pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
 @media (max-width:560px){.pg-team-name{font-size:15px !important}}
 .pg-members{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pg-member{display:flex;align-items:center;gap:10px;background:#141a22;border:1px solid rgba(148,163,184,.14);border-radius:9px;padding:11px 12px;min-width:0}
@@ -1207,25 +1208,6 @@ export function TeamDetailPage() {
               </div>
             )}
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                marginTop: 16,
-                paddingTop: 12,
-                borderTop: '1px solid rgba(148,163,184,.12)',
-              }}
-            >
-              <span style={{ color: '#8fa0b3', fontSize: 11 }}>
-                <strong style={{ color: '#e8eef5' }} dir="ltr">
-                  GAMES ARABIC
-                </strong>{' '}
-                © 2026
-              </span>
-              <span style={{ color: '#728399', fontSize: 11 }}>الشروط • الخصوصية • الدعم</span>
-            </div>
           </div>
         </div>
       </div>
