@@ -51,7 +51,9 @@ jest.mock('@/lib/audit', () => ({ logAction: (...a: Array<never>) => mockLogActi
 // Supabase admin bèhavior for setup-password path (c): provision identity.
 const mockAdminCreateUser = jest.fn()
 jest.mock('@/lib/supabase/server', () => ({
-  createClient: jest.fn(async () => ({ auth: { getUser: jest.fn(async () => ({ data: { user: null } })) } })),
+  createClient: jest.fn(async () => ({
+    auth: { getUser: jest.fn(async () => ({ data: { user: null } })) },
+  })),
   createAdminClient: (...a: Array<never>) =>
     mockAdminCreateUser
       ? {
@@ -66,10 +68,10 @@ jest.mock('@/lib/supabase/server', () => ({
       : null,
 }))
 
-import { POST as setupPOST } from '@/app/api/auth/setup-password/route'
-import { DELETE as verifyDELETE, POST as verifyPOST } from '@/app/api/auth/verify-email/route'
-import { POST as resendPOST } from '@/app/api/auth/verify-email/resend/route'
 import { POST as recoverPOST } from '@/app/api/auth/recover/route'
+import { POST as setupPOST } from '@/app/api/auth/setup-password/route'
+import { POST as resendPOST } from '@/app/api/auth/verify-email/resend/route'
+import { DELETE as verifyDELETE, POST as verifyPOST } from '@/app/api/auth/verify-email/route'
 
 const { NextRequest } = jest.requireActual('next/server') as typeof import('next/server')
 
@@ -101,14 +103,25 @@ const VALID_PW = { password: 'brand-new-pass-1', confirmPassword: 'brand-new-pas
 
 beforeEach(() => {
   jest.clearAllMocks()
-  mockRequireAuth.mockResolvedValue({ id: 'u-1', username: 'tguser', email: 'telegram_123@telegram.local' })
+  mockRequireAuth.mockResolvedValue({
+    id: 'u-1',
+    username: 'tguser',
+    email: 'telegram_123@telegram.local',
+  })
   mockOptionalSession.mockResolvedValue(null)
   mockSendVerification.mockResolvedValue(true)
   mockAdminCreateUser.mockResolvedValue({ data: { user: { id: 'sb-new' } }, error: null })
   mockDbVerify.deleteMany.mockResolvedValue({ count: 0 })
-  mockDbVerify.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'evt-1', usedAt: null, ...data }))
+  mockDbVerify.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    id: 'evt-1',
+    usedAt: null,
+    ...data,
+  }))
   mockDbVerify.count.mockResolvedValue(0)
-  mockDbUser.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'u-1', ...data }))
+  mockDbUser.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    id: 'u-1',
+    ...data,
+  }))
 })
 
 async function unpack(res: Response) {
@@ -161,7 +174,11 @@ describe('setup-password email path issues verification', () => {
   })
 
   it('password-only setup sends no email and creates no token', async () => {
-    mockDbUser.findUnique.mockResolvedValueOnce({ ...telegramUser(), email: 'g@mail.com', supabaseId: 'sb-1' })
+    mockDbUser.findUnique.mockResolvedValueOnce({
+      ...telegramUser(),
+      email: 'g@mail.com',
+      supabaseId: 'sb-1',
+    })
     const { status } = await unpack(await setupPOST(req('/api/auth/setup-password', VALID_PW)))
     expect(status).toBe(200)
     expect(mockDbVerify.create).not.toHaveBeenCalled()
@@ -184,7 +201,9 @@ describe('POST /api/auth/verify-email', () => {
   it('valid token verifies the address (single-use)', async () => {
     mockDbVerify.findUnique.mockResolvedValue(row())
     mockDbUser.update.mockResolvedValue({ id: 'u-1' })
-    const { status } = await unpack(await verifyPOST(req('/api/auth/verify-email', { token: 'raw-token-abc-1234567890abcdef' })))
+    const { status } = await unpack(
+      await verifyPOST(req('/api/auth/verify-email', { token: 'raw-token-abc-1234567890abcdef' })),
+    )
     expect(status).toBe(200)
     expect(mockDbVerify.findUnique).toHaveBeenCalledWith({
       where: { tokenHash: sha('raw-token-abc-1234567890abcdef') },
@@ -198,7 +217,9 @@ describe('POST /api/auth/verify-email', () => {
       where: { id: 'u-1' },
       data: { emailVerified: true },
     })
-    expect(mockLogAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'email_verified' }))
+    expect(mockLogAction).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'email_verified' }),
+    )
   })
 
   it('unknown token is rejected generically', async () => {
@@ -263,7 +284,10 @@ describe('POST /api/auth/verify-email', () => {
 
 describe('POST /api/auth/verify-email/resend', () => {
   const selfRow = () => ({
-    id: 'u-1', username: 'tguser', email: 'real-tg@mail.com', emailVerified: false,
+    id: 'u-1',
+    username: 'tguser',
+    email: 'real-tg@mail.com',
+    emailVerified: false,
   })
 
   it('unauthenticated callers are rejected', async () => {
@@ -274,7 +298,9 @@ describe('POST /api/auth/verify-email/resend', () => {
 
   it('resends and rotates previous unused tokens', async () => {
     mockDbUser.findUnique.mockResolvedValue(selfRow())
-    const { status, body } = await unpack(await resendPOST(req('/api/auth/verify-email/resend', {})))
+    const { status, body } = await unpack(
+      await resendPOST(req('/api/auth/verify-email/resend', {})),
+    )
     expect(status).toBe(200)
     expect(mockDbVerify.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u-1', usedAt: null } })
     expect(mockDbVerify.create).toHaveBeenCalled()
@@ -288,9 +314,11 @@ describe('POST /api/auth/verify-email/resend', () => {
   it('fourth resend within an hour is rate limited', async () => {
     mockDbUser.findUnique.mockResolvedValue(selfRow())
     mockDbVerify.count.mockResolvedValue(3)
-    const { status, body } = await unpack(await resendPOST(req('/api/auth/verify-email/resend', {})))
+    const { status, body } = await unpack(
+      await resendPOST(req('/api/auth/verify-email/resend', {})),
+    )
     expect(status).toBe(429)
-    expect(JSON.stringify(body)).toContain('٣ في الساعة')
+    expect(body.error).toEqual(expect.objectContaining({ code: 'RESEND_LIMITED' }))
     expect(mockDbVerify.create).not.toHaveBeenCalled()
     expect(mockSendVerification).not.toHaveBeenCalled()
   })
@@ -305,14 +333,21 @@ describe('POST /api/auth/verify-email/resend', () => {
 
 describe('recover respects pending verification', () => {
   const realUser = () => ({
-    id: 'u-9', username: 'victim', email: 'victim@mail.com', supabaseId: 'sb-9',
+    id: 'u-9',
+    username: 'victim',
+    email: 'victim@mail.com',
+    supabaseId: 'sb-9',
   })
 
   it('owner with pending verification gets a clear verify-first message, no mail sent', async () => {
     mockDbUser.findUnique.mockResolvedValue(realUser())
     mockDbVerify.findFirst.mockResolvedValue({ id: 'evt-9' })
     mockDbVerify.count.mockResolvedValue(1)
-    mockOptionalSession.mockResolvedValue({ id: 'u-9', username: 'victim', email: 'victim@mail.com' })
+    mockOptionalSession.mockResolvedValue({
+      id: 'u-9',
+      username: 'victim',
+      email: 'victim@mail.com',
+    })
     const { status, body } = await unpack(
       await recoverPOST(req('/api/auth/recover', { email: 'victim@mail.com' })),
     )
@@ -336,7 +371,10 @@ describe('recover respects pending verification', () => {
 describe('two-step email change extras (Phase 4B)', () => {
   it('resend targets the pending address while primary is still synthetic', async () => {
     mockDbUser.findUnique.mockResolvedValue({
-      id: 'u-1', username: 'tguser', email: 'telegram_123@telegram.local', emailVerified: false,
+      id: 'u-1',
+      username: 'tguser',
+      email: 'telegram_123@telegram.local',
+      emailVerified: false,
     })
     mockDbVerify.findFirst.mockResolvedValue({ id: 'evt-1', email: 'pending@mail.com' })
     mockDbVerify.count.mockResolvedValue(0)
@@ -353,7 +391,10 @@ describe('two-step email change extras (Phase 4B)', () => {
 
   it('synthetic primary with NO pending token still gets add-first message', async () => {
     mockDbUser.findUnique.mockResolvedValue({
-      id: 'u-1', username: 'tguser', email: 'telegram_123@telegram.local', emailVerified: false,
+      id: 'u-1',
+      username: 'tguser',
+      email: 'telegram_123@telegram.local',
+      emailVerified: false,
     })
     mockDbVerify.findFirst.mockResolvedValue(null)
     const { status } = await unpack(await resendPOST(req('/api/auth/verify-email/resend', {})))
