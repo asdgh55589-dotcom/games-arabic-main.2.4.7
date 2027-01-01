@@ -27,7 +27,11 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { LibraryMenuMobile, LibraryMenuPanel } from '@/components/navbar-library-menu'
+import {
+  LIBRARY_FAMILIES,
+  LibraryMenuMobile,
+  LibraryMenuPanel,
+} from '@/components/navbar-library-menu'
 import { NotificationBell } from '@/components/notification-bell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -359,11 +363,22 @@ export function Navbar({ currentView }: NavbarProps) {
               if (e.key === 'ArrowDown' && document.activeElement === libraryTriggerRef.current) {
                 e.preventDefault()
                 openLibrary()
-                requestAnimationFrame(() =>
-                  libraryPanelRef.current
-                    ?.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]')
-                    ?.focus(),
-                )
+                requestAnimationFrame(() => {
+                  const panel = libraryPanelRef.current
+                  if (!panel) return
+                  const currentFamily = LIBRARY_FAMILIES.find(
+                    (f) => resolvedPlatform && f.keys.includes(resolvedPlatform),
+                  )?.label
+                  const target =
+                    panel.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]') ??
+                    (currentFamily
+                      ? panel.querySelector<HTMLElement>(
+                          `[data-library-family="${currentFamily}"]`,
+                        )
+                      : null) ??
+                    panel.querySelector<HTMLElement>('[data-library-col="1"]')
+                  target?.focus()
+                })
               }
             }}
           >

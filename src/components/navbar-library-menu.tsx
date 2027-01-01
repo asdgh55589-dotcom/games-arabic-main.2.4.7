@@ -579,7 +579,8 @@ export function LibraryMenuPanel({
         panel.querySelectorAll<HTMLElement>(`[data-library-col="${Number(col) + 1}"]`),
       )
       const selectedIdx = next.findIndex((el) => el.getAttribute('aria-pressed') === 'true')
-      focusItem(next, selectedIdx >= 0 ? selectedIdx : 0)
+      const currentIdx = next.findIndex((el) => el.getAttribute('aria-current') === 'page')
+      focusItem(next, selectedIdx >= 0 ? selectedIdx : currentIdx >= 0 ? currentIdx : 0)
     } else if (e.key === 'ArrowRight' && col !== '1') {
       const prev = Array.from(
         panel.querySelectorAll<HTMLElement>(`[data-library-col="${Number(col) - 1}"]`),
@@ -641,6 +642,7 @@ export function LibraryMenuPanel({
                   <button
                     type="button"
                     data-library-col="1"
+                    data-library-family={f.label}
                     aria-pressed={selected}
                     onMouseEnter={() => selectFamily(f.label)}
                     onFocus={() => selectFamily(f.label)}
