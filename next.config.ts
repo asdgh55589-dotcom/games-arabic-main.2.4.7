@@ -14,24 +14,13 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  // Netlify's Next runtime builds its own output; standalone only on other hosts.
-  output: process.env.NETLIFY === 'true' ? undefined : 'standalone',
+  output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
   reactCompiler: true,
   // Section 4 item 30: explicit (Next defaults true) — self-documents the
   // compression guarantee so a future default change can't silently disable it.
   compress: true,
-  // على Netlify: الوسيط (edge middleware) يقرأ المتغيرات وقت التشغيل، وهي غير متاحة
-  // هناك، فنُضمّن قيم المعاينة وقت البناء. على Vercel لا يتغير شيء.
-  env:
-    process.env.NETLIFY === 'true'
-      ? {
-          JWT_SECRET: process.env.JWT_SECRET ?? '',
-          DATABASE_URL: process.env.DATABASE_URL ?? '',
-          DIRECT_URL: process.env.DIRECT_URL ?? '',
-        }
-      : undefined,
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production',
   },

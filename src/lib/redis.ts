@@ -11,16 +11,7 @@
  */
 
 import { Redis } from '@upstash/redis'
-// هذا الملف يصل إلى الوسيط (middleware) على Netlify داخل بيئة edge حيث لا يمكن
-// تجميع pino، فنُسجّل عبر console بنفس شكل الاستدعاء.
-type LogArgs = unknown[]
-const logger = {
-  info: (...args: LogArgs) => console.info('[redis]', ...args),
-  warn: (...args: LogArgs) => console.warn('[redis]', ...args),
-  error: (...args: LogArgs) => console.error('[redis]', ...args),
-  debug: (...args: LogArgs) => console.debug('[redis]', ...args),
-  child: (_meta: Record<string, unknown>) => logger,
-}
+import { logger } from '@/lib/logger'
 import { recordRedisFailure, recordRedisSuccess } from '@/lib/redis-circuit-breaker'
 
 const KEY_PREFIX = 'ga:'

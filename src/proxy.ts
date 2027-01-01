@@ -24,20 +24,7 @@ import {
 } from '@/lib/admin-pages'
 import { validateCsrf } from '@/lib/csrf'
 import { getIpBanCache, getIpBanCacheResult } from '@/lib/ip-ban-cache'
-// الملحق الوسيط (middleware) يعمل على Netlify داخل بيئة edge حيث لا يمكن تجميع pino،
-// فنستخدم نفس واجهة التسجيل لكن فوق console. السلوك على Vercel لا يتغير لأن
-// مسجل التطبيق يتحول أصلاً إلى console في بيئة edge.
-type LogArgs = unknown[]
-const consoleLogger = {
-  info: (...args: LogArgs) => console.info('[middleware]', ...args),
-  warn: (...args: LogArgs) => console.warn('[middleware]', ...args),
-  error: (...args: LogArgs) => console.error('[middleware]', ...args),
-  debug: (...args: LogArgs) => console.debug('[middleware]', ...args),
-  child: (_meta: Record<string, unknown>) => consoleLogger,
-}
-const logger = consoleLogger
-const logError = (err: unknown, meta?: Record<string, unknown>) =>
-  console.error('[middleware]', err, meta ?? {})
+import { logError, logger } from '@/lib/logger'
 import { trackRoute } from '@/lib/observability/middleware'
 import { getOnboardingGate, ONBOARDING_PATH } from '@/lib/onboarding'
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit'

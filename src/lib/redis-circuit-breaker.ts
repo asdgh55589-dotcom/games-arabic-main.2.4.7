@@ -8,14 +8,7 @@
  * closes it. Failures spread beyond the window never trip it.
  */
 
-// يُستخدم هذا الملف داخل الوسيط على Netlify (بيئة edge) حيث لا يمكن تجميع pino،
-// لذلك نُسجّل عبر console بنفس شكل الاستدعاء.
-const logger = {
-  info: (...args: unknown[]) => console.info('[redis-circuit]', ...args),
-  warn: (...args: unknown[]) => console.warn('[redis-circuit]', ...args),
-  error: (...args: unknown[]) => console.error('[redis-circuit]', ...args),
-  debug: (...args: unknown[]) => console.debug('[redis-circuit]', ...args),
-}
+import { logger } from '@/lib/logger'
 
 let redisFailures = 0
 let lastFailure = 0
