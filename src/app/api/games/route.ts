@@ -2,6 +2,8 @@ import type { NextRequest } from 'next/server'
 import { setCacheControl, withETag } from '@/lib/api-cache'
 import { pickSort, serialize } from '@/lib/api-utils'
 import { db } from '@/lib/db'
+import { TRIAL_MODE } from '@/lib/trial-data'
+import { trialGames } from '@/lib/trial-api'
 
 const SORTS = ['popular', 'mods', 'name', 'newest'] as const
 type Sort = (typeof SORTS)[number]
@@ -37,6 +39,31 @@ export async function GET(req: NextRequest) {
       { tagline: { contains: search } },
       { description: { contains: search } },
     ]
+  }
+
+  // نسخة المعاينة: قائمة الألعاب من بيانات التجربة بنفس الفلاتر والترتيب
+  if (TRIAL_MODE) {
+    let trialList = trialGames()
+    if (featured === 'true') trialList = trialList.filter((game) => game.featured)
+    if (category) trialList = trialList.filter((game) => game.category === category)
+    if (platform) trialList = trialList.filter((game) => game.platform === platform)
+    if (search) {
+      const query = search.toLowerCase()
+      trialList = trialList.filter(
+        (game) =>
+          game.name.toLowerCase().includes(query) ||
+          (game.tagline || '').toLowerCase().includes(query),
+      )
+    }
+    if (sort === 'name') trialList.sort((a, b) => a.name.localeCompare(b.name))
+    else if (sort === 'newest')
+      trialList.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    else if (sort === 'mods') trialList.sort((a, b) => b.modCount - a.modCount)
+    else trialList.sort((a, b) => b.totalDownloads - a.totalDownloads)
+
+    const trialHeaders = new Headers()
+    setCacheControl(trialHeaders, { type: 'public', maxAge: 60, swr: 300 })
+    return withETag(req, { data: serialize(trialList) }, { headers: trialHeaders })
   }
 
   const games = await db.game.findMany({

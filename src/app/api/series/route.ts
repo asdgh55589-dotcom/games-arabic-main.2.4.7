@@ -4,10 +4,19 @@ import { internalError } from '@/lib/api-response'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
+import { TRIAL_MODE } from '@/lib/trial-data'
+import { trialSeries } from '@/lib/trial-api'
 
 // GET /api/series — قائمة بكل السلاسل (من Series model الجديد)
 export async function GET(req: NextRequest) {
   try {
+    // نسخة المعاينة: السلاسل من بيانات التجربة بدون قاعدة بيانات
+    if (TRIAL_MODE) {
+      const trialHeaders = new Headers()
+      setCacheControl(trialHeaders, { type: 'public', maxAge: 300, swr: 600 })
+      return withReadObserveHeaders(req, await withETag(req, { data: trialSeries() }, { headers: trialHeaders }))
+    }
+
     const series = await db.series.findMany({
       orderBy: [{ order: 'asc' }, { modCount: 'desc' }],
       select: {

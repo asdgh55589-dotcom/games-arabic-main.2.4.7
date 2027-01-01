@@ -13,6 +13,7 @@ import { logger } from '@/lib/logger'
 import { withRequestLogger } from '@/lib/request-logger'
 import { modCardSelect } from '@/lib/prisma-selects'
 import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE, TRIAL_STATS } from '@/lib/trial-data'
+import { trialHomeData } from '@/lib/trial-api'
 import type { ModSummary, SeriesSummary } from '@/lib/types'
 import { Prisma } from '@prisma/client'
 
@@ -190,6 +191,13 @@ function toModSummary(r: PlatformModRow): ModSummary {
 // Results are cached shared (Redis, 300s) — repeat hits cost zero queries.
 export const GET = withRequestLogger(async (req: NextRequest, _ctx: unknown, log) => {
   try {
+    // نسخة المعاينة: الصفحة الرئيسية من بيانات التجربة بدون أي استعلام لقاعدة البيانات
+    if (TRIAL_MODE) {
+      const trialHeaders = new Headers()
+      setCacheControl(trialHeaders, { type: 'public', maxAge: 30, swr: 120 })
+      return withETag(req, { data: serialize(trialHomeData()) as HomeData }, { headers: trialHeaders })
+    }
+
     // Serve from shared cache if fresh
     const now = Date.now()
     const cached = await getHomeCache()
