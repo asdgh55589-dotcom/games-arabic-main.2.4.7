@@ -215,10 +215,26 @@ export const PLATFORM_ARTWORK: Record<string, { src: string; game: string; posit
   // row's artwork. These are the second images: one per family row that would
   // otherwise duplicate a generation row, plus a distinct PC and PS5 row.
   'PC-GEN': { src: '/platform-artwork/pc-gen.jpg', game: 'Cyberpunk 2077', position: '50% 45%' },
-  'PS5-GEN': { src: '/platform-artwork/ps5-gen.jpg', game: 'Ratchet & Clank: Rift Apart', position: '50% 40%' },
-  'XBOX-FAM': { src: '/platform-artwork/xbox-family.jpg', game: 'Forza Horizon 5', position: '50% 45%' },
-  'NS-FAM': { src: '/platform-artwork/ns-family.jpg', game: 'Mario Kart 8 Deluxe', position: '50% 40%' },
-  'ANDROID-FAM': { src: '/platform-artwork/android-family.jpg', game: 'PUBG Mobile', position: '50% 40%' },
+  'PS5-GEN': {
+    src: '/platform-artwork/ps5-gen.jpg',
+    game: 'Ratchet & Clank: Rift Apart',
+    position: '50% 40%',
+  },
+  'XBOX-FAM': {
+    src: '/platform-artwork/xbox-family.jpg',
+    game: 'Forza Horizon 5',
+    position: '50% 45%',
+  },
+  'NS-FAM': {
+    src: '/platform-artwork/ns-family.jpg',
+    game: 'Mario Kart 8 Deluxe',
+    position: '50% 40%',
+  },
+  'ANDROID-FAM': {
+    src: '/platform-artwork/android-family.jpg',
+    game: 'PUBG Mobile',
+    position: '50% 40%',
+  },
 }
 const FAMILY_ARTWORK_KEY: Record<string, string> = {
   PC: 'PC',
@@ -285,7 +301,7 @@ function PlatformArtwork({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundImage: `linear-gradient(to left, transparent 42%, color-mix(in srgb, ${identity.from} ${level === 1 ? (selected ? 30 : 38) : (selected ? 12 : 16)}%, transparent))`,
+          backgroundImage: `linear-gradient(to left, transparent 42%, color-mix(in srgb, ${identity.from} ${level === 1 ? (selected ? 30 : 38) : selected ? 12 : 16}%, transparent))`,
         }}
       />
       {/* Dark reading scrim: opaque at the inline-start, clearing toward
@@ -294,9 +310,10 @@ function PlatformArtwork({
         aria-hidden="true"
         className="absolute inset-0"
         style={{
-          backgroundImage: level === 1
-            ? `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.78 : 0.84}), rgb(5 8 14 / ${selected ? 0.38 : 0.48}) 48%, rgb(5 8 14 / ${selected ? 0.04 : 0.12}))`
-            : `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.72 : 0.76}), rgb(5 8 14 / ${selected ? 0.24 : 0.30}) 46%, rgb(5 8 14 / 0))`,
+          backgroundImage:
+            level === 1
+              ? `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.78 : 0.84}), rgb(5 8 14 / ${selected ? 0.38 : 0.48}) 48%, rgb(5 8 14 / ${selected ? 0.04 : 0.12}))`
+              : `linear-gradient(to left, rgb(5 8 14 / ${selected ? 0.72 : 0.76}), rgb(5 8 14 / ${selected ? 0.24 : 0.3}) 46%, rgb(5 8 14 / 0))`,
         }}
       />
     </>
@@ -600,11 +617,7 @@ export function LibraryMenuPanel({
       // header bar made this panel translucent over busy page content.
       style={{
         backgroundColor: 'var(--popover)',
-        width: !showGenerations
-          ? '22rem'
-          : !showMods
-            ? '44rem'
-            : 'min(1240px, calc(100vw - 2rem))',
+        width: !showGenerations ? '22rem' : !showMods ? '44rem' : 'min(1240px, calc(100vw - 2rem))',
         transition: 'width 180ms cubic-bezier(0.2, 0, 0, 1)',
       }}
       className={cn(
@@ -664,10 +677,7 @@ export function LibraryMenuPanel({
                       color={getPlatformColor(f.keys[0])}
                       size={36}
                     />
-                    <PlatformLabel
-                      name={f.label}
-                      meta={sectionMeta(counts, f.keys[0])}
-                    />
+                    <PlatformLabel name={f.label} meta={sectionMeta(counts, f.keys[0])} />
                     <ChevronLeft
                       className="relative h-7 w-7 shrink-0 text-white/80 transition-transform duration-150 motion-safe:group-hover:-translate-x-1"
                       strokeWidth={2.5}
@@ -683,87 +693,83 @@ export function LibraryMenuPanel({
         {/* L2 — existing generations / categories of the selected family.
             Rendered only once a platform is hovered or focused. */}
         {showGenerations && family && (
-        <div className="min-h-0 overflow-y-auto overscroll-contain border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
-          <ColumnHeader
-            label="الجيل / القسم"
-            meta={family.label}
-            metaPlatform={family.keys[0]}
-          />
-          <ul className="space-y-2.5">
-            {family.keys.map((key) => {
-              const section = sections.find((s) => s.key === key)
-              if (!section) return null
-              const Icon = getSectionIcon(section.icon, section.slug)
-              const selected = selection.key === key
-              const isCurrent = resolvedPlatform === key
-              const identity = identityFor(key, section.color)
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    data-library-col="2"
-                    aria-pressed={selected}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    onMouseEnter={() => selectKey(key)}
-                    onFocus={() => selectKey(key)}
-                    onClick={() => selectKey(key)}
-                    className={rowClass(selected, 2)}
-                    style={platformBorder(identity, selected)}
-                  >
-                    <PlatformArtwork
-                      artworkKey={SECTION_ARTWORK_KEY[key] ?? key}
-                      identity={identity}
-                      selected={selected}
-                      level={2}
-                    />
-                    {isCurrent && currentBar(identity)}
-                    <PlatformTile
-                      Icon={Icon}
-                      identity={identity}
-                      selected={selected}
-                      color={getPlatformColor(key)}
-                      size={32}
-                    />
-                    <PlatformLabel
-                      name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
-                      meta={sectionMeta(counts, key)}
-                    />
-                    <ChevronLeft
-                      className="relative h-7 w-7 shrink-0 text-white/80 transition-transform duration-150 motion-safe:group-hover:-translate-x-1"
-                      strokeWidth={2.5}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
+            <ColumnHeader label="الجيل / القسم" meta={family.label} metaPlatform={family.keys[0]} />
+            <ul className="space-y-2.5">
+              {family.keys.map((key) => {
+                const section = sections.find((s) => s.key === key)
+                if (!section) return null
+                const Icon = getSectionIcon(section.icon, section.slug)
+                const selected = selection.key === key
+                const isCurrent = resolvedPlatform === key
+                const identity = identityFor(key, section.color)
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      data-library-col="2"
+                      aria-pressed={selected}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      onMouseEnter={() => selectKey(key)}
+                      onFocus={() => selectKey(key)}
+                      onClick={() => selectKey(key)}
+                      className={rowClass(selected, 2)}
+                      style={platformBorder(identity, selected)}
+                    >
+                      <PlatformArtwork
+                        artworkKey={SECTION_ARTWORK_KEY[key] ?? key}
+                        identity={identity}
+                        selected={selected}
+                        level={2}
+                      />
+                      {isCurrent && currentBar(identity)}
+                      <PlatformTile
+                        Icon={Icon}
+                        identity={identity}
+                        selected={selected}
+                        color={getPlatformColor(key)}
+                        size={32}
+                      />
+                      <PlatformLabel
+                        name={PLATFORM_IDENTITY[key]?.label ?? section.shortLabel ?? section.name}
+                        meta={sectionMeta(counts, key)}
+                      />
+                      <ChevronLeft
+                        className="relative h-7 w-7 shrink-0 text-white/80 transition-transform duration-150 motion-safe:group-hover:-translate-x-1"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
 
         {/* L3 — actual localizations in the selected category.
             Rendered only once a generation is hovered or focused. */}
         {showMods && selection.key && (
-        <div className="flex min-h-0 flex-col border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
-          <ColumnHeader
-            label="التعريبات"
-            meta={PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
-            metaPlatform={selection.key}
-            action={
-              <Link
-                href={`/platform/${selection.key}`}
-                onClick={onNavigate}
-                aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
-                className="shrink-0 rounded-md border border-white/[0.12] px-2.5 py-1 text-[0.75rem] font-medium leading-[1.25] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground ga-focus-inset"
-              >
-                عرض الكل
-              </Link>
-            }
-          />
-          <div className="min-h-0 overflow-y-auto overscroll-contain">
-            <ModRows state={state} retry={retry} pathname={pathname} onNavigate={onNavigate} />
+          <div className="flex min-h-0 flex-col border-s border-white/[0.09] p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-2 motion-safe:duration-150">
+            <ColumnHeader
+              label="التعريبات"
+              meta={PLATFORM_IDENTITY[selection.key]?.label ?? selection.key}
+              metaPlatform={selection.key}
+              action={
+                <Link
+                  href={`/platform/${selection.key}`}
+                  onClick={onNavigate}
+                  aria-current={resolvedPlatform === selection.key ? 'page' : undefined}
+                  className="shrink-0 rounded-md border border-white/[0.12] px-2.5 py-1 text-[0.75rem] font-medium leading-[1.25] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground ga-focus-inset"
+                >
+                  عرض الكل
+                </Link>
+              }
+            />
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
+              <ModRows state={state} retry={retry} pathname={pathname} onNavigate={onNavigate} />
+            </div>
           </div>
-        </div>
         )}
       </div>
     </div>
@@ -852,10 +858,7 @@ export function LibraryMenuMobile({
                     color={getPlatformColor(f.keys[0])}
                     size={36}
                   />
-                  <PlatformLabel
-                      name={f.label}
-                      meta={sectionMeta(counts, f.keys[0])}
-                    />
+                  <PlatformLabel name={f.label} meta={sectionMeta(counts, f.keys[0])} />
                   {isCurrentFamily && <span className="sr-only">المنصة الحالية</span>}
                   <ChevronLeft
                     className="relative h-5 w-5 shrink-0 text-white/70"
@@ -875,7 +878,10 @@ export function LibraryMenuMobile({
       <div ref={drillRef}>
         <div className="flex items-center gap-2">
           {backButton('كل المنصات', 1)}
-          <span dir="ltr" className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+          <span
+            dir="ltr"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground"
+          >
             <PlatformMark
               platform={family.keys[0]}
               size={13}
@@ -934,7 +940,10 @@ export function LibraryMenuMobile({
     <div ref={drillRef}>
       <div className="flex items-center gap-2">
         {backButton(family.label, 2)}
-        <span dir="ltr" className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+        <span
+          dir="ltr"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground"
+        >
           <PlatformMark
             platform={selection.key}
             size={13}
