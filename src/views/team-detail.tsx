@@ -50,6 +50,7 @@ const PROFILE_CSS = `
 .pg-favgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pg-fav{display:flex;align-items:center;gap:9px;background:#141a22;border:1px solid rgba(148,163,184,.14);border-radius:9px;padding:8px 10px;cursor:pointer;min-width:0}
 .pg-recent{display:flex;align-items:center;gap:11px;background:#141a22;border:1px solid rgba(148,163,184,.14);border-radius:9px;padding:9px 11px;cursor:pointer}
+.pg-activity{display:grid;grid-template-columns:1fr;gap:9px}@media (min-width:700px){.pg-activity{grid-template-columns:1fr 1fr}}
 .pg-ach{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(148,163,184,.1)}
 .pg-arabgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pg-arab{position:relative;height:158px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,.22);cursor:pointer}
@@ -311,7 +312,7 @@ function TeamPageSkeleton() {
 
           {/* محتوى التبويبات */}
           <div style={{ padding: '20px 24px 24px' }}>
-            <div className="pg-main-grid">
+            <div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ marginBottom: 14 }}>{bar(104, 14, 5)}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 20 }}>
@@ -320,7 +321,7 @@ function TeamPageSkeleton() {
                   {bar('86%', 9, 4)}
                 </div>
                 <div style={{ marginBottom: 14 }}>{bar(126, 14, 5)}</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                <div className="pg-activity">
                   {[0, 1, 2].map((i) => (
                     <div
                       key={i}
@@ -345,30 +346,6 @@ function TeamPageSkeleton() {
                     </div>
                   ))}
                 </div>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ marginBottom: 10 }}>{bar(84, 14, 5)}</div>
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '9px 2px',
-                      borderBottom: i === 2 ? 0 : '1px solid rgba(148,163,184,.1)',
-                    }}
-                  >
-                    <span
-                      className="ga-sk"
-                      style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%' }}
-                    />
-                    <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {bar('62%', 10, 4)}
-                      {bar('40%', 8, 4)}
-                    </span>
-                  </div>
-                ))}
               </div>
             </div>
           </div>
@@ -882,7 +859,7 @@ export function TeamDetailPage() {
           {/* محتوى التبويبات */}
           <div style={{ padding: '20px 24px 24px' }}>
             {activeTab === 'overview' && (
-              <div className="pg-main-grid">
+              <div>
                 <div style={{ minWidth: 0 }}>
                   <SectionTitle text="نبذة عن الفريق" icon="list" />
                   <p
@@ -896,7 +873,7 @@ export function TeamDetailPage() {
                     {team.description || 'لا يوجد وصف للفريق.'}
                   </p>
                   <SectionTitle text="أحدث النشاطات" icon="clock" />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  <div className="pg-activity">
                     {recentMods.map((mod, i) => (
                       <Link key={mod.id} href={`/mod/${mod.slug}`} className="pg-recent">
                         <span
@@ -955,79 +932,6 @@ export function TeamDetailPage() {
                     ))}
                     {recentMods.length === 0 && (
                       <p style={{ color: '#728399', fontSize: 12 }}>لا توجد تعريبات بعد.</p>
-                    )}
-                  </div>
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <SectionTitle text="الإنجازات" icon="star" />
-                  <div>
-                    {achievements.slice(0, 3).map((a, i) => {
-                      const color = ACH_COLORS[i % ACH_COLORS.length]
-                      const path = ACH_PATHS[i % ACH_PATHS.length]
-                      return (
-                        <div
-                          key={a.id}
-                          className="pg-ach"
-                          style={
-                            i === Math.min(3, achievements.length) - 1
-                              ? { borderBottom: 0 }
-                              : undefined
-                          }
-                        >
-                          <span
-                            style={{
-                              width: 34,
-                              height: 34,
-                              flex: 'none',
-                              borderRadius: '50%',
-                              background: `${color}26`,
-                              border: `1px solid ${color}66`,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke={color}
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d={path} />
-                            </svg>
-                          </span>
-                          <span style={{ minWidth: 0 }}>
-                            <span
-                              style={{
-                                display: 'block',
-                                color: '#e8eef5',
-                                fontSize: 12.5,
-                                fontWeight: 700,
-                              }}
-                            >
-                              {a.achievement?.nameAr || a.achievement?.name || 'إنجاز'}
-                            </span>
-                            <span
-                              style={{
-                                display: 'block',
-                                color: '#728399',
-                                fontSize: 10.5,
-                                marginTop: 2,
-                              }}
-                            >
-                              {formatDate(a.earnedAt)}
-                            </span>
-                          </span>
-                        </div>
-                      )
-                    })}
-                    {achievements.length === 0 && (
-                      <p style={{ color: '#728399', fontSize: 12 }}>لا توجد إنجازات بعد.</p>
                     )}
                   </div>
                 </div>
