@@ -39,11 +39,28 @@ const COVER_LIMIT = 3
  * التجربة (public/trial/real) غير موجودة في المستودع. تُستخدم في المعاينة فقط،
  * وفي الإنتاج تأتي الأغلفة من أغلفة تعريبات الفريق الحقيقية.
  */
-const TRIAL_COVERS = [
+export const TRIAL_COVERS = [
   '/cards/assassins-creed-syndicate-2015.webp',
   '/cards/bioshock-infinite-2013.webp',
   '/cards/life-is-strange-2015.webp',
   '/cards/assassins-creed-syndicate-2015-mvnmxv6o.webp',
+  '/cards/bioshock-infinite-2013-mvy477iq.webp',
+  '/cards/bioshock-infinite-2013-mvy47upx.webp',
+]
+
+/**
+ * بوستر وشعار الفريق في المعاينة: صور أفقية للبوستر (نسبة قريبة من بانر صفحة
+ * الفريق) وصور رأسية للشعار (الصندوق الرأسي أعلى الصفحة)، وكلها من public/cards.
+ * في الإنتاج تأتي القيم من Team.bannerUrl و Team.logoUrl.
+ */
+export const TRIAL_TEAM_BANNERS = [
+  '/cards/bioshock-infinite-2013.webp',
+  '/cards/life-is-strange-2015.webp',
+  '/cards/assassins-creed-syndicate-2015-mvnmxv6o.webp',
+]
+
+export const TRIAL_TEAM_LOGOS = [
+  '/cards/assassins-creed-syndicate-2015.webp',
   '/cards/bioshock-infinite-2013-mvy477iq.webp',
   '/cards/bioshock-infinite-2013-mvy47upx.webp',
 ]
@@ -72,9 +89,9 @@ export function buildTrialTeams(): TeamListItem[] {
       slug: `trial-team-${index}`,
       name,
       description: '',
-      logoUrl: '',
-      bannerUrl: '',
-      isFeatured: false,
+      logoUrl: TRIAL_TEAM_LOGOS[index % TRIAL_TEAM_LOGOS.length],
+      bannerUrl: TRIAL_TEAM_BANNERS[index % TRIAL_TEAM_BANNERS.length],
+      isFeatured: index === 0,
       isOfficial: mods.some((m) => m.translationType === 'official'),
       modCount: mods.length,
       rating: reviews > 0 ? weighted / reviews : 0,

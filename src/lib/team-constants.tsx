@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { SiFacebook, SiInstagram, SiTelegram, SiX, SiYoutube } from 'react-icons/si'
+import { SiDiscord, SiFacebook, SiInstagram, SiTelegram, SiX, SiYoutube } from 'react-icons/si'
 
 export type TabKey = 'overview' | 'members' | 'mods' | 'stats'
 
@@ -42,6 +42,7 @@ export const CONTACT_ICONS: Record<string, ReactNode> = {
   youtube: <SiYoutube className="h-4 w-4" />,
   facebook: <SiFacebook className="h-4 w-4" />,
   instagram: <SiInstagram className="h-4 w-4" />,
+  discord: <SiDiscord className="h-4 w-4" />,
 }
 
 export const CONTACT_COLORS: Record<string, string> = {
@@ -52,6 +53,7 @@ export const CONTACT_COLORS: Record<string, string> = {
   youtube: '#FF0000',
   facebook: '#1877F2',
   instagram: '#E4405F',
+  discord: '#5865F2',
 }
 
 export const TEAM_TABS: Array<{ key: TabKey; label: string; icon: typeof Users }> = [
@@ -60,3 +62,32 @@ export const TEAM_TABS: Array<{ key: TabKey; label: string; icon: typeof Users }
   { key: 'mods', label: 'تعريبات الفريق', icon: Gamepad2 },
   { key: 'stats', label: 'إحصائيات الفريق', icon: Eye },
 ]
+
+/**
+ * روابط التواصل الظاهرة في الهيرو: روابط الفريق (TeamContactLink) ثم الأعمدة
+ * القديمة في جدول Team (websiteUrl / discordUrl / telegramUrl) التي لم تُنقل
+ * بعد إلى جدول الروابط، بدون تكرار لنفس العنوان.
+ */
+export function buildTeamSocialLinks(team: {
+  contactLinks?: Array<{ type: string; label: string; url: string }> | null
+  websiteUrl?: string | null
+  discordUrl?: string | null
+  telegramUrl?: string | null
+}): Array<{ type: string; label: string; url: string }> {
+  const links = (team.contactLinks ?? [])
+    .filter((l) => Boolean(l.url))
+    .map((l) => ({ type: l.type, label: l.label, url: l.url }))
+  const seen = new Set(links.map((l) => l.url))
+  const legacy: Array<[string, string, string | null | undefined]> = [
+    ['website', 'الموقع الرسمي', team.websiteUrl],
+    ['discord', 'ديسكورد', team.discordUrl],
+    ['telegram', 'تيليجرام', team.telegramUrl],
+  ]
+  for (const [type, label, url] of legacy) {
+    if (url && !seen.has(url)) {
+      links.push({ type, label, url })
+      seen.add(url)
+    }
+  }
+  return links
+}
