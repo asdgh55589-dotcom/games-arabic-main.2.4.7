@@ -5,6 +5,7 @@ import { Package, Search } from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { ModCard, ModCardSkeleton } from '@/components/mod-card'
+import { PlatformMark } from '@/components/platform-icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -17,9 +18,9 @@ import {
 import { useDebounced } from '@/hooks/use-debounced'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
-import type { ModSummary } from '@/lib/types'
-import { PlatformMark } from '@/components/platform-icons'
+import { PLATFORM_LABEL } from '@/lib/constants'
 import { getPlatformColor } from '@/lib/constants/platforms'
+import type { ModSummary } from '@/lib/types'
 
 /**
  * لمحة قصيرة تحت اسم كل قسم — جملة أو جملتان طبيعيتان، بلا حشو كلمات
@@ -41,7 +42,7 @@ export function PlatformPage() {
   const params = useParams()
   const rawPlatform = (params.key as string) || 'PC'
   const platform = rawPlatform.toUpperCase()
-  useDocumentTitle(`ARABIC ${platform}`)
+  useDocumentTitle(PLATFORM_LABEL[platform] ?? platform)
 
   // Platform view tracking — fire-and-forget
   useEffect(() => {
@@ -104,7 +105,9 @@ export function PlatformPage() {
             <PlatformMark platform={platform} size={22} color={getPlatformColor(platform)} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">ARABIC {platform}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {PLATFORM_LABEL[platform] ?? platform}
+            </h1>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               {PLATFORM_BLURBS[platform] ?? ''}
             </p>

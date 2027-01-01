@@ -4,18 +4,19 @@
  * Use these labels for DISPLAY ONLY — Arabic in parentheses.
  */
 export const PLATFORM_DISPLAY_NAMES: Record<string, string> = {
-  PC: 'PC (حاسوب)',
-  PS1: 'PlayStation 1 (بلايستيشن 1)',
-  PS2: 'PlayStation 2 (بلايستيشن 2)',
-  PS3: 'PlayStation 3 (بلايستيشن 3)',
-  PS4: 'PlayStation 4 (بلايستيشن 4)',
-  PS5: 'PlayStation 5 (بلايستيشن 5)',
-  X360: 'Xbox 360 (إكس بوكس 360)',
-  XONE: 'Xbox One (إكس بوكس ون)',
-  XSX: 'Xbox Series X|S (إكس بوكس سيريس)',
-  NS: 'Nintendo Switch (ننتندو سويتش)',
-  Android: 'Android (أندرويد)',
-  iOS: 'iOS (آي أو إس)',
+  PC: 'PC ARABIC',
+  PS1: 'PS1 ARABIC',
+  PS2: 'PS2 ARABIC',
+  PS3: 'PS3 ARABIC',
+  PS4: 'PS4 ARABIC',
+  PS5: 'PS5 ARABIC',
+  X360: 'XBOX 360 ARABIC',
+  XONE: 'XBOX ONE ARABIC',
+  XSX: 'XBOX SERIES ARABIC',
+  NS: 'NS ARABIC',
+  Android: 'ANDROID ARABIC',
+  ANDROID: 'ANDROID ARABIC',
+  iOS: 'IOS ARABIC',
 }
 
 /** Display label for a platform code — falls back to the raw code. */

@@ -3,8 +3,8 @@
 import {
   Activity,
   Bell,
-  BookOpen,
   Bookmark,
+  BookOpen,
   ChevronDown,
   FileText,
   Layers,
@@ -359,11 +359,17 @@ export function Navbar({ currentView }: NavbarProps) {
               if (e.key === 'ArrowDown' && document.activeElement === libraryTriggerRef.current) {
                 e.preventDefault()
                 openLibrary()
-                requestAnimationFrame(() =>
-                  libraryPanelRef.current
-                    ?.querySelector<HTMLElement>('[data-library-col="1"][aria-pressed="true"]')
-                    ?.focus(),
-                )
+                requestAnimationFrame(() => {
+                  const panel = libraryPanelRef.current
+                  if (!panel) return
+                  // Collapsed start: nothing is pressed yet, so fall back to the
+                  // first family so ArrowDown still enters the menu.
+                  const target =
+                    panel.querySelector<HTMLElement>(
+                      '[data-library-col="1"][aria-pressed="true"]',
+                    ) ?? panel.querySelector<HTMLElement>('[data-library-col="1"]')
+                  target?.focus()
+                })
               }
             }}
           >

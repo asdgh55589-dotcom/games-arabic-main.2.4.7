@@ -4,9 +4,9 @@ import { recordTeamView } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
-import { getTeamRatings } from '@/lib/team-rating-db'
 import { buildTrialTeams, TRIAL_COVERS } from '@/lib/team-list'
-import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
+import { getTeamRatings } from '@/lib/team-rating-db'
+import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/teams/[slug] — تفاصيل فريق
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -18,20 +18,29 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       const trialTeam = buildTrialTeams().find((item) => item.slug === slug || item.name === slug)
       if (!trialTeam) return notFound()
 
-      const teamMods = TRIAL_ALL.filter(
-        (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
-      ).map((mod, index) => ({
-        id: mod.id,
-        name: mod.name,
-        headline: mod.headline,
-        slug: mod.slug,
-        // صور المعاينة من أصول المشروع نفسها: ملفات /trial/real غير موجودة في المستودع
-        thumbnailUrl: TRIAL_COVERS[index % TRIAL_COVERS.length],
-        downloads: mod.downloads,
-        endorsements: mod.endorsements,
-        views: mod.views,
-        game: { platform: mod.game.platform, name: mod.game.name },
-      }))
+      // عشر تعريبات في كل قسم (منصة) حتى تظهر كل الأقسام كاملة في تبويب التعريبات
+      const teamMods = Object.values(TRIAL_BY_PLATFORM)
+        .flatMap((pool) => {
+          const own = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
+          )
+          const others = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') !== trialTeam.name,
+          )
+          return [...own, ...others].slice(0, 10)
+        })
+        .map((mod, index) => ({
+          id: mod.id,
+          name: mod.name,
+          headline: mod.headline,
+          slug: mod.slug,
+          // صور المعاينة من أصول المشروع نفسها: ملفات /trial/real غير موجودة في المستودع
+          thumbnailUrl: TRIAL_COVERS[index % TRIAL_COVERS.length],
+          downloads: mod.downloads,
+          endorsements: mod.endorsements,
+          views: mod.views,
+          game: { platform: mod.game.platform, name: mod.game.name },
+        }))
 
       // أعضاء تجريبيون من مؤلفي التعريبات نفسهم حتى تظهر خانة الأعضاء بحجمها الحقيقي
       const authors = [
@@ -73,12 +82,48 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
               memberships,
               mods: teamMods,
               contactLinks: [
-                { id: 'trial-link-1', type: 'telegram', label: 'تيليجرام', url: 'https://t.me/gamesarabic', order: 0 },
-                { id: 'trial-link-2', type: 'youtube', label: 'يوتيوب', url: 'https://youtube.com/@gamesarabic', order: 1 },
-                { id: 'trial-link-3', type: 'twitter', label: 'إكس', url: 'https://x.com/gamesarabic', order: 2 },
-                { id: 'trial-link-4', type: 'facebook', label: 'فيسبوك', url: 'https://facebook.com/gamesarabic', order: 3 },
-                { id: 'trial-link-5', type: 'instagram', label: 'إنستجرام', url: 'https://instagram.com/gamesarabic', order: 4 },
-                { id: 'trial-link-6', type: 'mail', label: 'البريد', url: 'mailto:team@games-arabic.com', order: 5 },
+                {
+                  id: 'trial-link-1',
+                  type: 'telegram',
+                  label: 'تيليجرام',
+                  url: 'https://t.me/gamesarabic',
+                  order: 0,
+                },
+                {
+                  id: 'trial-link-2',
+                  type: 'youtube',
+                  label: 'يوتيوب',
+                  url: 'https://youtube.com/@gamesarabic',
+                  order: 1,
+                },
+                {
+                  id: 'trial-link-3',
+                  type: 'twitter',
+                  label: 'إكس',
+                  url: 'https://x.com/gamesarabic',
+                  order: 2,
+                },
+                {
+                  id: 'trial-link-4',
+                  type: 'facebook',
+                  label: 'فيسبوك',
+                  url: 'https://facebook.com/gamesarabic',
+                  order: 3,
+                },
+                {
+                  id: 'trial-link-5',
+                  type: 'instagram',
+                  label: 'إنستجرام',
+                  url: 'https://instagram.com/gamesarabic',
+                  order: 4,
+                },
+                {
+                  id: 'trial-link-6',
+                  type: 'mail',
+                  label: 'البريد',
+                  url: 'mailto:team@games-arabic.com',
+                  order: 5,
+                },
               ],
               customTabs: [
                 {
@@ -139,10 +184,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
                 totalDownloads: teamMods.reduce((sum, mod) => sum + mod.downloads, 0),
                 totalEndorsements: teamMods.reduce((sum, mod) => sum + mod.endorsements, 0),
                 totalViews: teamMods.reduce((sum, mod) => sum + mod.views, 0),
-                profileViews: 0,
+                profileViews: 48312,
                 memberCount: memberships.length,
                 modCount: teamMods.length,
-                followersCount: 0,
+                followersCount: 1284,
                 platforms,
                 roleBreakdown: {},
                 rating: trialTeam.rating,

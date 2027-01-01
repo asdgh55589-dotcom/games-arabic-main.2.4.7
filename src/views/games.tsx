@@ -4,6 +4,7 @@ import { Grid3x3, Search, SlidersHorizontal } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { GameCard, GameCardSkeleton } from '@/components/game-card'
+import { PlatformMark } from '@/components/platform-icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -16,9 +17,8 @@ import {
 import { useDebounced } from '@/hooks/use-debounced'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useFetch } from '@/hooks/use-fetch'
-import type { GameSummary } from '@/lib/types'
-import { PlatformMark } from '@/components/platform-icons'
 import { getPlatformColor } from '@/lib/constants/platforms'
+import type { GameSummary } from '@/lib/types'
 
 const PLATFORMS = [
   'الكل',
