@@ -260,6 +260,7 @@ function TeamPageSkeleton() {
                   {bar(78, 9, 4)}
                   {bar('92%', 9, 4)}
                   {bar('86%', 9, 4)}
+                  {bar('74%', 9, 4)}
                   {bar('58%', 9, 4)}
                 </span>
                 <span style={{ display: 'inline-flex', gap: 18, flex: 'none', flexWrap: 'wrap' }}>
@@ -315,6 +316,7 @@ function TeamPageSkeleton() {
                 <div style={{ marginBottom: 14 }}>{bar(104, 14, 5)}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 20 }}>
                   {bar('100%', 9, 4)}
+                  {bar('92%', 9, 4)}
                   {bar('86%', 9, 4)}
                 </div>
                 <div style={{ marginBottom: 14 }}>{bar(126, 14, 5)}</div>
