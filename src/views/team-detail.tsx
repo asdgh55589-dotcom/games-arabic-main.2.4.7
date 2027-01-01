@@ -26,6 +26,7 @@ const PROFILE_CSS = `
 .ga-team-bg footer{background-color:#14181f !important}
 .ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
 .pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
+.ga-sk{position:relative;overflow:hidden;display:block;background:#131922;border-radius:8px}.ga-sk::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 18%,rgba(148,163,184,.09) 42%,rgba(148,163,184,.2) 50%,rgba(148,163,184,.09) 58%,transparent 82%);animation:ga-sk-sweep 1.8s ease-in-out infinite;pointer-events:none}@keyframes ga-sk-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}@media (prefers-reduced-motion:reduce){.ga-sk::after{animation:none}}
 @media (max-width:560px){.pg-team-name{font-size:15px !important}}
 .pg-members{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pg-member{display:flex;align-items:center;gap:10px;background:#141a22;border:1px solid rgba(148,163,184,.14);border-radius:9px;padding:11px 12px;min-width:0}
@@ -162,6 +163,203 @@ function SectionTitle({ text, icon }: { text: string; icon: 'list' | 'clock' | '
   )
 }
 
+function TeamPageSkeleton() {
+  const bar = (w: number | string, h: number, r = 6) => (
+    <span className="ga-sk" style={{ width: w, height: h, borderRadius: r }} />
+  )
+  return (
+    <div className="pg-page" dir="rtl">
+      <style dangerouslySetInnerHTML={{ __html: PROFILE_CSS }} />
+      <div style={{ width: '100%' }}>
+        <div className="pg-shell">
+          {/* البانر */}
+          <div style={{ position: 'relative', height: 262, overflow: 'hidden' }}>
+            <span className="ga-sk" style={{ height: '100%', borderRadius: 0 }} />
+          </div>
+
+          {/* كارت الملف */}
+          <div
+            style={{
+              margin: '-107px 22px 0',
+              position: 'relative',
+              background:
+                'linear-gradient(105deg,#03050a 0%,#0d2547 24%,#050b18 48%,#0d2547 72%,#03050a 100%)',
+              border: '1px solid rgba(148,163,184,.16)',
+              borderRadius: 12,
+              padding: '10px 22px 0',
+              boxShadow: '0 14px 34px rgba(0,0,0,.4)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11, flexWrap: 'wrap' }}>
+              <span
+                className="ga-sk"
+                style={{ width: 64, height: 64, flex: 'none', marginTop: 3, borderRadius: 14 }}
+              />
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 160,
+                  marginTop: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                {bar(148, 18)}
+                {bar(86, 10, 5)}
+              </span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  alignSelf: 'flex-end',
+                  flex: 'none',
+                  marginBottom: 8,
+                }}
+              >
+                {bar(62, 28)}
+                {bar(74, 28)}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                marginTop: 10,
+              }}
+            >
+              {bar(168, 15)}
+            </div>
+
+            <div
+              className="pg-shine"
+              style={{
+                marginTop: 4,
+                marginInline: -22,
+                paddingInline: 22,
+                borderTop: '1px solid rgba(255,255,255,.20)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 18,
+                  flexWrap: 'wrap',
+                  paddingTop: 12,
+                  paddingBottom: 12,
+                }}
+              >
+                <span
+                  style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 7 }}
+                >
+                  {bar(78, 9, 4)}
+                  {bar('92%', 9, 4)}
+                  {bar('64%', 9, 4)}
+                </span>
+                <span style={{ display: 'inline-flex', gap: 18, flex: 'none', flexWrap: 'wrap' }}>
+                  {[64, 44, 58, 52].map((w, i) => (
+                    <span
+                      key={i}
+                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                    >
+                      {bar(w, 8, 4)}
+                      {bar(34, 16, 5)}
+                    </span>
+                  ))}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '14px 20px',
+                  marginInline: -22,
+                  paddingInline: 22,
+                  borderTop: '1px solid #fff',
+                  paddingTop: 10,
+                  paddingBottom: 12,
+                }}
+              >
+                {[62, 54, 58, 70, 48].map((w, i) => (
+                  <span key={i} className="ga-sk" style={{ width: w, height: 13, borderRadius: 4 }} />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* محتوى التبويبات */}
+          <div style={{ padding: '20px 24px 24px' }}>
+            <div className="pg-main-grid">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ marginBottom: 14 }}>{bar(104, 14, 5)}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 20 }}>
+                  {bar('100%', 9, 4)}
+                  {bar('86%', 9, 4)}
+                </div>
+                <div style={{ marginBottom: 14 }}>{bar(126, 14, 5)}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 11,
+                        background: '#141a22',
+                        border: '1px solid rgba(148,163,184,.14)',
+                        borderRadius: 9,
+                        padding: '9px 11px',
+                      }}
+                    >
+                      <span
+                        className="ga-sk"
+                        style={{ width: 92, height: 52, flex: 'none', borderRadius: 8 }}
+                      />
+                      <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {bar('58%', 10, 4)}
+                        {bar('32%', 8, 4)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ marginBottom: 10 }}>{bar(84, 14, 5)}</div>
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '9px 2px',
+                      borderBottom: i === 2 ? 0 : '1px solid rgba(148,163,184,.1)',
+                    }}
+                  >
+                    <span
+                      className="ga-sk"
+                      style={{ width: 34, height: 34, flex: 'none', borderRadius: '50%' }}
+                    />
+                    <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {bar('62%', 10, 4)}
+                      {bar('40%', 8, 4)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function TeamDetailPage() {
   const { team, loading } = useTeamDetail()
   const { toast } = useToast()
@@ -266,15 +464,7 @@ export function TeamDetailPage() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen" dir="rtl">
-        <div className="h-[262px] animate-pulse bg-slate-900" />
-        <div className="mx-4 -mt-[107px] rounded-xl bg-[#05070a] p-5">
-          <div className="h-16 w-16 animate-pulse rounded-2xl bg-slate-800" />
-          <div className="mt-4 h-4 w-40 animate-pulse rounded bg-slate-800" />
-        </div>
-      </div>
-    )
+    return <TeamPageSkeleton />
   }
 
   if (!team) {
