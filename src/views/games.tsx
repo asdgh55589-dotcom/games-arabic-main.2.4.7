@@ -42,7 +42,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   PS3: 'PS3 ARABIC',
   PS2: 'PS2 ARABIC',
   PS1: 'PS1 ARABIC',
-  X360: 'XBOX 360',
+  X360: 'XBOX 360 ARABIC',
   ANDROID: 'ANDROID ARABIC',
 }
 
