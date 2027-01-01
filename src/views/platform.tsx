@@ -20,6 +20,7 @@ import { useFetch } from '@/hooks/use-fetch'
 import type { ModSummary } from '@/lib/types'
 import { PlatformMark } from '@/components/platform-icons'
 import { getPlatformColor } from '@/lib/constants/platforms'
+import { PLATFORM_LABEL } from '@/lib/constants'
 
 /**
  * لمحة قصيرة تحت اسم كل قسم — جملة أو جملتان طبيعيتان، بلا حشو كلمات
@@ -41,7 +42,7 @@ export function PlatformPage() {
   const params = useParams()
   const rawPlatform = (params.key as string) || 'PC'
   const platform = rawPlatform.toUpperCase()
-  useDocumentTitle(platform)
+  useDocumentTitle(PLATFORM_LABEL[platform] ?? platform)
 
   // Platform view tracking — fire-and-forget
   useEffect(() => {
@@ -104,7 +105,7 @@ export function PlatformPage() {
             <PlatformMark platform={platform} size={22} color={getPlatformColor(platform)} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{platform}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{PLATFORM_LABEL[platform] ?? platform}</h1>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               {PLATFORM_BLURBS[platform] ?? ''}
             </p>
