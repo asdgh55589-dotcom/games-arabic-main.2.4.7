@@ -22,7 +22,7 @@ describe('FALLBACK_SECTIONS', () => {
 
   it('uses compact header labels without changing full section names', () => {
     for (const section of FALLBACK_SECTIONS) {
-      expect(section.name).toContain('ARABIC')
+      expect(section.name).not.toContain('ARABIC')
       expect(section.shortLabel).toBeTruthy()
       expect(section.shortLabel).not.toContain('ARABIC')
     }

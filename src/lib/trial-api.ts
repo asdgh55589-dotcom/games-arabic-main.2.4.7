@@ -53,7 +53,7 @@ export function trialSections() {
   return PLATFORMS.map((platform, index) => ({
     id: `trial-section-${platform.key.toLowerCase()}`,
     slug: platform.key.toLowerCase(),
-    name: platform.arabicLabel,
+    name: platform.label,
     nameEn: platform.label,
     key: platform.key,
     icon: SECTION_ICONS[platform.key] ?? 'Gamepad2',

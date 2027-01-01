@@ -8,15 +8,15 @@
 
 /** All supported platforms, in the order they should appear in navigation. */
 export const PLATFORMS = [
-  { key: 'PC', label: 'PC ARABIC', arabicLabel: 'ألعاب الكمبيوتر' },
-  { key: 'X360', label: 'XBOX 360 ARABIC', arabicLabel: 'ألعاب اكس بوكس 360' },
-  { key: 'NS', label: 'NS ARABIC', arabicLabel: 'ألعاب نينتندو سويتش' },
-  { key: 'PS5', label: 'PS5 ARABIC', arabicLabel: 'ألعاب البلايستيشن 5' },
-  { key: 'PS4', label: 'PS4 ARABIC', arabicLabel: 'ألعاب البلايستيشن 4' },
-  { key: 'PS3', label: 'PS3 ARABIC', arabicLabel: 'ألعاب البلايستيشن 3' },
-  { key: 'PS2', label: 'PS2 ARABIC', arabicLabel: 'ألعاب البلايستيشن 2' },
-  { key: 'PS1', label: 'PS1 ARABIC', arabicLabel: 'ألعاب البلايستيشن 1' },
-  { key: 'ANDROID', label: 'ANDROID ARABIC', arabicLabel: 'ألعاب الأندرويد' },
+  { key: 'PC', label: 'PC', arabicLabel: 'PC' },
+  { key: 'X360', label: 'XBOX 360', arabicLabel: 'XBOX 360' },
+  { key: 'NS', label: 'NS', arabicLabel: 'NS' },
+  { key: 'PS5', label: 'PS5', arabicLabel: 'PS5' },
+  { key: 'PS4', label: 'PS4', arabicLabel: 'PS4' },
+  { key: 'PS3', label: 'PS3', arabicLabel: 'PS3' },
+  { key: 'PS2', label: 'PS2', arabicLabel: 'PS2' },
+  { key: 'PS1', label: 'PS1', arabicLabel: 'PS1' },
+  { key: 'ANDROID', label: 'ANDROID', arabicLabel: 'ANDROID' },
 ] as const
 
 /** Platform keys only — useful for `includes` checks on filter values. */
