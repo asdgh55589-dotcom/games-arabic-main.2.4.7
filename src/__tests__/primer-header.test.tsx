@@ -54,7 +54,7 @@ describe('Primer top bar', () => {
     expect(register.className).toContain('bg-transparent')
     expect(register.className).not.toContain('border')
     const login = screen.getByRole('link', { name: 'تسجيل الدخول' })
-    expect(login.className).toContain('bg-ga-accent-strong')
+    expect(login.className).toContain('bg-transparent')
     const search = screen.getByRole('button', { name: 'ابحث عن تعريب' })
     expect(search.className).toContain('h-9')
   })
