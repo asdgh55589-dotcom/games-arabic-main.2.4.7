@@ -14,8 +14,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Creator studio renders its own standalone shell (official dashboard-01):
   // no site navbar/footer, like /admin.
   const isStandalone = isAdmin || pathname?.startsWith('/creator')
-  // صفحة فريق التعريب ليها فوترها الخاص جوه التصميم، فبنخفي فوتر الموقع عليها بس
-  const isTeamProfile = Boolean(pathname && /^\/teams\/[^/]+/.test(pathname))
   if (isStandalone) {
     return (
       <BookmarksProvider>
@@ -44,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <ErrorBoundary label="this page">{children}</ErrorBoundary>
         </main>
-        {!isTeamProfile && <Footer />}
+        <Footer />
         <CookieConsent />
         <ScrollToTop />
       </div>
