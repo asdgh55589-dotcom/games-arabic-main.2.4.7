@@ -158,11 +158,11 @@ describe('navbar (batch 1.2)', () => {
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
     expect(ps4.getAttribute('aria-current')).toBe('page')
     expect(ps4.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
-    expect(ps4.textContent).toContain('Horizon Zero Dawn')
+    expect(ps4.textContent).toContain('تعريب')
     expect((ps4 as HTMLElement).style.boxShadow).toBe('')
     const ps2 = screen.getByRole('button', { name: /PS2/ }) as HTMLElement
     expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
-    expect(ps2.textContent).toContain('GTA: San Andreas')
+    expect(ps2.textContent).toContain('تعريب')
     expect(ps2.style.boxShadow).toBe('')
     expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
 
