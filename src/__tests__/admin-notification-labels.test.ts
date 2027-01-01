@@ -29,7 +29,7 @@ import {
  * and the ar-SA wiring.
  *
  * Date assertions compare against a reference `Intl` call rather than literal
- * glyphs: ar-SA output uses Arabic-Indic digits and bidi marks whose exact
+ * glyphs: ar-SA-u-nu-latn output uses Latin digits and bidi marks whose exact
  * codepoints differ between ICU versions, but the wiring must not.
  */
 
@@ -132,9 +132,10 @@ describe('ar-SA date formatting', () => {
     expect(formatArTime(REF_DATE)).toBe(expected)
   })
 
-  it('uses Arabic-Indic digits, never Latin ones', () => {
-    expect(formatArDate(REF_DATE)).toMatch(/[٠-٩]/)
-    expect(formatArDate(REF_DATE)).not.toMatch(/[0-9]/)
+  it('uses Latin digits (ar-SA-u-nu-latn), never Arabic-Indic ones', () => {
+    expect(AR_LOCALE).toBe('ar-SA-u-nu-latn')
+    expect(formatArDate(REF_DATE)).toMatch(/[0-9]/)
+    expect(formatArDate(REF_DATE)).not.toMatch(/[٠-٩]/)
   })
 
   it('renders an em dash for missing or unparseable input', () => {
