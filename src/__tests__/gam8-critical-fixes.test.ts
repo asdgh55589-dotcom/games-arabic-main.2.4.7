@@ -6,16 +6,15 @@
  * - A5: transfer meta lives on the transfer endpoint; isStaff() is central.
  */
 import { NextRequest } from 'next/server'
-
-import { GET as MODS_LIST } from '@/app/api/mods/route'
-import { GET as MOD_DETAIL } from '@/app/api/mods/[slug]/route'
+import { GET as AUTHOR_MODS } from '@/app/api/authors/[username]/mods/route'
 import { GET as CHANGELOG_GET } from '@/app/api/creator/mods/[id]/changelog/route'
 import { POST as TEAM_POST } from '@/app/api/creator/team/route'
 import { GET as TRANSFER_META } from '@/app/api/creator/team/transfer/[token]/route'
 import { GET as GAME_MODS } from '@/app/api/games/[slug]/mods/route'
-import { GET as SERIES_MODS } from '@/app/api/series/mods/route'
-import { GET as AUTHOR_MODS } from '@/app/api/authors/[username]/mods/route'
 import { GET as NEIGHBORS } from '@/app/api/mods/[slug]/neighbors/route'
+import { GET as MOD_DETAIL } from '@/app/api/mods/[slug]/route'
+import { GET as MODS_LIST } from '@/app/api/mods/route'
+import { GET as SERIES_MODS } from '@/app/api/series/mods/route'
 import { GET as SITEMAP } from '@/app/api/settings/sitemap/route'
 import { GET as TEAM_DETAIL } from '@/app/api/teams/[slug]/route'
 import { GET as ACTIVITY } from '@/app/api/users/[username]/activity/route'
@@ -122,7 +121,11 @@ test('A1: public mods list always filters workflowStatus=PUBLISHED', async () =>
 })
 
 test('A1: DRAFT mod detail → 404 for anonymous', async () => {
-  mockDb.mod.findUnique.mockResolvedValue({ id: 'm1', authorId: 'u-owner', workflowStatus: 'DRAFT' })
+  mockDb.mod.findUnique.mockResolvedValue({
+    id: 'm1',
+    authorId: 'u-owner',
+    workflowStatus: 'DRAFT',
+  })
   mockRequireAuth.mockRejectedValue(Object.assign(new Error('unauthorized'), { status: 401 }))
   const res = await MOD_DETAIL(req('http://localhost/api/mods/slug-x'), {
     params: Promise.resolve({ slug: 'slug-x' }),
@@ -131,7 +134,11 @@ test('A1: DRAFT mod detail → 404 for anonymous', async () => {
 })
 
 test('A1: DRAFT mod detail → 200 for owner', async () => {
-  mockDb.mod.findUnique.mockResolvedValue({ id: 'm1', authorId: 'u-owner', workflowStatus: 'DRAFT' })
+  mockDb.mod.findUnique.mockResolvedValue({
+    id: 'm1',
+    authorId: 'u-owner',
+    workflowStatus: 'DRAFT',
+  })
   mockRequireAuth.mockResolvedValue(owner)
   const res = await MOD_DETAIL(req('http://localhost/api/mods/slug-x'), {
     params: Promise.resolve({ slug: 'slug-x' }),
@@ -318,14 +325,16 @@ test('A5: transfer meta checks nominee binding before disclosing meta', async ()
   mockRequireAuth.mockResolvedValue({ ...owner, id: 'u-stranger' })
   // findUnique mocked at db level is generic; emulate a pending nomination
   // for another user by spying the transfer route's db call shape:
-  mockDb.teamInvitation = { findUnique: jest.fn().mockResolvedValue({
-    id: 'n1',
-    role: 'owner',
-    status: 'pending',
-    invitedUserId: 'u-nominee',
-    expiresAt: new Date(Date.now() + 86400000),
-    team: { id: 't1', name: 'Secret Team', slug: 'secret' },
-  }) } as unknown as Record<string, jest.Mock>
+  mockDb.teamInvitation = {
+    findUnique: jest.fn().mockResolvedValue({
+      id: 'n1',
+      role: 'owner',
+      status: 'pending',
+      invitedUserId: 'u-nominee',
+      expiresAt: new Date(Date.now() + 86400000),
+      team: { id: 't1', name: 'Secret Team', slug: 'secret' },
+    }),
+  } as unknown as Record<string, jest.Mock>
   const res = await TRANSFER_META(
     req('http://localhost/api/creator/team/transfer/aaaaaaaaaaaaaaaaaaaa'),
     { params: Promise.resolve({ token: 'aaaaaaaaaaaaaaaaaaaa' }) },
