@@ -26,7 +26,8 @@ const PROFILE_CSS = `
 .ga-team-bg footer{background-color:#14181f !important}
 .ga-team-bg{background-color:#05070a !important;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg") !important;background-position:center,center !important;background-size:cover,cover !important;background-repeat:no-repeat,no-repeat !important;background-attachment:fixed,fixed !important}
 .pg-page{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:0 0 42px;color:#e8eef5;background-color:#05070a;background-image:linear-gradient(rgba(5,7,10,.95),rgba(5,7,10,.95)),url("/images/team-page-bg.jpg");background-position:center,center;background-size:cover,cover;background-repeat:no-repeat,no-repeat;background-attachment:fixed,fixed}
-.ga-sk{position:relative;overflow:hidden;display:block;background:#131922;border-radius:8px}.ga-sk::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 18%,rgba(148,163,184,.09) 42%,rgba(148,163,184,.2) 50%,rgba(148,163,184,.09) 58%,transparent 82%);animation:ga-sk-sweep 1.8s ease-in-out infinite;pointer-events:none}@keyframes ga-sk-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}@media (prefers-reduced-motion:reduce){.ga-sk::after{animation:none}}
+.ga-sk{position:relative;overflow:hidden;display:block;background:#1d2733;border-radius:8px}.ga-sk-banner{background:#0f151d}
+.ga-sk::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 18%,rgba(148,163,184,.09) 42%,rgba(148,163,184,.2) 50%,rgba(148,163,184,.09) 58%,transparent 82%);animation:ga-sk-sweep 1.8s ease-in-out infinite;pointer-events:none}@keyframes ga-sk-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}@media (prefers-reduced-motion:reduce){.ga-sk::after{animation:none}}
 @media (max-width:560px){.pg-team-name{font-size:15px !important}}
 .pg-members{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pg-member{display:flex;align-items:center;gap:10px;background:#141a22;border:1px solid rgba(148,163,184,.14);border-radius:9px;padding:11px 12px;min-width:0}
@@ -174,7 +175,7 @@ function TeamPageSkeleton() {
         <div className="pg-shell">
           {/* البانر */}
           <div style={{ position: 'relative', height: 262, overflow: 'hidden' }}>
-            <span className="ga-sk" style={{ height: '100%', borderRadius: 0 }} />
+            <span className="ga-sk ga-sk-banner" style={{ height: '100%', borderRadius: 0 }} />
           </div>
 
           {/* كارت الملف */}
@@ -258,7 +259,8 @@ function TeamPageSkeleton() {
                 >
                   {bar(78, 9, 4)}
                   {bar('92%', 9, 4)}
-                  {bar('64%', 9, 4)}
+                  {bar('86%', 9, 4)}
+                  {bar('58%', 9, 4)}
                 </span>
                 <span style={{ display: 'inline-flex', gap: 18, flex: 'none', flexWrap: 'wrap' }}>
                   {[64, 44, 58, 52].map((w, i) => (
@@ -285,9 +287,23 @@ function TeamPageSkeleton() {
                   paddingBottom: 12,
                 }}
               >
-                {[62, 54, 58, 70, 48].map((w, i) => (
-                  <span key={i} className="ga-sk" style={{ width: w, height: 13, borderRadius: 4 }} />
-                ))}
+                {['نظرة عامة', 'التعريبات', 'الأعضاء', 'الإحصائيات', 'الإنجازات', 'قواعد الفريق'].map(
+                  (label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="pg-tab"
+                      style={{ pointerEvents: 'none' }}
+                    >
+                      <span
+                        className="ga-sk"
+                        style={{ display: 'inline-block', color: 'transparent', borderRadius: 4 }}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           </div>
@@ -303,7 +319,7 @@ function TeamPageSkeleton() {
                 </div>
                 <div style={{ marginBottom: 14 }}>{bar(126, 14, 5)}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  {[0, 1, 2, 3].map((i) => (
+                  {[0, 1, 2].map((i) => (
                     <div
                       key={i}
                       style={{
