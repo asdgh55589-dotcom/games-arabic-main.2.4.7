@@ -968,17 +968,6 @@ export function TeamDetailPage() {
                 {allMods.length === 0 && (
                   <p style={{ color: '#728399', fontSize: 12 }}>لا توجد تعريبات بعد.</p>
                 )}
-                <p
-                  style={{
-                    margin: '11px 2px 0',
-                    color: '#728399',
-                    fontSize: 11.5,
-                    lineHeight: 1.7,
-                  }}
-                >
-                  الصورة مالية الكارت كله والعنوان على الصورة، والكارت كله رابط لصفحة التعريب نفسه
-                  — نفس النمط المعتمد في صفحة التعريبات.
-                </p>
               </div>
             )}
 
