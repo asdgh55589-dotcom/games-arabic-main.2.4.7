@@ -147,33 +147,39 @@ describe('navbar (batch 1.2)', () => {
     fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    // Current route PS4 preselects PlayStation / PS4 and loads its mods.
+    // Collapsed cascade: only families show until one is hovered/focused.
+    expect(screen.queryByRole('button', { name: /PS4/ })).toBeNull()
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /PlayStation/ }))
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
-    expect(ps4.getAttribute('aria-pressed')).toBe('true')
+    // Current route marks PS4; hovering it selects it and loads its mods.
     expect(ps4.getAttribute('aria-current')).toBe('page')
+    fireEvent.mouseEnter(ps4)
+    expect(ps4.getAttribute('aria-pressed')).toBe('true')
     // Famous-game artwork treatment (owner correction): every platform
     // button's background is real game key art under a platform-tinted
     // gradient scrim — never colour/gradient alone — with no glow.
     const ps4Art = ps4.querySelector('img')
     expect(ps4Art?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
-    expect(ps4.textContent).toContain('Horizon Zero Dawn')
     expect((ps4 as HTMLElement).style.boxShadow).toBe('')
     const ps2 = screen.getByRole('button', { name: /PS2/ }) as HTMLElement
     expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
-    expect(ps2.textContent).toContain('GTA: San Andreas')
     expect(ps2.style.boxShadow).toBe('')
-    expect(ps2.className).toContain('min-h-[68px]')
+    expect(ps2.className).toContain('min-h-[64px]')
     const family = screen.getByRole('button', { name: /PlayStation/ }) as HTMLElement
-    expect(family.className).toContain('min-h-[72px]')
+    expect(family.className).toContain('min-h-[88px]')
     expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(
       '/platform/PS4',
     )
-    // سلاسل التعريبات strip sits above the hierarchy columns.
-    const seriesStrip = await screen.findByRole('region', { name: 'سلاسل التعريبات' })
-    expect(seriesStrip.compareDocumentPosition(ps4) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // سلاسل التعريبات is its own top-bar nav item, not repeated in the panel.
+    expect(screen.queryByRole('region', { name: 'سلاسل التعريبات' })).toBeNull()
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/mods?platform=PS4'),
       expect.anything(),
@@ -186,35 +192,28 @@ describe('navbar (batch 1.2)', () => {
 
     // Hovering another family swaps L2 to its existing categories only.
     fireEvent.mouseEnter(screen.getByRole('button', { name: /Xbox/ }))
-    expect(await screen.findByRole('button', { name: /Xbox 360/ })).toBeTruthy()
+    fireEvent.mouseEnter(await screen.findByRole('button', { name: /Xbox 360/ }))
     expect(await screen.findByRole('link', { name: /تعريب X360/ })).toBeTruthy()
   })
 
-  it('series entries: whole-card links with real counts from /api/series', async () => {
+  it('series is a top-bar nav link; panel keeps hierarchy only', async () => {
     render(<Navbar />)
     const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
     fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
 
-    // Hierarchy columns are still there above the series section.
-    expect(await screen.findByRole('button', { name: /PlayStation/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /PS4/ })).toBeTruthy()
+    // Hierarchy columns appear after hovering a family.
+    fireEvent.mouseEnter(await screen.findByRole('button', { name: /PlayStation/ }))
+    expect(await screen.findByRole('button', { name: /PS4/ })).toBeTruthy()
 
-    const card = await screen.findByRole('link', { name: /Resident Evil/ })
-    expect(card.getAttribute('href')).toBe('/series/resident-evil')
-    // Real counts from the API payload, formatted like the /series cards.
-    expect(card.textContent).toContain('12 تعريب')
-    expect(card.textContent).toContain('3.4K تحميل')
-    const second = screen.getByRole('link', { name: /God of War/ })
-    expect(second.getAttribute('href')).toBe('/series/god-of-war')
-    expect(second.textContent).toContain('3 تعريب')
-    expect(second.textContent).toContain('250 تحميل')
-    // The old single footer link survives as عرض كل السلاسل -> /series.
-    expect(screen.getByRole('link', { name: 'عرض كل السلاسل' }).getAttribute('href')).toBe(
-      '/series',
-    )
-    // (No fetch-call assertion: series are cached for the session after the
-    // first panel open, so call counts depend on test order. The rendered
-    // counts above can only come from the /api/series payload.)
+    // Series entries no longer render as cards inside the panel; the
+    // top-bar سلاسل التعريبات nav item links to /series instead.
+    expect(screen.queryByRole('link', { name: /Resident Evil/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /God of War/ })).toBeNull()
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
   })
 
   it('mouse click after hover-open does not close; Escape closes and refocuses', async () => {
@@ -315,9 +314,11 @@ describe('navbar (batch 1.2)', () => {
     expect(await screen.findByRole('button', { name: /PS5/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /كل المنصات/ }))
     expect(await screen.findByRole('button', { name: /Android/ })).toBeTruthy()
-    // Series entries are reachable from the first mobile library level.
-    const card = await screen.findByRole('link', { name: /Resident Evil/ })
-    expect(card.getAttribute('href')).toBe('/series/resident-evil')
-    expect(card.textContent).toContain('12 تعريب')
+    // Series is reachable from the mobile sheet via its nav link.
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
   })
 })
