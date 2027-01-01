@@ -1,5 +1,3 @@
-import { type NextRequest, NextResponse } from 'next/server'
-
 /**
  * Section 5 audit (items 13-20) — static guards.
  * No DB touched, no migrations run. Pins the build/migration separation and
@@ -7,6 +5,7 @@ import { type NextRequest, NextResponse } from 'next/server'
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { type NextRequest, NextResponse } from 'next/server'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
@@ -20,8 +19,8 @@ describe('section 5: build/migration separation (items 1-4, 9)', () => {
     expect(pkg.scripts.build).not.toMatch(/prisma migrate/i)
   })
 
-  it('postinstall contains "prisma generate" only (no migrate)', () => {
-    expect(pkg.scripts.postinstall).toBe('prisma generate')
+  it('postinstall runs the prisma-generate wrapper only (no migrate)', () => {
+    expect(pkg.scripts.postinstall).toBe('node scripts/postinstall-prisma-generate.mjs')
     expect(pkg.scripts.postinstall).not.toMatch(/migrate/i)
   })
 
