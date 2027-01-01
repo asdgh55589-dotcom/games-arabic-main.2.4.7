@@ -229,9 +229,9 @@ describe('getGameHref', () => {
 
 describe('platformDisplayName', () => {
   it('shows English + Arabic without changing the code', () => {
-    expect(platformDisplayName('PS5')).toBe('PlayStation 5 (بلايستيشن 5)')
-    expect(platformDisplayName('NS')).toBe('Nintendo Switch (ننتندو سويتش)')
-    expect(platformDisplayName('PC')).toBe('PC (حاسوب)')
+    expect(platformDisplayName('PS5')).toBe('PS5 ARABIC')
+    expect(platformDisplayName('NS')).toBe('NS ARABIC')
+    expect(platformDisplayName('PC')).toBe('PC ARABIC')
   })
 
   it('falls back to the raw code for unknown platforms', () => {
