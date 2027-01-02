@@ -147,27 +147,31 @@ describe('navbar (batch 1.2)', () => {
     fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    // Collapsed cascade: only families show until one is hovered/focused.
+    // Collapsed start: only the families column renders until one is chosen.
+    const family = await screen.findByRole('button', { name: /PlayStation/ })
+    expect(family.getAttribute('aria-pressed')).toBe('false')
     expect(screen.queryByRole('button', { name: /PS4/ })).toBeNull()
-    fireEvent.mouseEnter(screen.getByRole('button', { name: /PlayStation/ }))
+
+    // Choosing a family opens the generations column; the current route stays
+    // marked and every row keeps real game key art (never a flat fill).
+    fireEvent.click(family)
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
-    // Current route marks PS4; hovering it selects it and loads its mods.
     expect(ps4.getAttribute('aria-current')).toBe('page')
     fireEvent.mouseEnter(ps4)
     expect(ps4.getAttribute('aria-pressed')).toBe('true')
-    // Famous-game artwork treatment (owner correction): every platform
-    // button's background is real game key art under a platform-tinted
-    // gradient scrim — never colour/gradient alone — with no glow.
-    const ps4Art = ps4.querySelector('img')
-    expect(ps4Art?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
+    expect(ps4.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
+    expect(ps4.textContent).toContain('تعريب')
     expect((ps4 as HTMLElement).style.boxShadow).toBe('')
     const ps2 = screen.getByRole('button', { name: /PS2/ }) as HTMLElement
     expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
+    expect(ps2.textContent).toContain('تعريب')
     expect(ps2.style.boxShadow).toBe('')
     expect(ps2.className).toContain('min-h-[64px]')
-    const family = screen.getByRole('button', { name: /PlayStation/ }) as HTMLElement
     expect(family.className).toContain('min-h-[88px]')
     expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
+
+    // Choosing a generation opens the localizations column.
+    fireEvent.click(ps4)
     const modLink = await screen.findByRole('link', { name: /تعريب PS4/ })
     expect(modLink.getAttribute('href')).toBe('/mod/ps4-game-arabic')
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(
@@ -190,25 +194,26 @@ describe('navbar (batch 1.2)', () => {
     expect(await screen.findByRole('link', { name: /تعريب PS1/ })).toBeTruthy()
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
-    // Hovering another family swaps L2 to its existing categories only.
-    fireEvent.mouseEnter(screen.getByRole('button', { name: /Xbox/ }))
-    fireEvent.mouseEnter(await screen.findByRole('button', { name: /Xbox 360/ }))
+    // Hovering another family resets to its generations, then to its mods.
+    fireEvent.mouseEnter(screen.getAllByRole('button', { name: /Xbox/ })[0])
+    const x360 = await screen.findByRole('button', { name: /Xbox 360/ })
+    fireEvent.mouseEnter(x360)
     expect(await screen.findByRole('link', { name: /تعريب X360/ })).toBeTruthy()
   })
 
-  it('series is a top-bar nav link; panel keeps hierarchy only', async () => {
+  it('series live in the top bar; the library menu no longer repeats them', async () => {
     render(<Navbar />)
+    const seriesLinks = screen.getAllByRole('link', { name: 'سلاسل التعريبات' })
+    expect(seriesLinks.length).toBeGreaterThan(0)
+    for (const link of seriesLinks) expect(link.getAttribute('href')).toBe('/series')
+
     const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
     fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
-
-    // Hierarchy columns appear after hovering a family.
-    fireEvent.mouseEnter(await screen.findByRole('button', { name: /PlayStation/ }))
-    expect(await screen.findByRole('button', { name: /PS4/ })).toBeTruthy()
-
-    // Series entries no longer render as cards inside the panel; the
-    // top-bar سلاسل التعريبات nav item links to /series instead.
+    await screen.findByRole('button', { name: /PlayStation/ })
+    expect(screen.queryByRole('region', { name: 'سلاسل التعريبات' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Resident Evil/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /God of War/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'عرض كل السلاسل' })).toBeNull()
     expect(
       screen
         .getAllByRole('link', { name: /سلاسل التعريبات/ })
@@ -274,20 +279,22 @@ describe('navbar (batch 1.2)', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('ArrowDown from trigger focuses the selected family; arrows move across columns', async () => {
+  it('ArrowDown from trigger focuses the first family; arrows move across columns', async () => {
     render(<Navbar />)
     const trigger = screen.getByRole('button', { name: /مكتبة التعريبات/ })
     trigger.focus()
     fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    // Collapsed start: nothing is pressed yet, so the first family takes focus.
     await waitFor(() =>
-      expect((document.activeElement as HTMLElement)?.textContent).toContain('PlayStation'),
+      expect((document.activeElement as HTMLElement)?.getAttribute('data-library-col')).toBe('1'),
     )
+    expect((document.activeElement as HTMLElement)?.textContent).toContain('PC')
     // RTL forward = ArrowLeft into the generations column
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' })
-    expect((document.activeElement as HTMLElement)?.textContent).toContain('PS4')
+    expect((document.activeElement as HTMLElement)?.getAttribute('data-library-col')).toBe('2')
     // RTL back = ArrowRight into the families column
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' })
-    expect((document.activeElement as HTMLElement)?.textContent).toContain('PlayStation')
+    expect((document.activeElement as HTMLElement)?.getAttribute('data-library-col')).toBe('1')
   })
 
   it('mobile sheet drills L1 -> L2 -> L3 with back navigation', async () => {

@@ -15,7 +15,12 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ModCard } from '@/components/mod-card'
 import { formatNumber } from '@/lib/format'
-import { ROLE_LABELS, type TabKey, TEAM_TABS } from '@/lib/team-constants'
+import {
+  buildTeamSocialLinks,
+  ROLE_LABELS,
+  type TabKey,
+  TEAM_TABS,
+} from '@/lib/team-constants'
 import {
   getMemberAvatar,
   getMemberBio,
@@ -408,11 +413,11 @@ function OverviewTabMobile({ team }: { team: TeamDetail }) {
           {team.description}
         </p>
       </div>
-      {team.contactLinks.length > 0 ? (
+      {buildTeamSocialLinks(team).length > 0 ? (
         <div className="rounded-lg border bg-card p-4">
           <h2 className="mb-2 break-words text-sm font-bold">روابط التواصل</h2>
           <div className="flex flex-wrap gap-2">
-            {team.contactLinks.map((link, i) => (
+            {buildTeamSocialLinks(team).map((link, i) => (
               <a
                 key={i}
                 href={link.url}
@@ -422,6 +427,36 @@ function OverviewTabMobile({ team }: { team: TeamDetail }) {
               >
                 {link.label}
               </a>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {(team.achievements || []).length > 0 ? (
+        <div className="rounded-lg border bg-card p-4">
+          <h2 className="mb-2 break-words text-sm font-bold">إنجازات الفريق</h2>
+          <div className="space-y-2">
+            {(team.achievements || []).map((a) => (
+              <div key={a.id} className="rounded-md border bg-muted/40 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold">
+                    {a.achievement?.nameAr || a.achievement?.name || 'إنجاز'}
+                  </span>
+                  {(a.achievement?.points ?? 0) > 0 && (
+                    <span className="shrink-0 text-[11px] font-bold text-amber-500">
+                      +{a.achievement?.points}
+                    </span>
+                  )}
+                </div>
+                {a.achievement?.descriptionAr && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {a.achievement.descriptionAr}
+                  </p>
+                )}
+                <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{new Date(a.earnedAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {(a.progress ?? 100) < 100 && <span>{a.progress}%</span>}
+                </div>
+              </div>
             ))}
           </div>
         </div>

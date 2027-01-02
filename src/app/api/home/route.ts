@@ -1,6 +1,7 @@
+import { Prisma } from '@prisma/client'
 import type { NextRequest } from 'next/server'
-import { internalError } from '@/lib/api-response'
 import { setCacheControl, withETag } from '@/lib/api-cache'
+import { internalError } from '@/lib/api-response'
 import { serialize } from '@/lib/api-utils'
 import { db } from '@/lib/db'
 import {
@@ -10,11 +11,11 @@ import {
   setHomeCache,
 } from '@/lib/home-cache'
 import { logger } from '@/lib/logger'
-import { withRequestLogger } from '@/lib/request-logger'
 import { modCardSelect } from '@/lib/prisma-selects'
+import { withRequestLogger } from '@/lib/request-logger'
+import { trialHomeData } from '@/lib/trial-api'
 import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE, TRIAL_STATS } from '@/lib/trial-data'
 import type { ModSummary, SeriesSummary } from '@/lib/types'
-import { Prisma } from '@prisma/client'
 
 interface HomeData {
   stats: {
@@ -190,6 +191,17 @@ function toModSummary(r: PlatformModRow): ModSummary {
 // Results are cached shared (Redis, 300s) — repeat hits cost zero queries.
 export const GET = withRequestLogger(async (req: NextRequest, _ctx: unknown, log) => {
   try {
+    // نسخة المعاينة: الصفحة الرئيسية من بيانات التجربة بدون أي استعلام لقاعدة البيانات
+    if (TRIAL_MODE) {
+      const trialHeaders = new Headers()
+      setCacheControl(trialHeaders, { type: 'public', maxAge: 30, swr: 120 })
+      return withETag(
+        req,
+        { data: serialize(trialHomeData()) as HomeData },
+        { headers: trialHeaders },
+      )
+    }
+
     // Serve from shared cache if fresh
     const now = Date.now()
     const cached = await getHomeCache()
@@ -353,14 +365,12 @@ export const GET = withRequestLogger(async (req: NextRequest, _ctx: unknown, log
         )
       : modsByPlatform
     const finalLatestMods: ModSummary[] = TRIAL_MODE ? trialLatest : latestMods
-    const finalTrendingMods = (
-      TRIAL_MODE ? TRIAL_ALL.filter((m) => m.isTrending).slice(0, 10) : trendingMods
-    ) as unknown as ModSummary[]
-    const finalTopEndorsed = (
-      TRIAL_MODE
-        ? [...TRIAL_ALL].sort((a, b) => b.endorsements - a.endorsements).slice(0, 10)
-        : topEndorsed
-    ) as unknown as ModSummary[]
+    const finalTrendingMods = (TRIAL_MODE
+      ? TRIAL_ALL.filter((m) => m.isTrending).slice(0, 10)
+      : trendingMods) as unknown as ModSummary[]
+    const finalTopEndorsed = (TRIAL_MODE
+      ? [...TRIAL_ALL].sort((a, b) => b.endorsements - a.endorsements).slice(0, 10)
+      : topEndorsed) as unknown as ModSummary[]
 
     const responseData = serialize({
       stats: TRIAL_MODE

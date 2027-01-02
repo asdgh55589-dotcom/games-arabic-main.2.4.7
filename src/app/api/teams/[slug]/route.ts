@@ -4,9 +4,9 @@ import { recordTeamView } from '@/lib/counters'
 import { db } from '@/lib/db'
 import { logger } from '@/lib/logger'
 import { withReadObserveHeaders } from '@/lib/read-observe'
+import { buildTrialTeams, TRIAL_COVERS } from '@/lib/team-list'
 import { getTeamRatings } from '@/lib/team-rating-db'
-import { buildTrialTeams } from '@/lib/team-list'
-import { TRIAL_ALL, TRIAL_MODE } from '@/lib/trial-data'
+import { TRIAL_ALL, TRIAL_BY_PLATFORM, TRIAL_MODE } from '@/lib/trial-data'
 
 // GET /api/teams/[slug] — تفاصيل فريق
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -18,18 +18,44 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       const trialTeam = buildTrialTeams().find((item) => item.slug === slug || item.name === slug)
       if (!trialTeam) return notFound()
 
-      const teamMods = TRIAL_ALL.filter(
-        (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
-      ).map((mod) => ({
-        id: mod.id,
-        name: mod.name,
-        headline: mod.headline,
-        slug: mod.slug,
-        thumbnailUrl: mod.thumbnailUrl,
-        downloads: mod.downloads,
-        endorsements: mod.endorsements,
-        views: mod.views,
-        game: { platform: mod.game.platform, name: mod.game.name },
+      // عشر تعريبات في كل قسم (منصة) حتى تظهر كل الأقسام كاملة في تبويب التعريبات
+      const teamMods = Object.values(TRIAL_BY_PLATFORM)
+        .flatMap((pool) => {
+          const own = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') === trialTeam.name,
+          )
+          const others = pool.filter(
+            (mod) => (mod.translationTeam || 'مترجم مستقل') !== trialTeam.name,
+          )
+          return [...own, ...others].slice(0, 10)
+        })
+        .map((mod, index) => ({
+          id: mod.id,
+          name: mod.name,
+          headline: mod.headline,
+          slug: mod.slug,
+          // صور المعاينة من أصول المشروع نفسها: ملفات /trial/real غير موجودة في المستودع
+          thumbnailUrl: TRIAL_COVERS[index % TRIAL_COVERS.length],
+          downloads: mod.downloads,
+          endorsements: mod.endorsements,
+          views: mod.views,
+          game: { platform: mod.game.platform, name: mod.game.name },
+        }))
+
+      // أعضاء تجريبيون من مؤلفي التعريبات نفسهم حتى تظهر خانة الأعضاء بحجمها الحقيقي
+      const authors = [
+        ...new Map(TRIAL_ALL.map((mod) => [mod.author.id, mod.author])).values(),
+      ].slice(0, 6)
+      const memberships = authors.map((author, index) => ({
+        id: `trial-member-${index}`,
+        role: index === 0 ? 'leader' : 'member',
+        joinedAt: author.joinedAt ?? new Date().toISOString(),
+        user: {
+          id: author.id,
+          username: author.username,
+          displayName: author.displayName,
+          avatarUrl: author.avatarUrl,
+        },
       }))
 
       const platforms: Record<string, number> = {}
@@ -43,23 +69,125 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           {
             team: {
               ...trialTeam,
-              websiteUrl: '',
+              description:
+                trialTeam.description ||
+                'فريق يعمل على تعريب الألعاب الكبيرة إلى العربية ترجمة كاملة، مع مراجعة لغوية قبل النشر وتحديثات مستمرة بعد كل تحديث للعبة.',
+              websiteUrl: 'https://games-arabic.com',
+              discordUrl: 'https://discord.gg/gamesarabic',
               telegramUrl: '',
               ownerId: null,
               hiddenTabs: '',
               createdAt: new Date().toISOString(),
-              memberships: [],
+              updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+              memberships,
               mods: teamMods,
-              contactLinks: [],
-              customTabs: [],
+              contactLinks: [
+                {
+                  id: 'trial-link-1',
+                  type: 'telegram',
+                  label: 'تيليجرام',
+                  url: 'https://t.me/gamesarabic',
+                  order: 0,
+                },
+                {
+                  id: 'trial-link-2',
+                  type: 'youtube',
+                  label: 'يوتيوب',
+                  url: 'https://youtube.com/@gamesarabic',
+                  order: 1,
+                },
+                {
+                  id: 'trial-link-3',
+                  type: 'twitter',
+                  label: 'إكس',
+                  url: 'https://x.com/gamesarabic',
+                  order: 2,
+                },
+                {
+                  id: 'trial-link-4',
+                  type: 'facebook',
+                  label: 'فيسبوك',
+                  url: 'https://facebook.com/gamesarabic',
+                  order: 3,
+                },
+                {
+                  id: 'trial-link-5',
+                  type: 'instagram',
+                  label: 'إنستجرام',
+                  url: 'https://instagram.com/gamesarabic',
+                  order: 4,
+                },
+                {
+                  id: 'trial-link-6',
+                  type: 'mail',
+                  label: 'البريد',
+                  url: 'mailto:team@games-arabic.com',
+                  order: 5,
+                },
+              ],
+              customTabs: [
+                {
+                  id: 'trial-custom-tab-1',
+                  title: 'قواعد الفريق',
+                  content:
+                    '## قواعد الانضمام\n\n- خبرة سنة على الأقل في تعريب الألعاب\n- مراجعة لغوية كاملة قبل النشر\n- الالتزام بمواعيد التسليم المتفق عليها',
+                  order: 0,
+                  visible: true,
+                },
+              ],
+              achievements: [
+                {
+                  id: 'trial-achievement-1',
+                  earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 40).toISOString(),
+                  progress: 100,
+                  achievement: {
+                    id: 'trial-ach-1',
+                    name: 'Team of the Year',
+                    nameAr: 'فريق العام',
+                    descriptionAr: 'أكثر فريق تحقيقًا للتحميلات خلال العام',
+                    icon: 'Trophy',
+                    category: 'community',
+                    points: 500,
+                  },
+                },
+                {
+                  id: 'trial-achievement-2',
+                  earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 120).toISOString(),
+                  progress: 100,
+                  achievement: {
+                    id: 'trial-ach-2',
+                    name: '100 Translations',
+                    nameAr: 'مئة تعريب منشور',
+                    descriptionAr: 'إتمام مئة تعريب منشور على المنصة',
+                    icon: 'Medal',
+                    category: 'production',
+                    points: 300,
+                  },
+                },
+                {
+                  id: 'trial-achievement-3',
+                  earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15).toISOString(),
+                  progress: 60,
+                  achievement: {
+                    id: 'trial-ach-3',
+                    name: 'Quality Review',
+                    nameAr: 'جودة الترجمة',
+                    descriptionAr: 'مراجعة لغوية كاملة قبل النشر',
+                    icon: 'Award',
+                    category: 'quality',
+                    points: 200,
+                  },
+                },
+              ],
+              points: { points: 1250, level: 4 },
               stats: {
                 totalDownloads: teamMods.reduce((sum, mod) => sum + mod.downloads, 0),
                 totalEndorsements: teamMods.reduce((sum, mod) => sum + mod.endorsements, 0),
                 totalViews: teamMods.reduce((sum, mod) => sum + mod.views, 0),
-                profileViews: 0,
-                memberCount: 0,
+                profileViews: 48312,
+                memberCount: memberships.length,
                 modCount: teamMods.length,
-                followersCount: 0,
+                followersCount: 1284,
                 platforms,
                 roleBreakdown: {},
                 rating: trialTeam.rating,
@@ -84,6 +212,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         },
         contactLinks: { orderBy: { order: 'asc' } },
         customTabs: { where: { visible: true }, orderBy: { order: 'asc' } },
+        achievements: { include: { achievement: true }, orderBy: { earnedAt: 'desc' } },
+        points: true,
         mods: {
           // Public team page: PUBLISHED only (GAM-8/A1-F1).
           where: { workflowStatus: 'PUBLISHED' },

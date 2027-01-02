@@ -9,19 +9,19 @@ import {
   Gamepad2,
   HardDrive,
   Info,
+  type LucideIcon,
   Star,
   Tag,
   Wrench,
-  type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/constants/platforms'
-import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
-import { timeAgo } from '@/lib/format'
-import type { ModSummary } from '@/lib/types'
 import { PlatformMark } from '@/components/platform-icons'
+import { PLATFORM_COLORS, PLATFORM_KEY_MAP, type PlatformKey } from '@/lib/constants/platforms'
+import { timeAgo } from '@/lib/format'
+import { BLUR_PLACEHOLDER } from '@/lib/image-placeholder'
+import type { ModSummary } from '@/lib/types'
 
 /** Derive a 3-stop palette from a single brand color for hero gradients. */
 function derivePalette(hex: string): string[] {
@@ -69,7 +69,15 @@ function buildMeta(slide: ModSummary): MetaItem[] {
   const items: MetaItem[] = []
 
   const version = (slide.version || '').trim()
-  if (version) items.push({ key: 'version', text: 'الإصدار', value: version, ltr: true, icon: Tag, iconColor: '#fbbf24' })
+  if (version)
+    items.push({
+      key: 'version',
+      text: 'الإصدار',
+      value: version,
+      ltr: true,
+      icon: Tag,
+      iconColor: '#fbbf24',
+    })
 
   const size = formatSize(slide.fileSize)
   if (size) items.push({ key: 'size', text: size, icon: HardDrive, iconColor: '#34d399' })
@@ -92,7 +100,12 @@ function buildMeta(slide: ModSummary): MetaItem[] {
   const rating = Number(slide.rating)
   const ratingCount = Number(slide.ratingCount)
   if (Number.isFinite(rating) && rating > 0 && Number.isFinite(ratingCount) && ratingCount > 0) {
-    items.push({ key: 'rating', text: arabicDigits(rating.toFixed(1)), icon: Star, iconColor: '#facc15' })
+    items.push({
+      key: 'rating',
+      text: arabicDigits(rating.toFixed(1)),
+      icon: Star,
+      iconColor: '#facc15',
+    })
   }
 
   if (slide.updatedAt) {
@@ -248,12 +261,25 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                 style={{ boxShadow: '0 6px 22px rgba(0,0,0,0.35)' }}
               >
                 <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 font-bold uppercase tracking-widest text-white/85 ring-1 ring-inset ring-white/[0.08]">
-                  <PlatformMark platform={platform} size={13} color={brandColor} className="shrink-0" />
-                  ARABIC {platform}
+                  <PlatformMark
+                    platform={platform}
+                    size={13}
+                    color={brandColor}
+                    className="shrink-0"
+                  />
+                  {platform} ARABIC
                 </span>
                 {/* اسم اللعبة من بيانات التعريب نفسه، مش من سجل اللعبة المرتبط */}
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 ring-1 ring-inset ring-white/[0.08]" style={{ unicodeBidi: 'isolate' }}>
-                  <Gamepad2 size={12} strokeWidth={2.4} className="shrink-0" style={{ color: '#c4b5fd' }} />
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 ring-1 ring-inset ring-white/[0.08]"
+                  style={{ unicodeBidi: 'isolate' }}
+                >
+                  <Gamepad2
+                    size={12}
+                    strokeWidth={2.4}
+                    className="shrink-0"
+                    style={{ color: '#c4b5fd' }}
+                  />
                   <span>{slide.name}</span>
                 </span>
                 {meta.map((item) => {
@@ -264,7 +290,12 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                       className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.06] px-1.5 py-1 ring-1 ring-inset ring-white/[0.08]"
                       style={{ unicodeBidi: 'isolate' }}
                     >
-                      <Icon size={12} strokeWidth={2.4} className="shrink-0" style={{ color: item.iconColor }} />
+                      <Icon
+                        size={12}
+                        strokeWidth={2.4}
+                        className="shrink-0"
+                        style={{ color: item.iconColor }}
+                      />
                       <span>{item.text}</span>
                       {item.value && (
                         <span dir={item.ltr ? 'ltr' : 'rtl'} style={{ unicodeBidi: 'isolate' }}>
@@ -291,7 +322,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                   عرض التفاصيل
                 </a>
               </div>
-
             </motion.div>
           </AnimatePresence>
 
@@ -334,7 +364,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
                 <ChevronRight size={16} className="text-white" />
               </button>
             </div>
-
           </div>
 
           {/* ===== مؤشر الشرائح — على يسار الهيرو، رأسي من الأسفل للأعلى ===== */}
@@ -369,7 +398,6 @@ export function HeroSlider({ slides }: HeroSliderProps) {
           </div>
         </div>
       </div>
-
     </section>
   )
 }

@@ -66,7 +66,7 @@ const EXPLORE_PLATFORMS = [
   {
     key: 'ANDROID',
     label: 'ANDROID ARABIC',
-    desc: 'تعريبات ألعاب الأندرويد',
+    desc: 'تعريبات ANDROID ARABIC',
     icon: Smartphone,
     color: PLATFORM_COLORS.android,
   },

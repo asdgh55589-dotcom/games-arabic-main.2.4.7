@@ -366,17 +366,12 @@ export function Navbar({ currentView }: NavbarProps) {
                 requestAnimationFrame(() => {
                   const panel = libraryPanelRef.current
                   if (!panel) return
-                  const currentFamily = LIBRARY_FAMILIES.find(
-                    (f) => resolvedPlatform && f.keys.includes(resolvedPlatform),
-                  )?.label
+                  // Collapsed start: nothing is pressed yet, so fall back to the
+                  // first family so ArrowDown still enters the menu.
                   const target =
                     panel.querySelector<HTMLElement>(
                       '[data-library-col="1"][aria-pressed="true"]',
-                    ) ??
-                    (currentFamily
-                      ? panel.querySelector<HTMLElement>(`[data-library-family="${currentFamily}"]`)
-                      : null) ??
-                    panel.querySelector<HTMLElement>('[data-library-col="1"]')
+                    ) ?? panel.querySelector<HTMLElement>('[data-library-col="1"]')
                   target?.focus()
                 })
               }
