@@ -90,7 +90,7 @@ describe('2. Theme: system preference respected; no raw white/* overlays in comm
 
 describe('3. RTL: dir + mirroring + bidi isolation + plurals', () => {
   it('html lang=ar dir=rtl', () => {
-    expect(ui).toMatch(/<html lang="ar" dir="rtl"/)
+    expect(ui).toMatch(/<html\s+lang="ar"\s+dir="rtl"/)
   })
   it('display names isolated with <bdi>', () => {
     const header = fs.readFileSync(

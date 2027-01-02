@@ -27,7 +27,11 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { LibraryMenuMobile, LibraryMenuPanel } from '@/components/navbar-library-menu'
+import {
+  LIBRARY_FAMILIES,
+  LibraryMenuMobile,
+  LibraryMenuPanel,
+} from '@/components/navbar-library-menu'
 import { NotificationBell } from '@/components/notification-bell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'

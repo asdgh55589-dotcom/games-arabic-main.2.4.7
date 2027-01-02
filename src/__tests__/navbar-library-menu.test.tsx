@@ -157,6 +157,8 @@ describe('navbar (batch 1.2)', () => {
     fireEvent.click(family)
     const ps4 = await screen.findByRole('button', { name: /PS4/ })
     expect(ps4.getAttribute('aria-current')).toBe('page')
+    fireEvent.mouseEnter(ps4)
+    expect(ps4.getAttribute('aria-pressed')).toBe('true')
     expect(ps4.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps4.jpg')
     expect(ps4.textContent).toContain('تعريب')
     expect((ps4 as HTMLElement).style.boxShadow).toBe('')
@@ -164,6 +166,8 @@ describe('navbar (batch 1.2)', () => {
     expect(ps2.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2Fps2.jpg')
     expect(ps2.textContent).toContain('تعريب')
     expect(ps2.style.boxShadow).toBe('')
+    expect(ps2.className).toContain('min-h-[64px]')
+    expect(family.className).toContain('min-h-[88px]')
     expect(family.querySelector('img')?.getAttribute('src')).toContain('platform-artwork%2F')
 
     // Choosing a generation opens the localizations column.
@@ -173,6 +177,13 @@ describe('navbar (batch 1.2)', () => {
     expect(screen.getByRole('link', { name: 'عرض الكل' }).getAttribute('href')).toBe(
       '/platform/PS4',
     )
+    // سلاسل التعريبات is its own top-bar nav item, not repeated in the panel.
+    expect(screen.queryByRole('region', { name: 'سلاسل التعريبات' })).toBeNull()
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/mods?platform=PS4'),
       expect.anything(),
@@ -201,7 +212,13 @@ describe('navbar (batch 1.2)', () => {
     await screen.findByRole('button', { name: /PlayStation/ })
     expect(screen.queryByRole('region', { name: 'سلاسل التعريبات' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Resident Evil/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /God of War/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'عرض كل السلاسل' })).toBeNull()
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
   })
 
   it('mouse click after hover-open does not close; Escape closes and refocuses', async () => {
@@ -304,6 +321,11 @@ describe('navbar (batch 1.2)', () => {
     expect(await screen.findByRole('button', { name: /PS5/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /كل المنصات/ }))
     expect(await screen.findByRole('button', { name: /Android/ })).toBeTruthy()
-    // Series are not repeated in the menu; they live in the top bar.
+    // Series is reachable from the mobile sheet via its nav link.
+    expect(
+      screen
+        .getAllByRole('link', { name: /سلاسل التعريبات/ })
+        .some((l) => l.getAttribute('href') === '/series'),
+    ).toBe(true)
   })
 })
